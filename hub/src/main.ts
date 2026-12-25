@@ -24,10 +24,11 @@ const briller = (nom: string) => (x: number) => { lieu.survol[nom] = x; };
 const vue = (nom: string): { par: P3[]; vers: P3[] } => { const [p, c] = lieu.plan.vues[nom]; return { par: [p], vers: [c] }; };
 
 function objetsRue(): void {
-  const [px, pl, ph] = lieu.plan.porte, [dx, dz] = lieu.plan.digicode, [ax, az] = lieu.plan.armoire;
+  const [px, pl, ph] = lieu.plan.porte, [dx, dz] = lieu.plan.digicode, [ax, az] = lieu.plan.armoire, [fx, fz] = lieu.plan.fenetre;
   poserObjets([
     { nom: 'Réglages', centre: [ax, -0.1, az], taille: [0.62, 0.2, 0.66], action: () => void scene(allerReglages), survol: briller('armoire'), style: 'dessus' },
     { nom: 'Ouvrir une room', centre: [px, 0, ph / 2], taille: [pl, 0.05, ph], action: () => void scene(allerPorte), survol: briller('porte'), style: 'dedans' },
+    { nom: ALLEE.titre, centre: [fx, -0.05, fz], taille: [0.72, 0.1, 0.98], action: () => void scene(jouerAllee), style: 'dessus' },
     { nom: 'Rejoindre', centre: [dx, -0.1, dz + 0.04], taille: [0.4, 0.2, 0.72], action: () => void scene(allerDigicode), survol: briller('digicode'), style: 'dessus' },
   ]);
 }
@@ -235,9 +236,28 @@ const JEUX: Jeu[] = [
 const TRAPPE = 3, LOGE = 4, TELEPHONE = 5;
 let ouvert: Jeu | null = null;
 
+/** Celui-là se joue dans la ruelle même : on y entre par la fenêtre éclairée. */
+const ALLEE: Jeu = { page: 'ruelle.html', titre: 'Ne bouge plus' };
+
 async function jouer(i: number): Promise<void> {
   if (i > TELEPHONE) await tomber(); else await approcher(i);
-  ouvert = JEUX[i]; cadre.title = ouvert.titre;
+  await asseoir(JEUX[i]);
+}
+
+/** On lève les yeux vers la fenêtre : la silhouette s'en va, la lumière aussi. */
+async function jouerAllee(): Promise<void> {
+  const [x, z] = lieu.plan.fenetre;
+  poserObjets([]); dire(''); regie.grosPlan = true;
+  await regie.aller({ par: [[0.1, -4.4, 1.65]], vers: [[x, 0, z]], duree: 2.6 }, 30);
+  lieu.guetteurVisible = false; revient = 60; await regie.attendre(0.7);
+  dire('Il est descendu.', 2400); await regie.attendre(1.2);
+  void panne('rue'); await regie.fondu(1, 0.9);
+  await asseoir(ALLEE);
+}
+
+async function asseoir(jeu: Jeu): Promise<void> {
+  $('#table button').textContent = jeu === ALLEE ? 'Faire demi-tour' : 'Quitter la table';
+  ouvert = jeu; cadre.title = ouvert.titre;
   table.hidden = false; cadrer();
   await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = ouvert!.page; });
   tourne = false; pause(true); cadre.focus();
@@ -283,13 +303,14 @@ async function franchir(i: number, x: number, z: number): Promise<void> {
 }
 
 async function quitterTable(): Promise<void> {
+  const dehors = ouvert === ALLEE;
   cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null;
   pause(false); volume(reglages.son); relancer();
   for (const p of lieu.portesJeu) p.rotation.y = 0;
   son.claquer();
-  const [p, c] = lieu.plan.vues['cave'];
-  regie.poser(p, c); regie.champ = 50;
-  objetsCave();
+  const [p, c] = lieu.plan.vues[dehors ? 'rue' : 'cave'];
+  regie.poser(p, c); regie.champ = dehors ? 34 : 50;
+  if (dehors) { regie.grosPlan = false; lieu.courant.rue = 1; lieu.guetteurVisible = true; objetsRue(); } else objetsCave();
   await regie.fondu(0, 0.9);
 }
 

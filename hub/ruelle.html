@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ne bouge plus</title>
+<meta name="claude:search" content="Ne bouge plus : un jeu d’horreur dans une ruelle sombre. Marche vers la porte quand le judas est fermé, fige-toi quand il s’ouvre, et ne laisse pas celui qui te suit te rattraper.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="loge marche">
+<canvas id="vue" aria-hidden="true"></canvas>
+<div id="rouge"></div>
+<main id="jeu">
+  <h1 class="cache">Ne bouge plus</h1>
+  <div id="objets"></div>
+  <p id="replique" role="status"></p>
+  <button id="retour" type="button" hidden></button>
+  <div id="choix" hidden><p></p><div></div></div>
+</main>
+<div id="entree">
+  <p id="charge">La pluie commence… <span>0 %</span></p>
+  <button id="entrer" type="button" hidden>Avancer</button>
+  <p class="petit" hidden>Reste appuyé n’importe où (ou sur Espace) pour marcher. Lâche dès que le judas racle : s’il te voit bouger, celui qui te suit gagne du terrain.</p>
+</div>
+<script type="module" src="/src/ruelle/main.ts"></script>
+</body>
+</html>

@@ -39,6 +39,8 @@ export class Lieu {
   /** Objets surlignés au survol : nom -> 0 à 1. */
   readonly survol: Record<string, number> = {};
   volet = 0;
+  /** Force l'enseigne (0 éteinte, 1 normale), ou null pour la laisser grésiller seule. */
+  enseigne: number | null = null;
   teleAllumee = 0;
   plan!: Plan;
 
@@ -254,7 +256,7 @@ export class Lieu {
       const u = this.mats[nom].uniforms, s = 1 + 0.55 * (this.survol[nom] ?? 0);
       u['vive'].value = l[lampeDe(nom)] * s; u['fond'].value = s;
     }
-    this.mats['enseigne'].uniforms['fond'].value = Math.sin(t * 1.9) + Math.sin(t * 5.3) > 1.86 ? 0.35 : 1;
+    this.mats['enseigne'].uniforms['fond'].value = this.enseigne ?? (Math.sin(t * 1.9) + Math.sin(t * 5.3) > 1.86 ? 0.35 : 1);
     for (const h of this.halos) {
       const f = h.q ? l[h.q] : 1;
       h.m.opacity = h.f * Math.max(0, f);

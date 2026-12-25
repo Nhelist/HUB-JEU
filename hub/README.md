@@ -23,6 +23,7 @@ Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer e
 | Moniteur au mur | Ronde de nuit : six caméras filment les vraies pièces, on signale ce qui change | `veille.html`, `src/veille/`, `scene/veille.py` |
 | Téléphone au mur | Le Standard : on branche les appels, sauf ceux que la feuille interdit | `standard.html`, `src/standard/`, `scene/standard.py` |
 | Seau sur la table | Le Puits : on remonte de l'or en évitant de remonter deux fois la même horreur | `puits.html`, `src/puits/`, `scene/puits.py` |
+| Fenêtre de la ruelle | Ne bouge plus : on avance vers la porte quand le judas est fermé, on se fige quand il s'ouvre | `ruelle.html`, `src/ruelle/` (décor du menu) |
 
 Pour chaque jeu, `regles.ts` contient les règles seules (testées par `npm test`), `table.ts` ce qui bouge, `main.ts` le déroulé. Ce qui est commun aux tables est dans `src/plateau.ts` et `src/partie.ts`.
 

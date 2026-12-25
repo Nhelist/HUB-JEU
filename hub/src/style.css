@@ -25,6 +25,8 @@ main.occupe #objets, main.occupe #retour { visibility: hidden; }
 /* loge : le moniteur prend le haut de l'écran, les phrases passent en bas */
 .loge #replique { top: auto; bottom: max(4px, calc(2vh - 6px)); }
 #replique.visible { opacity: 1; }
+/* ruelle : on reste appuyé longtemps, sans sélectionner de texte ni ouvrir de menu */
+.marche { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
 #retour { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); min-height: 44px; padding: 0 18px; white-space: nowrap; text-shadow: 0 0 5px #000, 0 0 12px #000; }
 #retour:hover { color: #fff3cf; }
 
