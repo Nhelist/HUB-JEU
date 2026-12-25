@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ronde de nuit</title>
+<meta name="claude:search" content="Ronde de nuit : un jeu d’horreur où tu surveilles le sous-sol sur un vieux moniteur. Six caméras, six pièces à retenir, et des choses qui changent quand tu ne regardes pas. Signale-les avant qu’il n’arrive à ta porte.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="loge">
+<canvas id="vue" aria-hidden="true"></canvas>
+<div id="rouge"></div>
+<main id="jeu">
+  <h1 class="cache">Ronde de nuit</h1>
+  <div id="objets"></div>
+  <p id="replique" role="status"></p>
+  <button id="retour" type="button" hidden></button>
+  <div id="choix" hidden><p></p><div></div></div>
+</main>
+<div id="entree">
+  <p id="charge">Les caméras chauffent… <span>0 %</span></p>
+  <button id="entrer" type="button" hidden>Prendre le poste</button>
+  <p class="petit" hidden>Six caméras. Retiens bien chaque pièce. Quand quelque chose change, mets la bonne caméra et coche ce que tu vois sur la fiche. À quatre oublis, il est à ta porte.</p>
+</div>
+<script type="module" src="/src/veille/main.ts"></script>
+</body>
+</html>

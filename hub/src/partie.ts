@@ -1,7 +1,7 @@
 // Ce que toutes les parties ont en commun : le démarrage, la boucle d'images, les questions et le record.
 import * as THREE from 'three';
 import { $, Interface } from './interface';
-import type { Plateau, PlanCommun } from './plateau';
+import type { P3 } from './cuisson';
 import { Regie } from './regie';
 import { ambiance, reveiller } from './son';
 
@@ -29,7 +29,7 @@ export function record(cle: string, valeur: number): boolean {
   } catch { return false; }
 }
 
-interface Jouable { charger(reduit: boolean, avance: (k: number) => void): Promise<void>; animer(t: number, dt: number): void }
+interface Jouable { readonly scene: THREE.Scene; plan: { vues: Record<string, [P3, P3]> }; charger(reduit: boolean, avance: (k: number) => void): Promise<void>; animer(t: number, dt: number): void }
 export interface Seance<T> { regie: Regie; ui: Interface; table: T }
 export interface Recit<T> {
   table: (regie: Regie) => T; vue: string; champ: number;
@@ -40,7 +40,7 @@ export interface Recit<T> {
   accueil: () => void; essai: () => object;
 }
 
-export async function demarrer<T extends Plateau<PlanCommun> & Jouable>(r: Recit<T>): Promise<void> {
+export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   const charge = $('#charge'), entrer = $<HTMLButtonElement>('#entrer');
   let regie: Regie;
   try { regie = new Regie(new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#vue'), antialias: false, powerPreference: 'high-performance' })); }

@@ -37,7 +37,7 @@ export class Lieu {
   plan!: Plan;
 
   private mats: Record<string, THREE.ShaderMaterial> = {};
-  private objets: Record<string, THREE.Mesh> = {};
+  objets: Record<string, THREE.Mesh> = {};
   private readonly zoneRue = new THREE.Group();
   private readonly zoneCave = new THREE.Group();
   private readonly halos: { m: THREE.SpriteMaterial; b: THREE.MeshBasicMaterial | null; q: keyof Lieu['courant'] | null; f: number }[] = [];
@@ -46,7 +46,10 @@ export class Lieu {
   private oeil!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private verre!: THREE.ShaderMaterial;
   private guetteur!: THREE.Mesh;
-  private invite!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  invite!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  vitreTele!: THREE.Mesh;
+  /** Ce qui s'allume sur le digicode. */
+  readonly ecransRue: THREE.Mesh[] = [];
   private reflet!: Reflector;
   private regard = { x: 0, y: 0 };
   private clin = 2;
@@ -151,7 +154,7 @@ export class Lieu {
   private poserEcrans(): void {
     const { digicode, tele } = this.plan;
     const d = new THREE.Mesh(new THREE.PlaneGeometry(0.235, 0.082), new THREE.MeshBasicMaterial({ map: this.afficheur.texture }));
-    d.position.copy(v(digicode[0], -0.1175, digicode[1] + 0.185)); this.zoneRue.add(d);
+    d.position.copy(v(digicode[0], -0.1175, digicode[1] + 0.185)); this.zoneRue.add(d); this.ecransRue.push(d);
 
     const g = new THREE.PlaneGeometry(1, 1, 16, 12), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {   // verre bombé, posé dans l'ouverture de la télé
@@ -159,7 +162,7 @@ export class Lieu {
       p.setXYZ(i, q.x, q.y, q.z);
     }
     this.verre = verre(this.tele.texture, this.temps);
-    this.zoneCave.add(new THREE.Mesh(g, this.verre));
+    this.zoneCave.add(this.vitreTele = new THREE.Mesh(g, this.verre));
   }
 
   private poserLampes(): void {

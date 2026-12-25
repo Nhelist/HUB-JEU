@@ -17,7 +17,7 @@ const GROUPES = [...FIXES, 'pales', ...MOBILES, 'fusil', 'canon', 'cartVive', 'c
 export type Pose = 'repos' | 'viseLui' | 'viseMoi' | 'luiVersMoi' | 'luiVersLui' | 'tenu' | 'tenuLui';
 
 export class Table extends Plateau<PlanDuel> {
-  private readonly arme = new THREE.Group();
+  readonly arme = new THREE.Group();
   private pales!: THREE.Group;
   private readonly dents: Record<Camp, Morceau[]> = { joueur: [], croupier: [] };
   private readonly poses: Record<Camp, (Morceau | null)[]> = { joueur: Array(PLACES).fill(null), croupier: Array(PLACES).fill(null) };

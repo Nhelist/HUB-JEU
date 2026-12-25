@@ -35,7 +35,7 @@ export class Table extends Plateau<PlanDoigts> {
   private readonly des: Record<Camp, Os[]> = { joueur: [], croupier: [] };
   private readonly doigts: Record<Camp, Morceau[]> = { joueur: [], croupier: [] };
   private readonly faces: THREE.MeshBasicMaterial[] = [];
-  private readonly hachoir = new THREE.Group();
+  readonly hachoir = new THREE.Group();
   private readonly flammes: { s: THREE.Sprite; f: number; t: number }[] = [];
 
   async charger(reduit: boolean, avance: (k: number) => void): Promise<void> {

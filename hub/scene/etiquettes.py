@@ -72,3 +72,7 @@ def cartes(dossier):
 
 os.makedirs(D + '../public/saignee', exist_ok=True)
 cartes(D + '../public/saignee/cartes.webp')
+# ronde de nuit
+for i, t in enumerate(('RUE', 'ESCAL.', 'CAVE', 'DUEL', 'BLOC', 'FOUR')): ecrit(f'cam{i}', t, 256, 72, 50, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 90 + i, .4)
+ecrit('consigne', 'NE LUI\nOUVRE PAS', 512, 384, 88, fond=(160, 148, 112), encre=(110, 14, 8), graine=98, usure=.4)
+ecrit('p_ronde', 'Ronde de nuit', 640, 160, 74, graine=99)
