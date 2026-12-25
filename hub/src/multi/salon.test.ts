@@ -26,7 +26,7 @@ class Client {
     const e = vue as { vies?: number[]; annonce?: { nombre: number; face: number } | null };
     if (jeu === 'chevrotine') return [0, 1, 2, 3].filter(s => s !== this.derniere('partie')!.moi && e.vies![s]).map(sur => ({ faire: 'tirer', sur }));
     if (jeu === 'saignee') return [{ faire: 'rester' }];
-    if (jeu === 'puits') return [{ faire: Math.random() < 0.4 ? 'lacher' : 'tourner' }];
+    if (jeu === 'puits') return Math.random() < 0.4 ? [{ faire: 'lacher' }, { faire: 'tourner' }] : [{ faire: 'tourner' }];
     return e.annonce ? [{ faire: 'contester', exact: false }] : [{ faire: 'annoncer', annonce: { nombre: 2, face: 4 } }];
   }
   derniere<T extends Nouvelle['t']>(t: T): Extract<Nouvelle, { t: T }> | undefined { return this.recu.filter(m => m.t === t).at(-1) as Extract<Nouvelle, { t: T }> | undefined; }

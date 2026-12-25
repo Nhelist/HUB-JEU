@@ -9,7 +9,7 @@ Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer e
 | Armoire électrique | Réglages : son, filtre vieille vidéo, mouvements de caméra |
 | Télé de la cave | Affiche le code et les joueurs ; un clic copie le code |
 | Vieux écrans au-dessus des portes | Un par jeu, avec son dessin animé : un clic sur l'écran ou sur la porte y mène |
-| Bouton en haut à gauche | Petit menu, présent aussi dans les jeux : filtre, mouvements de caméra, volume |
+| Bouton en haut à gauche | Petit menu, présent aussi dans les jeux : filtre, mouvements de caméra, volume, musique |
 | Chaises d'en face | Une par joueur présent : elles se remplissent quand un ami arrive |
 
 Dans la cave, un chat permet de parler à toute la room.
@@ -30,6 +30,7 @@ Quand la page n'est pas servie par le serveur du jeu (aperçu), la room tourne d
 | `serveur/index.ts` | Sert le site et relie les joueurs |
 | `src/liaison.ts` | Relie la page au serveur, ou à la room d'exemple |
 | `src/ensemble/` | La table ronde : ce que l'on voit et où l'on clique |
+| `src/chevrotine/zones.ts` | Les zones à la craie de Chevrotine, dessinées selon le nombre de joueurs |
 | `src/poste.ts` | Les règles expliquées sur la vieille télé, avant chaque jeu |
 | `scene/tablee.py`, `scene/attables.py`, `scene/poste.py` | Les décors correspondants |
 
@@ -52,7 +53,7 @@ Les rooms vivent dans la mémoire du serveur : une mise à jour ou un redémarra
 | 1 | La Saignée : approcher 21 avec onze cartes, le perdant verse son sang | `saignee.html`, `src/saignee/`, `scene/saignee.py` |
 | 2 | Cinq Doigts : dés menteurs, autant de dés que de doigts | `doigts.html`, `src/doigts/`, `scene/doigts.py` |
 | 3 | Chevrotine : duel au fusil, cartouches vives et blanches, neuf objets | `chevrotine.html`, `src/chevrotine/`, `scene/duel.py` |
-| 4 | Le Puits : on remonte de l'or en évitant de remonter deux fois la même horreur | `puits.html`, `src/puits/`, `scene/puits.py` |
+| 4 | Le Puits : chacun son tour remonte de l'or pour soi, ou une horreur qui mord si on a déjà vu la pareille | `puits.html`, `src/puits/`, `scene/puits.py` |
 
 ### Conservés à part : les jeux solo
 
@@ -80,7 +81,7 @@ npm run serveur  # sert dist/ et le jeu en ligne sur http://localhost:8080
 
 - `src/main.ts` : le déroulé, scène par scène.
 - `src/lieu.ts` : le décor et ce qui bouge. `src/regie.ts` : la caméra et le rendu de l'image.
-- `src/son.ts` : les sons, tous fabriqués par le navigateur. `src/ecrans.ts` : télé et digicode. `src/enseignes.ts` : les écrans des portes. `src/menu.ts` : le petit menu.
+- `src/son.ts` : les bruitages, fabriqués par le navigateur, et la musique (`public/musique/`). `outils/musique.py` la compose : elle est originale, sans droits à payer. `src/ecrans.ts` : télé et digicode. `src/enseignes.ts` : les écrans des portes. `src/menu.ts` : le petit menu.
 - `scene/` : le décor en 3D (Blender piloté en Python). `public/lieu/` : ce qu'il produit.
 
 ## Refaire le décor

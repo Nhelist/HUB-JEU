@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { nettoyer, Salon, type Demande, type Membre, type Nouvelle } from '../src/multi/salon.ts';
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 const COMPRESSE = new Set(['.html', '.js', '.css', '.json', '.svg']);
 const ROOMS_MAX = 500, ECHECS_MAX = 12, MESSAGES_MAX = 40;
 
@@ -32,7 +32,7 @@ export function creerServeur(dossier: string): Server {
       let f = cache.get(fichier);
       if (!f) { const corps = await readFile(fichier); f = { corps, gz: COMPRESSE.has(ext) ? gzipSync(corps) : null, type: TYPES[ext] }; cache.set(fichier, f); }
       const gz = f.gz && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')), corps = gz ? f.gz! : f.corps;
-      const image = ext === '.webp' || ext === '.woff2';
+      const image = ext === '.webp' || ext === '.woff2' || ext === '.mp3';
       res.writeHead(200, { ...securite, 'Content-Type': f.type, 'Content-Length': corps.length, 'Cache-Control': image ? 'public, max-age=86400' : 'no-cache', Vary: 'Accept-Encoding', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
       res.end(req.method === 'HEAD' ? undefined : corps);
     } catch { res.writeHead(404, securite).end('Introuvable'); }

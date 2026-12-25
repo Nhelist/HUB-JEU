@@ -1,110 +1,83 @@
-// Le Puits de 2 à 4 : tout le monde choisit en même temps, en secret. Le plus riche après cinq descentes gagne.
-import { melanger, Refus, sieges, type Commun, type Hasard, type Regles } from './jeu.ts';
-import { COPIES, DESCENTES, HORREURS, TRESORS, type Horreur, type Prise } from '../puits/regles.ts';
+// Le Puits de 2 à 4 : chacun son tour remonte quelque chose, pour lui seul. Le plus riche après la dernière descente gagne.
+import { Refus, sieges, type Commun, type Hasard, type Regles } from './jeu.ts';
+import { danger, descentes, prefereLacher, remplir, type Horreur, type Prise } from '../puits/regles.ts';
 
 export interface Etat {
   n: number; descente: number;
   /** Caché aux joueurs. */
   fond: Prise[]; parties: Horreur[]; vues: Horreur[];
-  tient: boolean[]; main: number[]; sac: number[]; bord: number; parti: boolean[];
-  /** Ce que chacun a décidé pour ce tour : vrai s'il lâche. */
-  choix: (boolean | null)[]; fin: number[] | null;
+  tient: boolean[]; main: number[]; sac: number[]; parti: boolean[];
+  tour: number; fin: number[] | null;
 }
 export type Action = { faire: 'tourner' } | { faire: 'lacher' };
 export type Evenement = Commun
   | { quoi: 'descente'; numero: number; joueurs: number[] }
-  | { quoi: 'or'; valeur: number; part: number; reste: number; qui: number[] }
-  | { quoi: 'avertissement'; horreur: Horreur }
-  | { quoi: 'prise'; horreur: Horreur; perdu: number[]; qui: number[] }
-  | { quoi: 'pret'; qui: number }
-  | { quoi: 'lache'; qui: number[]; gagne: number; reste: number; sac: number[] }
+  | { quoi: 'tour'; a: number }
+  | { quoi: 'or'; qui: number; valeur: number }
+  | { quoi: 'avertissement'; qui: number; horreur: Horreur }
+  | { quoi: 'prise'; qui: number; horreur: Horreur; perdu: number }
+  | { quoi: 'lache'; qui: number; gagne: number; vide?: boolean }
   | { quoi: 'remontee' };
 
-const tenants = (e: Etat): number[] => sieges(e.n).filter(s => e.tient[s]);
-const restantes = (e: Etat, x: Horreur): number => COPIES - e.parties.filter(y => y === x).length;
+const presents = (e: Etat): number[] => sieges(e.n).filter(s => !e.parti[s]);
+const suivant = (e: Etat, s: number, ok: (x: number) => boolean): number => { for (let i = 1; i <= e.n; i++) if (ok((s + i) % e.n)) return (s + i) % e.n; return s; };
 
 function descendre(e: Etat, h: Hasard): Evenement {
-  e.descente++; e.vues = []; e.bord = 0; e.main = e.main.map(() => 0); e.tient = e.parti.map(p => !p); e.choix = e.choix.map(() => null);
-  e.fond = melanger<Prise>([...TRESORS.map(or => ({ or })), ...HORREURS.flatMap(x => Array.from({ length: restantes(e, x) }, () => ({ horreur: x })))], h);
-  return { quoi: 'descente', numero: e.descente, joueurs: tenants(e) };
+  // le plus pauvre commence ; à égalité, le premier après celui qui avait commencé
+  if (e.descente) { const bas = Math.min(...presents(e).map(s => e.sac[s])); e.tour = suivant(e, e.tour, s => !e.parti[s] && e.sac[s] === bas); }
+  e.descente++; e.vues = []; e.main = e.main.map(() => 0); e.tient = e.parti.map(p => !p); e.fond = remplir(e.parties, h);
+  return { quoi: 'descente', numero: e.descente, joueurs: presents(e) };
 }
-function lacher(e: Etat, qui: number[]): Evenement {
-  const part = Math.floor(e.bord / qui.length);
-  for (const s of qui) { e.sac[s] += e.main[s] + part; e.main[s] = 0; e.tient[s] = false; }
-  e.bord -= part * qui.length;
-  return { quoi: 'lache', qui, gagne: part, reste: e.bord, sac: [...e.sac] };
+function lacher(e: Etat, s: number): Evenement {
+  const gagne = e.main[s]; e.sac[s] += gagne; e.main[s] = 0; e.tient[s] = false;
+  return { quoi: 'lache', qui: s, gagne };
 }
-function tirer(e: Etat): Evenement {
-  const x = e.fond.pop()!, qui = tenants(e);
-  if ('or' in x) {
-    const part = Math.floor(x.or / qui.length), reste = x.or - part * qui.length;
-    for (const s of qui) e.main[s] += part;
-    e.bord += reste;
-    return { quoi: 'or', valeur: x.or, part, reste, qui };
-  }
-  if (!e.vues.includes(x.horreur)) { e.vues.push(x.horreur); return { quoi: 'avertissement', horreur: x.horreur }; }
-  const perdu = [...e.main];
-  e.main = e.main.map(() => 0); e.tient = e.tient.map(() => false); e.bord = 0; e.parties.push(x.horreur);
-  return { quoi: 'prise', horreur: x.horreur, perdu, qui };
+function tirer(e: Etat, s: number): Evenement {
+  const x = e.fond.pop()!;
+  if ('or' in x) { e.main[s] += x.or; return { quoi: 'or', qui: s, valeur: x.or }; }
+  if (!e.vues.includes(x.horreur)) { e.vues.push(x.horreur); return { quoi: 'avertissement', qui: s, horreur: x.horreur }; }
+  const perdu = e.main[s]; e.main[s] = 0; e.tient[s] = false; e.parties.push(x.horreur);
+  return { quoi: 'prise', qui: s, horreur: x.horreur, perdu };
 }
-/** Fait avancer la partie jusqu'au prochain choix. */
-function avancer(e: Etat, h: Hasard): Evenement[] {
+/** Passe la chaîne au suivant ; quand plus personne ne la tient, on redescend, ou la partie finit. */
+function passer(e: Etat, h: Hasard): Evenement[] {
   const evs: Evenement[] = [];
-  for (;;) {
-    if (!tenants(e).length) {
-      if (e.descente) evs.push({ quoi: 'remontee' });
-      const la = sieges(e.n).filter(s => !e.parti[s]);
-      if (e.descente >= DESCENTES || la.length <= 1) {
-        const max = Math.max(...la.map(s => e.sac[s])); e.fin = la.filter(s => e.sac[s] === max);
-        return [...evs, { quoi: 'fin', gagnants: e.fin }];
-      }
-      evs.push(descendre(e, h));
-    }
-    evs.push(tirer(e)); e.choix = e.choix.map(() => null);
-    if (!tenants(e).length) continue;
-    if (!e.fond.length) { evs.push(lacher(e, tenants(e))); continue; }
-    return evs;
+  if (!e.fond.length) for (const s of sieges(e.n)) if (e.tient[s]) evs.push({ ...lacher(e, s), vide: true } as Evenement);
+  if (e.tient.some(Boolean)) e.tour = suivant(e, e.tour, s => e.tient[s]);
+  else {
+    evs.push({ quoi: 'remontee' });
+    if (e.descente >= descentes(e.n)) { const la = presents(e), max = Math.max(...la.map(s => e.sac[s])); e.fin = la.filter(s => e.sac[s] === max); return [...evs, { quoi: 'fin', gagnants: e.fin }]; }
+    evs.push(descendre(e, h));
   }
+  return [...evs, { quoi: 'tour', a: e.tour }];
 }
-/** Quand tout le monde a choisi : les uns lâchent, les autres tournent. */
-function resoudre(e: Etat, h: Hasard): Evenement[] {
-  const l = tenants(e);
-  if (l.some(s => e.choix[s] === null)) return [];
-  const qui = l.filter(s => e.choix[s]);
-  return [...(qui.length ? [lacher(e, qui)] : []), ...avancer(e, h)];
-}
-export function danger(e: Etat, reste = e.fond.length): number { return reste ? e.vues.reduce((s, x) => s + restantes(e, x) - 1, 0) / reste : 0; }
 
 export const regles: Regles<Etat, Action, Evenement> = {
   nouvelle(n, h) {
-    const zero = (): number[] => Array<number>(n).fill(0), e: Etat = { n, descente: 0, fond: [], parties: [], vues: [], tient: zero().map(() => false), main: zero(), sac: zero(), bord: 0, parti: zero().map(() => false), choix: zero().map(() => null), fin: null };
-    return { e, evs: avancer(e, h) };
+    const zero = (): number[] => Array<number>(n).fill(0), non = (): boolean[] => Array<boolean>(n).fill(false);
+    const e: Etat = { n, descente: 0, fond: [], parties: [], vues: [], tient: non(), main: zero(), sac: zero(), parti: non(), tour: Math.floor(h() * n), fin: null };
+    return { e, evs: [descendre(e, h), { quoi: 'tour', a: e.tour }] };
   },
-  attend: e => (e.fin ? [] : tenants(e).filter(s => e.choix[s] === null)),
+  attend: e => (e.fin ? [] : [e.tour]),
   jouer(e, s, a, h) {
     if (e.fin || !e.tient[s]) throw new Refus('Tu as déjà lâché.');
-    if (e.choix[s] !== null) throw new Refus('Tu as déjà choisi.');
+    if (e.tour !== s) throw new Refus('Ce n’est pas ton tour.');
     if (a?.faire !== 'tourner' && a?.faire !== 'lacher') throw new Refus('Coup inconnu.');
-    e.choix[s] = a.faire === 'lacher';
-    return [{ quoi: 'pret', qui: s }, ...resoudre(e, h)];
+    if (a.faire === 'lacher' && !e.main[s]) throw new Refus('Tu ne tiens rien : tourne.');
+    return [a.faire === 'lacher' ? lacher(e, s) : tirer(e, s), ...passer(e, h)];
   },
-  vue: (e, s) => ({ ...e, fond: [], choix: e.choix.map((c, i) => (i === s ? c : null)) }),
+  vue: e => ({ ...e, fond: [] }),
   voir: ev => ev,
   auto(e, s, h) {
-    const n = tenants(e).length, risque = danger(e), ors = TRESORS.reduce((a, b) => a + b, 0) / TRESORS.length;
-    if (!risque) return { faire: 'tourner' };
-    const espoir = (1 - risque) * ors * 0.6 / n, perte = risque * (e.main[s] + e.bord / n), retard = Math.max(...e.sac) - e.sac[s] - e.main[s];
-    const audace = 1 + Math.max(-0.4, Math.min(0.9, retard / 30)) * (e.descente / DESCENTES);
-    return { faire: perte > espoir * audace * (0.7 + 0.9 * h()) ? 'lacher' : 'tourner' };
+    const devant = Math.max(...presents(e).filter(x => x !== s).map(x => e.sac[x] + e.main[x] * 0.6));
+    return { faire: prefereLacher(danger(e), e.main[s], devant - e.sac[s] - e.main[s], e.descente / descentes(e.n), h) ? 'lacher' : 'tourner' };
   },
   partir(e, s, h) {
     if (e.fin || e.parti[s]) return [{ quoi: 'depart', qui: s }];
-    e.parti[s] = true; const evs: Evenement[] = [{ quoi: 'depart', qui: s }], la = sieges(e.n).filter(x => !e.parti[x]);
-    e.main[s] = 0;
+    e.parti[s] = true; e.tient[s] = false; e.main[s] = 0;
+    const evs: Evenement[] = [{ quoi: 'depart', qui: s }], la = presents(e);
     if (la.length <= 1) { e.fin = la; return [...evs, { quoi: 'fin', gagnants: la }]; }
-    if (!e.tient[s]) return evs;
-    e.tient[s] = false;
-    return [...evs, ...(tenants(e).length ? resoudre(e, h) : avancer(e, h))];
+    return e.tour === s || !e.tient.some(Boolean) ? [...evs, ...passer(e, h)] : evs;
   },
   gagnants: e => e.fin,
 };

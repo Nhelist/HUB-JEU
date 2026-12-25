@@ -37,8 +37,8 @@ for q in range(0, 360, 30): a = math.radians(q + 5); boule(((R + .022) * math.co
 tube((0, 0, -.05), (0, 0, ZS), .13, BOIS, T, 28); tube((0, 0, ZS), (0, 0, ZS + .08), .36, FER, T, 32)
 CPT = moniteur((-.66, -.13, .075), .62, T)
 fil([(-.70, -.05, .04), (-.80, .02, .02), (-.90, .04, .012), (-1.0, .05, -.03), (-1.02, .06, -.4)], .006, NOIR, T)
-tube((-.40, .04, 0), (-.40, .04, .020), .052, FER, T)
-for i in range(5): t = i * 1.25; tube((-.40 + .026 * math.cos(t), .04 + .026 * math.sin(t), .022), (-.40 + .058 * math.cos(t), .04 + .058 * math.sin(t), .028), .0042, PAPIER, T, 8)
+CX, CY = .245, .800; tube((CX, CY, 0), (CX, CY, .020), .052, FER, T)          # le cendrier, là où personne ne pose rien
+for i in range(5): t = i * 1.25; tube((CX + .026 * math.cos(t), CY + .026 * math.sin(t), .022), (CX + .058 * math.cos(t), CY + .058 * math.sin(t), .028), .0042, PAPIER, T, 8)
 
 # ---------- la pièce : carrelage jusqu'à mi-hauteur, tuyaux, une grille au plafond
 FEN = (1.20, 1.62, .50, .30)                          # soupirail : x, z au-dessus du sol, demi-tailles

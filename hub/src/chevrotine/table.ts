@@ -5,6 +5,7 @@ import { HAUT, MOBILES, Plateau, type Morceau, type PlanCommun } from '../platea
 import { doux } from '../regie';
 import { son } from '../son';
 import { PLACES, type Camp, type Cartouche, type Objet } from './regles';
+import { Zones } from './zones';
 
 export interface PlanDuel extends PlanCommun {
   slots: Record<Camp, [number, number][]>; objets: Record<Objet, [number, number]>; fusil: P3; canon: [number, number, number];
@@ -36,11 +37,25 @@ export class Table extends Plateau<PlanDuel> {
     const { fusil, ventilateur } = this.plan;
     this.grouper(this.arme, v(...fusil), this.objets['fusil'], this.objets['canon']);
     this.arme.add(this.creerOmbre(0.62, 0.10, -fusil[2]));
-    this.scene.add(this.arme); this.appui.p.copy(this.arme.position);
+    this.scene.add(this.arme); this.appui.p.copy(this.arme.position); this.delimiter(reduit);
     this.grouper(this.pales = new THREE.Group(), v(...ventilateur), this.objets['pales']); this.scene.add(this.pales);
 
     this.flamme = this.creerHalo(0xffe2a8, 0.01); this.flamme.visible = false;
     for (const nom of ['cartVive', 'cartBlanche', 'dent', ...OBJETS]) this.objets[nom].removeFromParent();
+  }
+
+  /** Les cadres existent déjà dans le feutre : on les repasse à la craie, et on brosse les taches qui les brouillent. */
+  private delimiter(reduit: boolean): void {
+    new Zones(this.mats['tapis'], 0.95, reduit).tracer(p => {
+      p.devant(180, 4); p.fond(-0.02, 0.07, 0.72, 0.15);
+      (['joueur', 'croupier'] as const).forEach((c, s) => {
+        const signe = -1, l = this.plan.slots[c], ys = l.map(q => q[1]), y = (Math.min(...ys) + Math.max(...ys)) / 2, dents = c === 'joueur' ? -0.335 : 0.19;
+        p.devant(180, s);
+        for (const x of [-0.565, 0.565]) p.fond(x, signe * y, 0.39, 0.37);
+        p.fond(0, signe * dents, 0.60, 0.09); p.cadre(0, signe * dents, 0.60, 0.09);
+        for (const [x, z] of l) p.cadre(x, signe * z, 0.17, 0.17);
+      });
+    });
   }
 
   // ---------- dents (les vies)

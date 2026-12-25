@@ -59,7 +59,16 @@ test('personne ne reçoit les secrets des autres', () => {
   for (const ev of s.evs) { const x = sang.voir(ev, 1); if (x.quoi === 'carte' && x.cachee) assert.equal(x.carte > 0, x.a === 1); }
   const d = des.nouvelle(4, h); assert.deepEqual(des.vue(d.e, 2).des.map(l => l.length), [0, 0, 3, 0]);
   for (const ev of d.evs) { const x = des.voir(ev, 2); if (x.quoi === 'lance') assert.deepEqual(x.des.map(l => l.length), [0, 0, 3, 0]); }
-  const p = puits.nouvelle(2, h); assert.equal(puits.vue(p.e, 0).fond.length, 0); puits.jouer(p.e, 0, { faire: 'lacher' }, h); assert.equal(puits.vue(p.e, 1).choix[0], null);
+  const p = puits.nouvelle(2, h); assert.equal(puits.vue(p.e, 0).fond.length, 0);
+});
+
+test('puits : chacun remonte pour soi, une horreur ne prend que lui, et le plus pauvre commence', () => {
+  const h = graine(2), { e } = puits.nouvelle(3, h); e.tour = 0; e.fond = [{ or: 9 }, { horreur: 'main' }, { or: 4 }, { horreur: 'main' }, { or: 7 }];
+  assert.throws(() => puits.jouer(e, 1, { faire: 'tourner' }, h), Refus); assert.throws(() => puits.jouer(e, 0, { faire: 'lacher' }, h), Refus, 'on ne lâche pas les mains vides');
+  puits.jouer(e, 0, { faire: 'tourner' }, h); assert.deepEqual(e.main, [7, 0, 0]); puits.jouer(e, 1, { faire: 'tourner' }, h); puits.jouer(e, 2, { faire: 'tourner' }, h); assert.deepEqual(e.main, [7, 0, 4]);
+  puits.jouer(e, 0, { faire: 'lacher' }, h); assert.equal(e.sac[0], 7); assert.equal(e.tour, 1);
+  const pris = puits.jouer(e, 1, { faire: 'tourner' }, h); assert.equal(pris[0].quoi, 'prise'); assert.deepEqual(e.main, [0, 0, 4]); assert.equal(e.tour, 2, 'il reste seul');
+  puits.jouer(e, 2, { faire: 'tourner' }, h); assert.equal(e.descente, 2, 'le puits est vide : on redescend'); assert.deepEqual(e.sac, [7, 0, 13]); assert.equal(e.tour, 1);
 });
 
 test('chevrotine : à blanc sur soi on rejoue, les menottes font sauter un tour, le mort ne joue plus', () => {

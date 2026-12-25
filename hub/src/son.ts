@@ -1,9 +1,12 @@
-// Tous les sons sont fabriqués par le navigateur : aucun fichier audio.
+// Les bruitages sont fabriqués par le navigateur ; seule la musique est un fichier (composée par outils/musique.py).
 import { reglages } from './reglages';
 
 let ctx: AudioContext | null = null;
 let sortie: GainNode, echo: ConvolverNode, bruitBlanc: AudioBuffer;
 let pluie: GainNode, cave: GainNode;
+let musique: GainNode, mur: BiquadFilterNode;
+/** Durée de la boucle, et ce que le fichier contient avant elle. */
+const BOUCLE = 76.8, AVANT = 1;
 
 function bruit(duree: number, boucle = false): AudioBufferSourceNode {
   const s = ctx!.createBufferSource();
@@ -70,18 +73,35 @@ export function reveiller(): void {
   const souffle = ctx.createGain(); souffle.gain.value = 0.25;
   bruit(0, true).connect(filtre('bandpass', 260, 1.2)).connect(souffle).connect(cave);
   cave.connect(sortie);
+
+  musique = ctx.createGain(); musique.gain.value = 0; mur = filtre('lowpass', 190);
+  mur.connect(musique).connect(sortie); void lancerMusique();
+}
+/** Le menu et les jeux sont des pages différentes : la musique se cale sur l'heure, et reprend donc là où elle en était. */
+async function lancerMusique(): Promise<void> {
+  const c = ctx!;
+  try {
+    const rep = await fetch('musique/sous-sol.mp3'); if (!rep.ok) return;
+    const s = c.createBufferSource(); s.buffer = await c.decodeAudioData(await rep.arrayBuffer());
+    s.loop = true; s.loopStart = AVANT; s.loopEnd = AVANT + BOUCLE; s.connect(mur); s.start(0, AVANT + (Date.now() / 1000) % BOUCLE);
+    musique.gain.setTargetAtTime(fond(), c.currentTime, 1.2);
+  } catch { /* sans musique, le reste marche quand même */ }
 }
 
 /** Volume voulu ; au carré, pour que le curseur paraisse régulier à l'oreille. */
 const force = (): number => (reglages.son ? 0.8 * reglages.volume ** 2 : 0);
+const fond = (): number => 1.6 * reglages.musique ** 2;
 /** Applique le volume choisi dans les réglages. */
 export function volume(): void {
-  if (ctx) sortie.gain.setTargetAtTime(force(), ctx.currentTime, 0.05);
+  if (!ctx) return;
+  sortie.gain.setTargetAtTime(force(), ctx.currentTime, 0.05); musique.gain.setTargetAtTime(fond(), ctx.currentTime, 0.05);
 }
 export function ambiance(dehors: number, dedans: number): void {
   if (!ctx) return;
   pluie.gain.setTargetAtTime(0.11 * dehors, ctx.currentTime, 0.7);
-  cave.gain.setTargetAtTime(0.2 * dedans, ctx.currentTime, 0.9);
+  cave.gain.setTargetAtTime(0.06 * dedans, ctx.currentTime, 0.9);
+  // depuis la rue, on ne l'entend qu'à travers la porte
+  mur.frequency.setTargetAtTime(190 * 74 ** dedans, ctx.currentTime, 1.1);
 }
 /** Coupe tout pendant qu'on est assis à une table. */
 export function pause(oui: boolean): void {

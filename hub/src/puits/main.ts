@@ -1,12 +1,13 @@
 import { $, type Interface } from '../interface';
 import { demander, demarrer, record } from '../partie';
+import type { P3 } from '../cuisson';
 import type { Regie } from '../regie';
 import { nomGarde } from '../reglages';
 import { son } from '../son';
-import { danger, descendre, DESCENTES, ilLache, lacher, nouvellePartie, partieFinie, tirer, type Camp, type Etat, type Horreur } from './regles';
+import { danger, descendre, descenteFinie, descentes, ilLache, lacher, nouvellePartie, partieFinie, tirer, type Etat, type Horreur } from './regles';
 import { Table } from './table';
 
-const alea = Math.random, rouge = $('#rouge'), moi = nomGarde(), CHAMP = 60;
+const alea = Math.random, rouge = $('#rouge'), moi = nomGarde(), CHAMP = 60, DESCENTES = descentes(2);
 let regie: Regie, ui: Interface, table: Table, e: Etat, prevenu = false;
 const dire = (t: string, duree?: number) => ui.dire(t, duree), attendre = (s: number) => regie.attendre(s);
 const dents = (n: number) => `${n} dent${n > 1 ? 's' : ''}`;
@@ -24,57 +25,52 @@ function afficher(): void {
   ]);
 }
 
-/** Un tour de manivelle, et ce qu'il ramène. */
+/** Un tour de manivelle, et ce qu'il ramène à celui qui le donne. */
 async function remonter(): Promise<void> {
-  const qui = (['joueur', 'croupier'] as Camp[]).filter(c => e.tient[c]), risque = danger(e), ev = tirer(e), seul = !e.tient.joueur && ev.quoi !== 'prise';
-  table.cible = null; dire('', 0);
-  const pencher = risque > 0.12 && qui.includes('joueur'), [p, c] = table.plan.vues.jeu, [fp, fc] = table.plan.vues.fond;
-  const charge = ev.quoi === 'or' ? { or: ev.valeur } : ev.quoi === 'avertissement' || ev.quoi === 'prise' ? { horreur: ev.horreur } : null;
+  const qui = e.tour, moi_ = qui === 'joueur', risque = danger(e), ev = tirer(e), [p, c] = table.plan.vues.jeu, [fp, fc] = table.plan.vues.fond;
+  table.cible = null; dire(moi_ ? '' : 'Il tourne.', 1200);
+  const pencher = risque > 0.12 && moi_;
   if (pencher) { void regie.aller({ par: [fp], vers: [fc], duree: 0.7, marche: false }, CHAMP).then(() => regie.attendre(0.35)).then(() => regie.aller({ par: [p], vers: [c], duree: 0.6, marche: false }, CHAMP)); }
-  await table.remonter(charge, pencher ? 1.9 : seul ? 0.8 : 1.2);
-  if (ev.quoi === 'or') {
-    dire(ev.part ? `${dents(ev.valeur)} en or.${qui.length > 1 ? ` ${ev.part} chacun${ev.reste ? `, ${ev.reste} au bord` : ''}.` : ''}` : 'Une seule dent. Elle reste au bord.', 2600);
-    await table.partager(qui, ev.part, ev.reste);
-  } else if (ev.quoi === 'avertissement') {
-    son.refus(); regie.trembler(0.006); dire(`${PREMIERE[ev.horreur]}${prevenu ? '' : ' Si la même remonte, tu perds ce que tu tiens.'}`, prevenu ? 2600 : 4800); await attendre(prevenu ? 0.5 : 2.4); prevenu = true; await table.poserHorreur(ev.horreur);
-  } else if (ev.quoi === 'prise') {
-    dire(DEUXIEME[ev.horreur], 3600);
-    await table.emporter(ev.horreur, () => { if (!qui.includes('joueur')) return; regie.trembler(0.04); rouge.style.opacity = '.8'; void regie.animer(1.6, k => { rouge.style.opacity = String(0.8 * (1 - k)); }); });
-    afficher(); await attendre(0.8);
-    const { joueur, croupier } = ev.perdu;
-    dire(qui.length > 1 ? `Vous perdez tout ce que vous teniez : ${joueur} pour toi, ${croupier} pour lui.` : qui[0] === 'joueur' ? `Tu perds ${dents(joueur)}.` : `Il perd ${dents(croupier)}. Tu avais lâché à temps.`, 3400); await attendre(2.2);
-  } else { dire('Le crochet remonte vide. Il n’y a plus rien au fond.', 2600); await attendre(1); }
+  await table.remonter(ev.quoi === 'or' ? { or: ev.valeur } : { horreur: ev.horreur }, pencher ? 1.9 : 1.1);
+  if (ev.quoi === 'or') { dire(moi_ ? `${dents(ev.valeur)} en or, pour toi.` : `${dents(ev.valeur)} en or, pour lui.`, 2400); await table.ramasser(qui, ev.valeur); }
+  else if (ev.quoi === 'avertissement') {
+    son.refus(); regie.trembler(0.006); dire(`${PREMIERE[ev.horreur]}${prevenu ? '' : ' La prochaine pareille mordra celui qui la remonte.'}`, prevenu ? 2600 : 4800); await attendre(prevenu ? 0.5 : 2.4); prevenu = true; await table.poserHorreur(ev.horreur);
+  } else {
+    dire(DEUXIEME[ev.horreur], 3000);
+    await table.emporter(ev.horreur, qui, () => { if (!moi_) return; regie.trembler(0.04); rouge.style.opacity = '.8'; void regie.animer(1.6, k => { rouge.style.opacity = String(0.8 * (1 - k)); }); });
+    afficher(); await attendre(0.5);
+    dire(moi_ ? (ev.perdu ? `Mordu. Tu perds ${dents(ev.perdu)}.` : 'Mordu. Tu n’avais rien à perdre.') : ev.perdu ? `Mordu. Il perd ${dents(ev.perdu)}.` : 'Mordu. Il n’avait rien à perdre.', 3000); await attendre(1.7);
+  }
   afficher();
   if (ev.quoi !== 'prise') await table.redescendre();
 }
+/** Celui dont c'est le tour lâche la chaîne. */
+async function abandonner(vide: boolean): Promise<void> {
+  const qui = e.tour, n = lacher(e); son.dent();
+  dire(vide ? 'Il n’y a plus rien au fond.' : qui === 'joueur' ? `Tu lâches. ${dents(n)} à l’abri.${descenteFinie(e) ? '' : ' Lui, il continue.'}` : `Il lâche, avec ${dents(n)}.${descenteFinie(e) ? '' : ' Te voilà seul au bord.'}`, 3000);
+  await table.ranger(qui); afficher(); await attendre(0.6);
+}
 
 function choisir(): Promise<'tourner' | 'lacher'> {
-  const bilan = `Tu tiens ${dents(e.main.joueur)}. À l’abri :\u00a0${e.sac.joueur}.`;
+  const tiens = e.main.joueur, bilan = tiens ? `À toi. Tu tiens ${dents(tiens)}, pas encore à l’abri.` : 'À toi. Tourne la manivelle.';
   dire(bilan, 0);
   return new Promise(ok => {
     const { manivelle: [mx, my, mz], sacs: { joueur: [sx, sy] } } = table.plan, finir = (c: 'tourner' | 'lacher') => { ui.poser([]); ok(c); };
     ui.poser([
-      { nom: 'Tourner', centre: [mx - 0.06, my, mz - 0.10], taille: [0.30, 0.22, 0.42], style: 'dessus', action: () => finir('tourner'), survol: k => { if (k) dire('Tourner : remonter encore quelque chose.', 0); else dire(bilan, 0); } },
-      { nom: 'Lâcher', centre: [sx, sy, 0.07], taille: [0.24, 0.22, 0.20], style: 'dedans', action: () => finir('lacher'), survol: k => { if (k) dire('Lâcher : mettre ton or à l’abri, et attendre la prochaine descente.', 0); else dire(bilan, 0); } },
+      { nom: 'Tourner', centre: [mx - 0.06, my, mz - 0.10], taille: [0.30, 0.22, 0.42], style: 'dessus', action: () => finir('tourner'), survol: k => { if (k) dire('Tourner : remonter quelque chose, rien que pour toi.', 0); else dire(bilan, 0); } },
+      ...(tiens ? [{ nom: 'Lâcher', centre: [sx, sy, 0.07] as P3, taille: [0.24, 0.22, 0.20] as P3, style: 'dedans' as const, action: () => finir('lacher'), survol: (k: number) => { if (k) dire('Lâcher : mettre ton or à l’abri, et attendre la prochaine descente.', 0); else dire(bilan, 0); } }] : []),
     ]);
   });
 }
 
 async function descente(): Promise<void> {
   descendre(e, alea); afficher(); dire(e.descente === DESCENTES ? 'Dernière descente.' : `Descente ${e.descente}.`, 1800); await attendre(0.8);
-  while (!e.finie) {
-    await remonter();
-    if (e.finie) break;
-    const vide = !e.fond.length, lui = e.tient.croupier && (vide || ilLache(e, alea)), qui: Camp[] = [];
-    if (e.tient.joueur) {
-      if (e.tient.croupier) table.loucher(lui ? alea() < 0.75 : alea() < 0.12); else table.cible = regie.position.clone();
-      if (vide || await choisir() === 'lacher') qui.push('joueur');
-    } else await attendre(0.35);
-    if (lui) qui.push('croupier');
-    if (!qui.length) continue;
-    const ev = lacher(e, qui); if (ev.quoi !== 'lache') continue;
-    son.dent(); dire(qui.length > 1 ? 'Vous lâchez la chaîne en même temps.' : qui[0] === 'joueur' ? `Tu lâches.${ev.gagne ? ` Tu ramasses aussi les ${ev.gagne} au bord.` : ''}${e.finie ? '' : ' Lui, il continue.'}` : `Il lâche.${ev.gagne ? ` Il ramasse les ${ev.gagne} au bord.` : ''} Te voilà seul au bord.`, 3200);
-    await table.ranger(qui, ev.gagne); afficher(); await attendre(0.7);
+  while (!descenteFinie(e)) {
+    if (!e.fond.length) { await abandonner(true); continue; }
+    if (e.tour === 'joueur') { table.cible = regie.position.clone(); if (await choisir() === 'lacher') await abandonner(false); else await remonter(); continue; }
+    // son regard le trahit : il fixe son sac quand il pense à lâcher
+    const lui = ilLache(e, alea); table.loucher(lui || alea() < 0.12); await attendre(e.tient.joueur ? 0.8 : 0.45);
+    if (lui) await abandonner(false); else await remonter();
   }
   table.cible = null; await table.nettoyer(); await attendre(0.4);
 }

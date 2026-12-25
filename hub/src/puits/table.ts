@@ -22,7 +22,6 @@ export class Table extends Plateau<PlanPuits> {
   private readonly manivelle = new THREE.Group();
   private chaine!: Chaine;
   private readonly tas: Record<Camp, Morceau[]> = { joueur: [], croupier: [] };
-  private readonly auBord: Morceau[] = [];
   private readonly vues = new Map<Horreur, Morceau>();
   private lueur!: THREE.Sprite;
 
@@ -58,23 +57,15 @@ export class Table extends Plateau<PlanPuits> {
   private placeTas(c: Camp, i: number): THREE.Vector3 { const a = i * 2.4, r = 0.026 * Math.sqrt(i); return v(TAS[c][0] + Math.cos(a) * r, TAS[c][1] + Math.sin(a) * r * 0.8, 0.002 + (i % 3 === 2 ? 0.012 : 0)); }
   private creerDent(): Morceau { const m = this.morceau('dent', this.plan.prises.dent, 0.038); m.o.scale.setScalar(1.25); m.o.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 6, (Math.random() - 0.5) * 0.5); return m; }
   private async lancerDent(m: Morceau, vers: THREE.Vector3, retard: number): Promise<void> { await this.regie.attendre(retard); await this.voler(m, vers, 0.38, 0.16, 4); if (Math.random() < 0.5) son.dent(); }
-  /** La prise se décroche : chacun ramasse sa part, le reste roule au bord. */
-  async partager(qui: Camp[], part: number, reste: number): Promise<void> {
-    this.chaine.pendu.clear();
-    const [x, y, , rm] = this.plan.puits, vols: Promise<void>[] = []; let n = 0;
-    const creer = (vers: THREE.Vector3, dans: Morceau[]): void => { const m = this.creerDent(); this.placer(m, v(x, y, SORTI - 0.1)); dans.push(m); vols.push(this.lancerDent(m, vers, n++ * 0.035)); };
-    for (let i = 0; i < part; i++) for (const c of qui) creer(this.placeTas(c, this.tas[c].length), this.tas[c]);
-    for (let i = 0; i < reste; i++) { const a = -0.55 - 0.16 * this.auBord.length; creer(v(x + Math.cos(a) * (rm - 0.07), y + Math.sin(a) * (rm - 0.07), 0.056), this.auBord); }
-    await Promise.all(vols);
+  /** La prise se décroche : tout roule devant celui qui l'a remontée. */
+  async ramasser(c: Camp, valeur: number): Promise<void> {
+    this.chaine.pendu.clear(); const [x, y] = this.plan.puits, tas = this.tas[c];
+    await Promise.all(Array.from({ length: valeur }, (_, i) => { const m = this.creerDent(); this.placer(m, v(x, y, SORTI - 0.1)); tas.push(m); return this.lancerDent(m, this.placeTas(c, tas.length - 1), i * 0.035); }));
   }
-  /** Ceux qui lâchent vident leur tas dans leur sac. */
-  async ranger(qui: Camp[], gagne: number): Promise<void> {
-    const vols: Promise<void>[] = []; let n = 0;
-    for (const c of qui) {
-      const l = [...this.tas[c].splice(0), ...this.auBord.splice(0, gagne)], sac = v(...this.plan.sacs[c], 0.13);
-      for (const m of l) vols.push(this.lancerDent(m, sac, n++ * 0.03).then(() => this.retirer(m)));
-    }
-    await Promise.all(vols);
+  /** Celui qui lâche vide son tas dans son sac. */
+  async ranger(c: Camp): Promise<void> {
+    const sac = v(...this.plan.sacs[c], 0.13);
+    await Promise.all(this.tas[c].splice(0).map((m, i) => this.lancerDent(m, sac, i * 0.03).then(() => this.retirer(m))));
   }
 
   // ---------- les horreurs
@@ -84,19 +75,18 @@ export class Table extends Plateau<PlanPuits> {
     const [x, y] = this.plan.prises[h], m = this.morceau(h, [x, y], 0.16), [px, py] = this.plan.puits; m.o.scale.setScalar(1.35);
     this.placer(m, v(px, py, SORTI - 0.12)); this.vues.set(h, m); await this.voler(m, v(x, y, 0), 0.55, 0.10); son.poser();
   }
-  /** La deuxième fois, elle saute sur la table et emporte tout ce qui traîne. */
-  async emporter(h: Horreur, choc: () => void): Promise<void> {
+  /** La pareille mord : tout ce que tenait celui qui l'a remontée retombe au fond. */
+  async emporter(h: Horreur, c: Camp, choc: () => void): Promise<void> {
     const [px, py] = this.plan.puits, trou = v(px, py, -0.3), autre = this.vues.get(h);
     this.courant.value = 0.12; son.gresiller(); await this.regie.attendre(0.55);
-    if (autre) { this.vues.delete(h); void this.voler(autre, v(px, py, 0.30), 0.30, 0.2, 9); }
+    if (autre) { const [x, y] = this.plan.prises[h]; void this.voler(autre, v(x, y, 0), 0.4, 0.18, 6); }
     await this.regie.attendre(0.3); this.courant.value = 1; son.claquer(); choc();
-    const l = [...this.tas.joueur.splice(0), ...this.tas.croupier.splice(0), ...this.auBord.splice(0)];
-    await Promise.all([this.redescendre(), ...(autre ? [this.voler(autre, trou, 0.4, 0)] : []), ...l.map(async (m, i) => { await this.regie.attendre((i % 12) * 0.03); await this.voler(m, trou, 0.45, 0.22, 7); this.retirer(m); })]);
-    if (autre) this.retirer(autre);
+    const l = this.tas[c].splice(0);
+    await Promise.all([this.redescendre(), ...l.map(async (m, i) => { await this.regie.attendre((i % 12) * 0.03); await this.voler(m, trou, 0.45, 0.22, 7); this.retirer(m); })]);
   }
   /** Entre deux descentes, on rejette tout au fond. */
   async nettoyer(): Promise<void> {
-    const [px, py] = this.plan.puits, l = [...this.vues.values(), ...this.auBord.splice(0)]; this.vues.clear();
+    const [px, py] = this.plan.puits, l = [...this.vues.values()]; this.vues.clear();
     await Promise.all(l.map(async (m, i) => { await this.regie.attendre(i * 0.08); await this.voler(m, v(px, py, -0.4), 0.5, 0.25, 5); this.retirer(m); }));
     if (l.length) son.poser();
   }
