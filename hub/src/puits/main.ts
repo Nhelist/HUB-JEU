@@ -49,7 +49,7 @@ async function remonter(): Promise<void> {
 }
 
 function choisir(): Promise<'tourner' | 'lacher'> {
-  const bilan = `Tu tiens ${dents(e.main.joueur)}. À l’abri : ${e.sac.joueur}.`;
+  const bilan = `Tu tiens ${dents(e.main.joueur)}. À l’abri :\u00a0${e.sac.joueur}.`;
   dire(bilan, 0);
   return new Promise(ok => {
     const { manivelle: [mx, my, mz], sacs: { joueur: [sx, sy] } } = table.plan, finir = (c: 'tourner' | 'lacher') => { ui.poser([]); ok(c); };

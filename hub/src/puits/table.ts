@@ -51,7 +51,7 @@ export class Table extends Plateau<PlanPuits> {
       const z = this.hauteur + 0.02 + i * MAILLON;
       const k = 0.35 + 0.65 * Math.max(0, Math.min(1, (z + 0.5) / 0.9));
       m.compose(v(x, y, z), q.setFromEuler(e.set(0, i % 2 ? Math.PI / 2 : 0.2, 0)), z < haut ? s : new THREE.Vector3(0, 0, 0)); this.chaine.setMatrixAt(i, m);
-      this.chaine.setColorAt(i, c.setRGB(0.115, 0.085, 0.055).multiplyScalar(k * (i % 2 ? 1.25 : 0.8)));
+      this.chaine.setColorAt(i, c.setRGB(0.055, 0.034, 0.020).multiplyScalar(k * (i % 2 ? 1.25 : 0.8)));
     }
     this.chaine.instanceMatrix.needsUpdate = true; if (this.chaine.instanceColor) this.chaine.instanceColor.needsUpdate = true;
   }
@@ -61,7 +61,7 @@ export class Table extends Plateau<PlanPuits> {
   async remonter(charge: { or: number } | { horreur: Horreur } | null, lent: number): Promise<void> {
     this.pendu.clear();
     if (charge && 'or' in charge) for (let i = 0; i < Math.min(9, charge.or); i++) { const d = this.copie('dent'), a = i * 2.4; d.position.set(0.03 + Math.cos(a) * 0.022, -0.10 - i * 0.008, Math.sin(a) * 0.022); d.rotation.set(a, a * 2, i); this.pendu.add(d); }
-    else if (charge && 'horreur' in charge) { const h = this.copie(charge.horreur); h.position.set(0.035, -0.12, 0.02); h.rotation.x = Math.PI / 2; h.rotation.z = 0.25; h.scale.setScalar(1.15); this.pendu.add(h); }
+    else if (charge && 'horreur' in charge) { const h = this.copie(charge.horreur); h.position.set(0.035, -0.12, 0.02); h.rotation.x = Math.PI / 2; h.rotation.z = 0.25; h.scale.setScalar(1.35); this.pendu.add(h); }
     son.grincer(); const r = this.manivelle.rotation.z, de = this.hauteur; let cran = 0;
     await this.regie.animer(lent, k => {
       const s = k * k * (3 - 2 * k); this.hauteur = de + (SORTI - de) * s; this.manivelle.rotation.z = r - s * Math.PI * 6; this.crochet.rotation.y = Math.sin(k * 9) * 0.5; this.tendre();
@@ -74,8 +74,8 @@ export class Table extends Plateau<PlanPuits> {
   }
 
   // ---------- l'or
-  private placeTas(c: Camp, i: number): THREE.Vector3 { const a = i * 2.4, r = 0.021 * Math.sqrt(i); return v(TAS[c][0] + Math.cos(a) * r, TAS[c][1] + Math.sin(a) * r * 0.8, 0.002 + (i % 3 === 2 ? 0.012 : 0)); }
-  private creerDent(): Morceau { const m = this.morceau('dent', this.plan.prises.dent, 0.032); m.o.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 6, (Math.random() - 0.5) * 0.5); return m; }
+  private placeTas(c: Camp, i: number): THREE.Vector3 { const a = i * 2.4, r = 0.026 * Math.sqrt(i); return v(TAS[c][0] + Math.cos(a) * r, TAS[c][1] + Math.sin(a) * r * 0.8, 0.002 + (i % 3 === 2 ? 0.012 : 0)); }
+  private creerDent(): Morceau { const m = this.morceau('dent', this.plan.prises.dent, 0.038); m.o.scale.setScalar(1.25); m.o.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 6, (Math.random() - 0.5) * 0.5); return m; }
   private async lancerDent(m: Morceau, vers: THREE.Vector3, retard: number): Promise<void> { await this.regie.attendre(retard); await this.voler(m, vers, 0.38, 0.16, 4); if (Math.random() < 0.5) son.dent(); }
   /** La prise se décroche : chacun ramasse sa part, le reste roule au bord. */
   async partager(qui: Camp[], part: number, reste: number): Promise<void> {
@@ -100,7 +100,7 @@ export class Table extends Plateau<PlanPuits> {
   /** La première fois, on la pose sur la dalle, en guise d'avertissement. */
   async poserHorreur(h: Horreur): Promise<void> {
     this.pendu.clear();
-    const [x, y] = this.plan.prises[h], m = this.morceau(h, [x, y], 0.12), [px, py] = this.plan.puits;
+    const [x, y] = this.plan.prises[h], m = this.morceau(h, [x, y], 0.16), [px, py] = this.plan.puits; m.o.scale.setScalar(1.35);
     this.placer(m, v(px, py, SORTI - 0.12)); this.vues.set(h, m); await this.voler(m, v(x, y, 0), 0.55, 0.10); son.poser();
   }
   /** La deuxième fois, elle saute sur la table et emporte tout ce qui traîne. */

@@ -15,7 +15,7 @@ export const MOBILES = ['tete', 'paupiere', 'mainD', 'mainG'];
 const OMBRE = 0.75;
 
 /** Pièces petites ou à l'ombre, qu'il faut relever pour qu'on les voie. */
-const SOMBRES: Record<string, number> = { tete: 1.7, paupiere: 1.7, doigt: 3.4, hachoir: 3.2, gobelet: 2 };
+const SOMBRES: Record<string, number> = { tete: 1.7, paupiere: 1.7, doigt: 3.4, hachoir: 3.2, gobelet: 2, dent: 2, main: 2.4, globe: 2, poupee: 1.7, cheveux: 2.8, crane: 2 };
 
 export class Plateau<Plan extends PlanCommun> {
   readonly scene = new THREE.Scene();

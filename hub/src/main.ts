@@ -229,7 +229,7 @@ const JEUX: Jeu[] = [
   { page: 'doigts.html', titre: 'Cinq Doigts' },
   { page: 'veille.html', titre: 'Ronde de nuit' },
   { page: 'standard.html', titre: 'Le Standard' },
-  { page: 'puits.html', titre: 'Le Puits', ferme: true },
+  { page: 'puits.html', titre: 'Le Puits' },
 ];
 /** Quatre jeux n'ont pas de porte : on y entre par la trappe de la chaudière, le moniteur accroché au mur, le vieux téléphone et le seau posé sur la table. */
 const TRAPPE = 3, LOGE = 4, TELEPHONE = 5;
