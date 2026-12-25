@@ -17,7 +17,16 @@ void main() { vUv = uv; vec4 p = modelMatrix * vec4(position, 1.0); vPos = p.xyz
 // « carte » : lumière totale (codée pour garder le détail des noirs). « part » : ce qui vient des ampoules, donc ce qui vacille.
 export const LUMIERE = /* glsl */ `
 uniform sampler2D carte, part; uniform float vive, fond, gain;
-vec3 lumiere(vec2 u) { vec3 c = pow(texture2D(carte, u).rgb, vec3(3.2)); vec3 s = texture2D(part, u).rgb; return c * (s * vive + (1.0 - s) * fond) * gain; }`;
+#ifdef NEON
+uniform sampler2D rouge; uniform float neon;
+#endif
+vec3 lumiere(vec2 u) { vec3 c = pow(texture2D(carte, u).rgb, vec3(3.2)); vec3 s = texture2D(part, u).rgb;
+#ifdef NEON
+  vec3 r = min(texture2D(rouge, u).rgb, 1.0 - s); return c * (s * vive + r * neon + (1.0 - s - r) * fond) * gain;
+#else
+  return c * (s * vive + (1.0 - s) * fond) * gain;
+#endif
+}`;
 
 export async function image(nom: string, retourner = false, echelle = 1): Promise<THREE.Texture> {
   const rep = await fetch(nom);
@@ -33,7 +42,7 @@ export async function image(nom: string, retourner = false, echelle = 1): Promis
 }
 
 export interface Decor<Plan> { plan: Plan; objets: Record<string, THREE.Mesh>; mats: Record<string, THREE.ShaderMaterial> }
-export interface Options { reduit: boolean; gain: (groupe: string) => number; retournes?: string[]; avance: (part: number) => void }
+export interface Options { reduit: boolean; gain: (groupe: string) => number; retournes?: string[]; /** Groupes éclairés aussi par le néon de la rue. */ neons?: string[]; avance: (part: number) => void }
 
 async function formes(nom: string): Promise<GLTF> {
   const { glb } = await fetch(`${nom}/formes.json`).then(r => r.json() as Promise<{ glb: string }>);
@@ -41,7 +50,7 @@ async function formes(nom: string): Promise<GLTF> {
 }
 
 export async function chargerDecor<Plan>(nom: string, groupes: string[], o: Options): Promise<Decor<Plan>> {
-  const total = groupes.length * 2 + 2;
+  const total = groupes.length * 2 + (o.neons?.length ?? 0) + 2;
   let faits = 0;
   const suivre = async <T>(p: Promise<T>): Promise<T> => { const r = await p; o.avance(++faits / total); return r; };
   const mats: Record<string, THREE.ShaderMaterial> = {}, objets: Record<string, THREE.Mesh> = {};
@@ -50,9 +59,11 @@ export async function chargerDecor<Plan>(nom: string, groupes: string[], o: Opti
     suivre(formes(nom)),
     ...groupes.map(async g => {
       const r = o.retournes?.includes(g) ?? false;
-      const [carte, part] = await Promise.all([suivre(image(`${nom}/${g}.webp`, r, o.reduit ? 0.5 : 1)), suivre(image(`${nom}/${g}_v.webp`, r))]);
+      const neon = o.neons?.includes(g) ?? false;
+      const [carte, part, rouge] = await Promise.all([suivre(image(`${nom}/${g}.webp`, r, o.reduit ? 0.5 : 1)), suivre(image(`${nom}/${g}_v.webp`, r)), neon ? suivre(image(`${nom}/${g}_n.webp`, r)) : null]);
       mats[g] = new THREE.ShaderMaterial({
-        uniforms: { carte: { value: carte }, part: { value: part }, vive: { value: 1 }, fond: { value: 1 }, gain: { value: o.gain(g) } },
+        defines: neon ? { NEON: '' } : {},
+        uniforms: { ...(neon ? { rouge: { value: rouge }, neon: { value: 1 } } : {}), carte: { value: carte }, part: { value: part }, vive: { value: 1 }, fond: { value: 1 }, gain: { value: o.gain(g) } },
         vertexShader: SOMMETS,
         fragmentShader: `varying vec2 vUv; varying vec3 vPos; ${LUMIERE} void main() { gl_FragColor = vec4(lumiere(vUv), 1.0); }`,
       });

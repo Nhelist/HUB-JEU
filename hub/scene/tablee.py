@@ -67,6 +67,8 @@ TOILE = matiere('toile', [(.20, .155, .085), (.30, .24, .14), (.10, .07, .035)],
 BANDE = matiere('bande', [(.32, .28, .19), (.42, .38, .27), (.16, .05, .03)], 12, (.75, .95), .5, crasse=.65, ccrasse=(.07, .018, .009), coulures=.4)
 LAINE = matiere('laine', [(.020, .026, .022), (.040, .046, .038)], 14, (.8, .97), .6, crasse=.5); VESTE = [matiere(f'veste{i}', c, 8, (.55, .9), .5, crasse=.55) for i, c in enumerate(([(.045, .035, .022), (.075, .058, .036)], [(.020, .026, .022), (.040, .046, .038)], [(.040, .014, .011), (.070, .026, .018)]))]
 CUIR = matiere('cuir', [(.24, .18, .11), (.36, .28, .18), (.18, .08, .06)], 12, (.4, .7), .5, crasse=.6, ccrasse=(.03, .014, .008))
+SANG = matiere('sang', [(.055, .003, .002), (.11, .006, .004), (.020, .002, .002)], 14, (.08, .30), .4, crasse=.4, ccrasse=(.012, .001, .001), vernis=.9)
+CHAIR = matiere('chair', [(.16, .016, .012), (.26, .040, .030), (.05, .004, .004)], 34, (.10, .32), .6, crasse=.5, ccrasse=(.03, .002, .002), vernis=.9); OS = matiere('os', [(.30, .24, .16), (.42, .35, .24), (.16, .02, .015)], 26, (.2, .5), .4, crasse=.5, ccrasse=(.10, .010, .008), vernis=.4)
 SIEGES = []
 for angle, v in PLACES:
     q = math.radians(angle); px, py = RS * math.sin(q), RS * math.cos(q) + (.02 if v == 1 else 0); M = Matrix.Translation((px, py, ZS)) @ Matrix.Rotation(math.atan2(-px, py), 4, 'Z'); SIEGES.append([list(l) for l in M])
@@ -79,6 +81,8 @@ for angle, v in PLACES:
         for s in (-1, 1): boule(M @ Vector((.043 * s + .004, -.128, 1.355)), .019, VIDE, g, (1, .7, 1.1))
         fil([M @ Vector((.088 * math.cos(t), .088 * math.sin(t), 1.192 + .004 * math.sin(3 * t))) for t in np.linspace(0, 6.28, 14)] + [M @ Vector(p_) for p_ in ((.10, -.05, 1.15), (.09, -.10, 1.08))], .006, TOILE, g)
     if v == 1: boule(M @ Vector((0, -.01, 1.305)), .125, VIDE, g, (.80, .85, 1.05))
+    # sans la tête : ce qu'il reste quand on est éliminé
+    sculpture(f'sang{v}', SANG, f'moignon{v}', M, .5); sculpture(f'moignon{v}', CHAIR, f'moignon{v}', M, .6); sculpture(f'vertebre{v}', OS, f'moignon{v}', M, .6)
     for c in 'DG': sculpture(f'manche{v}{c}', VESTE[v], f'bras{v}{c}', M, .4); sculpture(f'paume{v}{c}', CUIR, f'bras{v}{c}', M, .4)
 
 # ---------- ce qu'on ajoute selon le jeu
@@ -103,7 +107,7 @@ lumiere('fond', 'AREA', (SOU[0], YM - .12, SOU[1]), 16, (.50, .72, .60), .5, (.2
 lumiere('fond', 'AREA', (0, -1.5, 1.25), 3.4, (.52, .66, .58), 1.1, (0, .6, .1)); lumiere('fond', 'AREA', (0, 1.0, 1.85), 5, (.55, .72, .52), 1.8, (0, 1.9, 0))
 VUES = {'jeu': ((0, -1.30, .98), (0, .10, .16)), 'assis': ((0, -1.34, .84), (0, .50, .22)), 'table': ((0, -.92, .80), (0, -.12, 0)), 'fond': ((0, -.30, .72), (0, .02, -.4))}
 BRAS = [f'bras{v}{c}' for v in range(3) for c in 'DG']; PIECES = ['gamelle', 'margelle', 'treuil', 'ardoise', 'sonnette']
-TAILLES = dict(plateau=(2560, 2560), table=(1536, 1536), fondS=(2048, 1198), coteG=(1152, 782), coteD=(1152, 782), salle=(2560, 2560), **{f'buste{v}': (1280, 1280) for v in range(3)}, **{b_: (640, 640) for b_ in BRAS}, gamelle=(384, 384), margelle=(640, 640), treuil=(512, 512), ardoise=(512, 512), sonnette=(256, 256))
+TAILLES = dict(plateau=(2560, 2560), table=(1536, 1536), fondS=(2048, 1198), coteG=(1152, 782), coteD=(1152, 782), salle=(2560, 2560), **{f'buste{v}': (1280, 1280) for v in range(3)}, **{f'moignon{v}': (768, 768) for v in range(3)}, **{b_: (640, 640) for b_ in BRAS}, gamelle=(384, 384), margelle=(640, 640), treuil=(512, 512), ardoise=(512, 512), sonnette=(256, 256))
 VUE = {g: 'jeu' for g in TAILLES}
-MOBILES = [*(f'buste{v}' for v in range(3)), *BRAS, *PIECES]
+MOBILES = [*(f'{g_}{v}' for v in range(3) for g_ in ('buste', 'moignon')), *BRAS, *PIECES]
 PLAN = dict(rayon=R, sieges=SIEGES, coude=[.285, -.13, .87], gamelle=GAM, puits=RP, treuil=TRE, ardoise=[list(r) for r in ARDOISE], sonnette=SON, lampe=LP, compteur=[list(r) for r in CPT], vues=VUES)

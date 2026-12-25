@@ -62,7 +62,7 @@ export const regles: Regles<Etat, Action, Evenement> = {
   vue: (e, s) => ({ ...e, des: e.des.map((d, i) => (i === s ? d : [])) }),
   voir: (ev, s) => (ev.quoi === 'lance' ? { ...ev, des: ev.des.map((d, i) => (i === s ? d : [])) } : ev),
   auto(e, s, h) {
-    const mes = e.des[s], n = enJeu(e) - mes.length, a = e.annonce, croire = (x: Annonce): number => chance(x.nombre - compter(mes, x.face), n, a?.face === x.face ? 0.4 : 1 / 3);
+    const mes = e.des[s], n = enJeu(e) - mes.length, a = e.annonce, croire = (x: Annonce): number => chance(x.nombre - compter(mes, x.face), n, a?.face === x.face ? 0.45 : 1 / 3);
     const options: { x: Annonce; p: number }[] = [];
     for (let nombre = a?.nombre ?? 1; nombre <= Math.min(enJeu(e), (a?.nombre ?? Math.ceil(enJeu(e) / 3)) + 2); nombre++) for (const face of FACES) { const x = { nombre, face }; if (monte(x, a)) options.push({ x, p: croire(x) }); }
     const audace = h() < 0.22 ? 0.35 : 0.62, sures = options.filter(o => o.p >= audace), bonne = sures.length ? auSort(sures.sort((u, w) => w.x.nombre - u.x.nombre || w.p - u.p).slice(0, 3), h) : options.sort((u, w) => w.p - u.p)[0];

@@ -1,5 +1,5 @@
 // Réglages gardés dans le navigateur du joueur.
-export type Cle = 'son' | 'filtre' | 'secousses';
+export type Cle = 'son' | 'filtre' | 'secousses' | 'sursauts';
 
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -19,6 +19,8 @@ export const reglages: Record<Cle, boolean> & { volume: number; musique: number 
   son: lire('son') !== 'non',
   filtre: lire('filtre') !== 'non',
   secousses: lire('secousses') === null ? !calme : lire('secousses') === 'oui',
+  /** Ce qui surgit quand on perd. */
+  sursauts: lire('sursauts') === null ? !calme : lire('sursauts') === 'oui',
 };
 
 export function basculer(cle: Cle): boolean {
@@ -36,7 +38,7 @@ export function regler(v: number): void {
 export function reglerMusique(v: number): void { reglages.musique = v; ecrire('musique', String(v)); }
 /** Reprend ce qui a été changé sur une autre page du hub. */
 export function relire(): void {
-  for (const cle of ['son', 'filtre', 'secousses'] as const) { const x = lire(cle); if (x !== null) reglages[cle] = x === 'oui'; }
+  for (const cle of ['son', 'filtre', 'secousses', 'sursauts'] as const) { const x = lire(cle); if (x !== null) reglages[cle] = x === 'oui'; }
   reglages.volume = part('volume', reglages.volume); reglages.musique = part('musique', reglages.musique);
 }
 

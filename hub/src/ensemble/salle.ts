@@ -15,6 +15,8 @@ export interface Joueur { place: number; nom: string }
 export interface Ligne { reste?: number; max?: number; valeur?: string; note?: string; mort: boolean }
 
 const PERSOS = [0, 1, 2], COTES = ['D', 'G'] as const;
+/** Au-dessus de cette hauteur (repère de la chaise), un morceau appartient à la tête. */
+const EPAULES = 1.12;
 const FIXES = ['plateau', 'table', 'fondS', 'coteG', 'coteD', 'salle'];
 const PIECES = ['gamelle', 'margelle', 'treuil', 'ardoise', 'sonnette'];
 /** Angle de chaque siège autour de la table, depuis le fond, selon le nombre de joueurs. Le nôtre est à 180°. */
@@ -29,6 +31,10 @@ class Invite {
   readonly corps = new THREE.Group();
   readonly bras: Bras[] = [];
   readonly tete = new THREE.Vector3();
+  /** Sa tête, et ce qui apparaît quand il n'en a plus. */
+  crane!: THREE.Mesh; moignon!: THREE.Mesh;
+  /** Secondes pendant lesquelles le cou saigne encore. */
+  saigne = 0;
   axe = new THREE.Vector3(1, 0, 0);
   penche = 0; choc = 0; mort = 0; vitesse = 9; but = false;
   /** Vers qui le corps se tourne, un peu. */
@@ -66,10 +72,10 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
   abstract ligne(e: E, s: number): Ligne;
 
   async charger(reduit: boolean, avance: (k: number) => void): Promise<void> {
-    const { nom, groupes, gains, pieces } = this.source, bras = PERSOS.flatMap(p => COTES.map(c => `bras${p}${c}`)), bustes = PERSOS.map(p => `buste${p}`);
+    const { nom, groupes, gains, pieces } = this.source, bras = PERSOS.flatMap(p => COTES.map(c => `bras${p}${c}`)), bustes = PERSOS.map(p => `buste${p}`), moignons = PERSOS.map(p => `moignon${p}`);
     const part = [0, 0, 0], suivre = (i: number, poids: number) => (k: number): void => { part[i] = k * poids; avance(part[0] + part[1] + part[2]); };
     const [d, autre] = await Promise.all([
-      chargerDecor<PlanSalle>('tablee', [...FIXES, ...bustes, ...bras, ...pieces], { reduit, avance: suivre(0, 0.6), gain: g => (bustes.includes(g) ? 1.7 : bras.includes(g) ? 1.6 : PIECES.includes(g) ? 1.8 : 1.45) }),
+      chargerDecor<PlanSalle>('tablee', [...FIXES, ...bustes, ...moignons, ...bras, ...pieces], { reduit, avance: suivre(0, 0.6), gain: g => (bustes.includes(g) || moignons.includes(g) ? 1.7 : bras.includes(g) ? 1.6 : PIECES.includes(g) ? 1.8 : 1.45) }),
       chargerDecor<never>(nom, groupes, { reduit, avance: suivre(1, 0.35), gain: g => gains[g] ?? 1.45 }),
     ]);
     this.plan = d.plan; this.objets = { ...d.objets, ...Object.fromEntries(groupes.map(g => [g, autre.objets[g]])) }; this.mats = { ...d.mats, ...autre.mats };
@@ -87,7 +93,9 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
     const i = new Invite(), m = this.plan.sieges[p], hanche = parMatrice(m, ...HANCHE), [cx, cy, cz] = this.plan.coude;
     i.corps.position.copy(hanche); i.tete.copy(parMatrice(m, ...TETE)).sub(hanche);
     i.axe = parMatrice(m, 1, 0, 0).sub(parMatrice(m, 0, 0, 0)).normalize();
-    const buste = this.objets[`buste${p}`]; buste.position.sub(hanche); i.corps.add(buste);
+    const buste = this.objets[`buste${p}`], moignon = this.objets[`moignon${p}`]; i.crane = this.separer(buste, m);
+    for (const o of [buste, i.crane, moignon]) { o.position.sub(hanche); i.corps.add(o); }
+    i.moignon = moignon; moignon.visible = false;
     for (const c of COTES) {
       const o = this.objets[`bras${p}${c}`], centre = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
       const coude = [-1, 1].map(s => parMatrice(m, s * cx, cy, cz)).sort((a, b) => a.distanceTo(centre) - b.distanceTo(centre))[0];
@@ -102,6 +110,20 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
     return i;
   }
 
+  /** Détache la tête du buste : tous les morceaux d'un seul tenant qui se trouvent au-dessus des épaules. */
+  private separer(buste: THREE.Mesh, siege: number[][]): THREE.Mesh {
+    const g = buste.geometry as THREE.BufferGeometry, pos = g.attributes.position, index = g.index!, parent = new Uint32Array(pos.count).map((_, i) => i), vus = new Map<string, number>();
+    const racine = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+    for (let i = 0; i < pos.count; i++) { const cle = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`, j = vus.get(cle); if (j === undefined) vus.set(cle, i); else parent[racine(i)] = racine(j); }
+    for (let i = 0; i < index.count; i += 3) { const a = racine(index.getX(i)); parent[racine(index.getX(i + 1))] = a; parent[racine(index.getX(i + 2))] = a; }
+    const somme = new Map<number, [number, number]>(), sol = parMatrice(siege, 0, 0, 0).y - buste.position.y;
+    for (let i = 0; i < pos.count; i++) { const r = racine(i), s = somme.get(r) ?? [0, 0]; s[0] += pos.getY(i) - sol; s[1]++; somme.set(r, s); }
+    const haut = (i: number): boolean => { const [h, n] = somme.get(racine(i))!; return h / n > EPAULES; }, corps: number[] = [], tete: number[] = [];
+    for (let i = 0; i < index.count; i += 3) (haut(index.getX(i)) ? tete : corps).push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+    const crane = new THREE.Mesh(g.clone().setIndex(tete), buste.material); crane.position.copy(buste.position); g.setIndex(corps);
+    return crane;
+  }
+
   /** Chacun à sa place, en tournant depuis la nôtre. Le personnage est celui qu'on voit dans la cave. */
   installer(joueurs: Joueur[], moi: number): void {
     this.joueurs = joueurs; this.moi = moi; this.n = joueurs.length; this.invites.clear();
@@ -112,14 +134,14 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
       if (s === moi) return;
       const p = (j.place - joueurs[moi].place + 4) % 4 - 1, i = this.persos[p];
       i.tour.visible = true; i.tour.rotation.y = -THREE.MathUtils.degToRad(this.angle(s) - ORIGINE[p]); i.tour.updateMatrixWorld(true);
-      i.mort = i.penche = i.choc = i.vire = 0; i.but = false; i.regarde = null; for (const b of i.bras) b.but = null;
+      i.mort = i.penche = i.choc = i.vire = 0; i.but = false; i.regarde = null; i.saigne = 0; i.crane.visible = true; i.moignon.visible = false; for (const b of i.bras) b.but = null;
       this.invites.set(s, i); this.vif(s, 1);
       const c = this.carton(j.nom); this.cartons.set(s, c); this.scene.add(c);
       const o = v(...this.pt(s, 0.34 * this.flanc(s), 0.81)), vers = v(0, 0, 0).sub(o).normalize().lerp(this.regie.position.clone().setY(0).sub(o).normalize(), 0.55);
       c.position.copy(o); c.rotation.y = Math.atan2(vers.x, vers.z);
     });
   }
-  private vif(s: number, k: number): void { const p = this.persos.indexOf(this.invites.get(s)!); for (const g of [`buste${p}`, `bras${p}D`, `bras${p}G`]) this.mats[g].uniforms['gain'].value = 1.7 * k; }
+  private vif(s: number, k: number): void { const p = this.persos.indexOf(this.invites.get(s)!); for (const g of [`buste${p}`, `moignon${p}`, `bras${p}D`, `bras${p}G`]) this.mats[g].uniforms['gain'].value = 1.7 * k; }
 
   /** Un carton plié, le nom écrit à la main dessus. */
   private carton(nom: string): THREE.Group {
@@ -196,10 +218,26 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
     const o = this.tete(s); i.choc = 1;
     for (let k = 0; k < sang; k++) this.particule(o, new THREE.Vector3((Math.random() - 0.5) * 1.6, Math.random() * 1.4, (Math.random() - 0.3) * 1.4), true);
   }
-  /** Il s'affaisse, et la lumière le quitte un peu. */
+  /** Sa tête éclate. Il ne reste que le cou, qui saigne encore un peu. */
+  decapiter(s: number, bruyant = true): void {
+    const i = this.invites.get(s); if (!i || !i.crane.visible) return;
+    const o = this.tete(s); i.crane.visible = false; i.moignon.visible = true;
+    if (!bruyant) return;
+    i.saigne = 5; i.choc = 1; son.eclater(); this.regie.trembler(0.02);
+    for (let k = 0; k < 70; k++) this.particule(o.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.22, (Math.random() - 0.5) * 0.16)), new THREE.Vector3((Math.random() - 0.5) * 2.6, Math.random() * 2.4 - 0.2, (Math.random() - 0.5) * 2.6), true);
+  }
+  /** Éliminé : la lumière tombe, quelque chose passe, et quand elle revient il n'a plus de tête. Puis il s'affaisse. */
   async affaisser(s: number, duree = 1.1): Promise<void> {
     const i = this.invites.get(s); if (!i || i.mort) return;
     this.lacherPrise(s); i.regarde = null;
+    if (!duree) this.decapiter(s, false);
+    else if (i.crane.visible) {
+      const { malaise } = this.regie; this.regie.malaise = 1; son.gresiller();
+      for (const f of [0.3, 0.8, 0.05]) { this.courant.value = f; await this.attendre(0.09); }
+      this.courant.value = 0; await this.attendre(0.75); this.decapiter(s); await this.attendre(0.12);
+      for (const f of [0.7, 0.1, 1]) { this.courant.value = f; await this.attendre(0.06); }
+      await this.attendre(0.7); this.regie.malaise = malaise;
+    }
     if (duree) await this.regie.animer(duree, k => { i.mort = Math.max(0.001, k * k * (3 - 2 * k)); this.vif(s, 1 - 0.55 * k); }); else this.vif(s, 0.45);
     i.mort = 1; const c = this.cartons.get(s); if (c) { son.poser(); c.rotation.z = 0; c.rotateX(-1.25); c.position.y = 0.012; }
   }
@@ -225,6 +263,10 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
       for (const x of i.bras) if (x.but) { a.copy(x.but).sub(x.repos.clone().sub(x.main).applyAxisAngle(HAUT, i.tour.rotation.y)); besoin = Math.max(besoin, Math.min(0.30, (a.length() - x.main.length()) / 0.5)); }
       i.penche += (Math.max(0, besoin) - i.penche) * (1 - Math.exp(-dt * 7)); i.choc *= Math.exp(-dt * 3.4);
       const vire = i.regarde ? THREE.MathUtils.clamp(this.ecart(s, i.regarde) * 0.45, -0.22, 0.22) : 0; i.vire += (vire * (1 - i.mort) - i.vire) * lent;
+      if (i.saigne > 0) {                                    // par à-coups, de moins en moins fort
+        i.saigne -= dt; const bat = Math.max(0, Math.sin(t * 8.5)) * i.saigne / 5;
+        if (Math.random() < bat * dt * 70) this.particule(i.corps.localToWorld(i.tete.clone().add(b.set(0, -0.15, 0))), new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.5 + 1.5 * bat, (Math.random() - 0.5) * 0.4), true);
+      }
       const souffle = 0.008 * Math.sin(t * 1.25 + s * 2) * (1 - i.mort);
       // penché en avant pour atteindre, rejeté en arrière par un choc, affaissé quand c'est fini
       i.corps.quaternion.setFromAxisAngle(i.axe, this.sens(i) * (i.penche + souffle - 0.30 * i.choc * Math.cos(6 * (1 - i.choc)) + 0.42 * i.mort));

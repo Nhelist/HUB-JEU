@@ -267,7 +267,7 @@ def beton(graine, carreaux=0):
 
 
 # ---------- lumières : « vive » = ampoules qui peuvent clignoter, « fond » = le reste
-LUM = {'vive': [], 'fond': []}
+LUM = {'vive': [], 'fond': []}         # et « neon » dans la ruelle
 
 
 def lumiere(q, genre, loc, e, c, t, vers=None, **k):
@@ -276,7 +276,7 @@ def lumiere(q, genre, loc, e, c, t, vers=None, **k):
     else: l.shadow_soft_size = t
     for a, b in k.items(): setattr(l, a, b)
     if vers: o.rotation_euler = (Vector(vers) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
-    LUM[q].append(o)
+    LUM.setdefault(q, []).append(o)
 
 
 wd = bpy.data.worlds.new('w'); S.world = wd; wd.use_nodes = True; fd = wd.node_tree.nodes['Background']; fd.inputs[0].default_value = (.03, .045, .042, 1); fd.inputs[1].default_value = 0

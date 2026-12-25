@@ -1,6 +1,6 @@
-# Le hub : le menu et les jeux
+# Red Room : le menu et les jeux
 
-Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer et on descend dans une cave. Chaque commande est un objet du décor.
+Le menu est un lieu : l'écran d'accueil s'ouvre dans le noir, sous un néon « RED ROOM » qui clignote. On arrive dans une ruelle, on frappe à une porte en fer et on descend dans une cave. Chaque commande est un objet du décor.
 
 | Objet | Ce qu'il fait |
 | --- | --- |
@@ -9,7 +9,7 @@ Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer e
 | Armoire électrique | Réglages : son, filtre vieille vidéo, mouvements de caméra |
 | Télé de la cave | Affiche le code et les joueurs ; un clic copie le code |
 | Vieux écrans au-dessus des portes | Un par jeu, avec son dessin animé : un clic sur l'écran ou sur la porte y mène |
-| Bouton en haut à gauche | Petit menu, présent aussi dans les jeux : filtre, mouvements de caméra, volume, musique |
+| Bouton en haut à gauche | Petit menu, présent aussi dans les jeux : filtre, mouvements de caméra, sursauts, volume, musique |
 | Chaises d'en face | Une par joueur présent : elles se remplissent quand un ami arrive |
 
 Dans la cave, un chat permet de parler à toute la room.
@@ -19,7 +19,7 @@ Dans la cave, un chat permet de parler à toute la room.
 - Une room accueille de 1 à 4 personnes, sans compte : un nom et un code à 4 chiffres suffisent.
 - Seul, on joue contre le croupier à tête de télé (pages `saignee.html`, `doigts.html`, `chevrotine.html`, `puits.html`).
 - De 2 à 4, le croupier disparaît et la page `ensemble.html` affiche la même table ronde pour tout le monde. Chacun pour soi.
-- Quand quelqu'un ouvre une porte, toute la room y va. Un éliminé regarde la fin, et la partie continue sans celui qui se déconnecte.
+- Quand quelqu'un ouvre une porte, toute la room y va. Un éliminé n'a plus de tête et regarde la fin, et la partie continue sans celui qui se déconnecte.
 - Le serveur décide de tout et n'envoie à chacun que ce qu'il a le droit de voir : on ne peut pas tricher en fouillant la page.
 
 Quand la page n'est pas servie par le serveur du jeu (aperçu), la room tourne dans le navigateur, avec des joueurs d'exemple.
@@ -31,20 +31,26 @@ Quand la page n'est pas servie par le serveur du jeu (aperçu), la room tourne d
 | `src/liaison.ts` | Relie la page au serveur, ou à la room d'exemple |
 | `src/ensemble/` | La table ronde : ce que l'on voit et où l'on clique |
 | `src/chevrotine/zones.ts` | Les zones à la craie de Chevrotine, dessinées selon le nombre de joueurs |
+| `src/cri.ts`, `scene/cri.py` | Le sursaut quand on perd seul contre le croupier (réglage « Sursauts » pour le couper) |
+| `src/neon.ts` | Le néon de l'entrée : chaque lettre vacille à sa façon |
 | `src/poste.ts` | Les règles expliquées sur la vieille télé, avant chaque jeu |
 | `scene/tablee.py`, `scene/attables.py`, `scene/poste.py` | Les décors correspondants |
 
-## Mettre en ligne (Render, offre gratuite)
+## Mettre en ligne
 
-Créer un « Web Service » relié à ce dépôt, en laissant « Root Directory » vide (la construction a aussi besoin du dossier `maquettes`) :
+Le guide pas à pas est dans [MISE-EN-LIGNE.md](../MISE-EN-LIGNE.md). En bref : un seul programme Node sert le site et relie les joueurs, sur un seul port, sans base de données.
 
-| Champ | Valeur |
+| Réglage | Valeur |
 | --- | --- |
-| Build Command | `cd hub && npm ci --include=dev && npm run build` |
-| Start Command | `cd hub && npm run serveur` |
-| Health Check Path | `/` |
+| Construire | `cd hub && npm ci --include=dev && npm run build` |
+| Démarrer | `cd hub && npm start` (ou le `Dockerfile` à la racine) |
+| Vérifier que le site répond | `/enligne.json` |
+| `PORT` | Port d'écoute, 8080 par défaut |
+| `ORIGINES` | Facultatif : autres noms de domaine autorisés, séparés par des virgules |
 
-Les rooms vivent dans la mémoire du serveur : une mise à jour ou un redémarrage les ferme.
+- Le lien `https://le-site/#1234` mène droit à la porte avec le code déjà tapé. Un clic sur la télé de la cave le copie.
+- Une place est gardée 90 secondes après une coupure ou une page rechargée.
+- Les rooms vivent dans la mémoire du serveur : une mise à jour ou un redémarrage les ferme, et il ne faut lancer qu'un seul exemplaire du programme.
 
 ## Les jeux
 
@@ -88,4 +94,4 @@ npm run serveur  # sert dist/ et le jeu en ligne sur http://localhost:8080
 
 Compter environ une heure sans carte graphique. Installer `maquettes/arriere-salle/scene/requirements.txt`, puis `scene/refaire.sh`.
 
-La lumière est calculée à l'avance et enregistrée dans deux images par morceau de décor : la lumière totale (`nom.webp`), et la part qui vient des ampoules (`nom_v.webp`), qui peut donc vaciller.
+La lumière est calculée à l'avance et enregistrée dans deux images par morceau de décor : la lumière totale (`nom.webp`), et la part qui vient des ampoules (`nom_v.webp`), qui peut donc vaciller. Dans la ruelle, une troisième image (`nom_n.webp`) contient la lumière rouge du néon.

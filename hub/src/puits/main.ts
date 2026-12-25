@@ -1,4 +1,5 @@
 import { $, type Interface } from '../interface';
+import { crier, preparerCri } from '../cri';
 import { demander, demarrer, record } from '../partie';
 import type { P3 } from '../cuisson';
 import type { Regie } from '../regie';
@@ -76,7 +77,7 @@ async function descente(): Promise<void> {
 }
 
 async function partie(): Promise<void> {
-  e = nouvellePartie(); afficher();
+  e = nouvellePartie(); afficher(); preparerCri();
   while (!partieFinie(e)) await descente();
   const { joueur: a, croupier: b } = e.sac, mieux = record('hub.puits', a);
   if (a > b) {
@@ -84,7 +85,7 @@ async function partie(): Promise<void> {
     await demander(`${dents(a)} contre ${b}.\nTu repars avec l’or.${mieux ? '\nC’est ton record.' : ''}`, 'Redescendre'); await table.revenir();
   } else {
     dire(a === b ? 'Autant l’un que l’autre. Il n’aime pas partager.' : `Il t’en manque ${b - a + 1}. Il sait où les trouver.`, 3000); table.cible = regie.position.clone(); await attendre(2.4);
-    son.rire(); await regie.fondu(1, 1.1); son.dent();
+    await regie.fondu(1, 1.1); if (a < b) await crier(); else son.rire();
     await demander(`${dents(a)} contre ${b}.\n${a === b ? 'Personne ne gagne.' : 'Il a pris le reste dans ta bouche.'}${mieux ? '\nC’est quand même ton record.' : ''}`, 'Redescendre'); table.cible = null; await regie.fondu(0, 1);
   }
 }

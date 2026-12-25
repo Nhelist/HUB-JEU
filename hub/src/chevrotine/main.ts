@@ -1,5 +1,6 @@
 import type { P3 } from '../cuisson';
 import { $, type Interface, type Objet as Zone } from '../interface';
+import { crier, preparerCri } from '../cri';
 import { demander, demarrer, record } from '../partie';
 import type { Regie } from '../regie';
 import { nomGarde, reglages } from '../reglages';
@@ -195,7 +196,7 @@ async function manche(n: 1 | 2 | 3, double: boolean): Promise<Camp> {
 }
 
 async function partie(): Promise<void> {
-  let magot = 0, double = false;
+  let magot = 0, double = false; preparerCri();
   for (;;) {
     coups = 0;
     for (const n of [1, 2, 3] as const) {
@@ -204,7 +205,7 @@ async function partie(): Promise<void> {
         rouge.style.opacity = '0';
         if (gagnant === 'joueur') { dire(n < 3 ? 'Il ne bouge plus. Il va se relever.' : 'Il ne bouge plus.', 2600); await attendre(1.8); await table.bouger('repos', 0.5); if (n < 3) await table.revenir(); break; }
         if (double || n === 3) {
-          son.rire();
+          regie.noir = 1; await crier();
           await demander(magot ? `Tu es mort. Les ${magot} dents en or restent sur la table.` : 'Tu es mort. Il range déjà la chaise.', 'Se rasseoir');
           await table.bouger('repos', 0.1); await regie.fondu(0, 1);
           magot = 0; double = false;

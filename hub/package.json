@@ -1,5 +1,5 @@
 {
-  "name": "hub-jeu",
+  "name": "red-room",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -9,7 +9,8 @@
     "verif": "tsc --noEmit",
     "test": "node --experimental-strip-types --test src/*/*.test.ts serveur/*.test.ts",
     "build": "npm run roulette && tsc --noEmit && vite build",
-    "serveur": "node --experimental-strip-types serveur/index.ts"
+    "serveur": "node --experimental-strip-types serveur/index.ts",
+    "start": "npm run serveur"
   },
   "dependencies": {
     "three": "^0.188.0",

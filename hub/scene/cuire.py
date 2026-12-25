@@ -1,5 +1,6 @@
 # 1) python cuire.py lieu geo          prépare le décor « lieu » (out/lieu.blend) et exporte ses formes
 # 2) python cuire.py lieu rueG porte…  calcule la lumière de chaque groupe et l'enregistre en images (« tout » : tous les groupes)
+#    PARTS=1 : ne refait que les petites images qui disent quelle lampe éclaire quoi
 import sys, os, time, json, base64
 D = os.path.dirname(os.path.abspath(__file__)) + '/'
 sys.path.insert(0, D)
@@ -31,7 +32,7 @@ if sys.argv[2] == 'geo':
         q = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['cuisson'].data.foreach_get('uv', q); q = q.reshape(-1, 2)
         au = sum(abs(sum(q[a][0] * q[b][1] - q[b][0] * q[a][1] for a, b in zip(p.loop_indices, [*p.loop_indices[1:], p.loop_indices[0]]))) / 2 for p in me.polygons); am = sum(p.area for p in me.polygons)
         print(g, len(me.vertices), 'sommets, remplissage %.2f, %d px/m' % (au, (au / am)**.5 * TAILLES.get(g, (0,))[0]), flush=True)
-    S['vues'] = json.dumps(VUES); S['tailles'] = json.dumps(TAILLES); S['vue'] = json.dumps(VUE); S['mobiles'] = json.dumps(globals().get('MOBILES', [])); S['lum'] = json.dumps({k: [o.name for o in v] for k, v in LUM.items()})
+    S['vues'] = json.dumps(VUES); S['tailles'] = json.dumps(TAILLES); S['vue'] = json.dumps(VUE); S['mobiles'] = json.dumps(globals().get('MOBILES', [])); S['neons'] = json.dumps(globals().get('NEONS', [])); S['lum'] = json.dumps({k: [o.name for o in v] for k, v in LUM.items()})
     bpy.ops.file.make_paths_absolute(); bpy.ops.wm.save_as_mainfile(filepath=OUT + SC + '.blend')
     bpy.ops.object.select_all(action='DESELECT')
     for o in exporte:
@@ -46,7 +47,7 @@ if sys.argv[2] == 'geo':
 
 bpy.ops.wm.open_mainfile(filepath=OUT + SC + '.blend'); S = bpy.context.scene; C = S.cycles
 from mathutils import Vector
-VUES, LUM, TAILLES, VUE, MOBILES = (json.loads(S[k]) for k in ('vues', 'lum', 'tailles', 'vue', 'mobiles')); S.render.use_persistent_data = True
+VUES, LUM, TAILLES, VUE, MOBILES = (json.loads(S[k]) for k in ('vues', 'lum', 'tailles', 'vue', 'mobiles')); S.render.use_persistent_data = True; NEONS = json.loads(S.get('neons', '[]'))
 
 
 def cuire(g, w, h, spp, etat):
@@ -72,8 +73,8 @@ SPP = int(os.environ.get('SPP', 20)); QS = os.environ.get('ECH')
 for g in (list(TAILLES) if sys.argv[2] == 'tout' else sys.argv[2:]):
     t = time.time(); w, h = TAILLES[g]
     if QS: w, h = int(w * float(QS)), int(h * float(QS))
-    np.save(OUT + f'c_{SC}_{g}.npy', cuire(g, w, h, SPP, 'tout').astype(np.float16)); t1 = time.time()
-    a = coder(np.load(OUT + f'c_{SC}_{g}.npy').astype(np.float32)); Image.fromarray((a * 255 + .5).astype('uint8')).save(PUB + g + '.webp', quality=82, method=5)
-    q = max(1, min(w, h) // 256); v, f = (cuire(g, w // q, h // q, 24, e) for e in ('vive', 'fond'))
-    v, f = (gaussian_filter(x, (.6, .6, 0)) for x in (v, f)); Image.fromarray((np.clip(v / (v + f + 1e-5), 0, 1) * 255).astype('uint8')).save(PUB + g + '_v.webp', quality=80)
+    if not os.environ.get('PARTS'):
+        np.save(OUT + f'c_{SC}_{g}.npy', cuire(g, w, h, SPP, 'tout').astype(np.float16)); a = coder(np.load(OUT + f'c_{SC}_{g}.npy').astype(np.float32)); Image.fromarray((a * 255 + .5).astype('uint8')).save(PUB + g + '.webp', quality=82, method=5)
+    t1 = time.time(); q = max(1, min(w, h) // 256); l = {e: gaussian_filter(cuire(g, w // q, h // q, 24, e), (.6, .6, 0)) for e in LUM}; somme = sum(l.values()) + 1e-5
+    for e, suf in (('vive', '_v'), *([('neon', '_n')] if g in NEONS else [])): Image.fromarray((np.clip(l[e] / somme, 0, 1) * 255).astype('uint8')).save(PUB + g + suf + '.webp', quality=80)
     print('CUIT', g, round(t1 - t), round(time.time() - t1), os.path.getsize(PUB + g + '.webp') // 1024, 'Ko', flush=True)

@@ -1,4 +1,5 @@
 import { $, type Interface } from '../interface';
+import { crier, preparerCri } from '../cri';
 import { demander, demarrer, record } from '../partie';
 import type { Regie } from '../regie';
 import { nomGarde } from '../reglages';
@@ -145,6 +146,7 @@ async function duel(mesDoigts: number): Promise<Camp> {
 }
 
 async function serie(): Promise<void> {
+  preparerCri();
   for (let victoires = 0, reste = DOIGTS; ;) {
     if (await duel(reste) === 'joueur') {
       victoires++; reste = Math.min(DOIGTS, e.doigts.joueur + 1);
@@ -155,7 +157,7 @@ async function serie(): Promise<void> {
       if (r === 1) return;
       dire(reste > e.doigts.joueur ? 'Il t’en recoud un. Les siens ont repoussé.' : 'Les siens ont repoussé.', 3600); await attendre(1.4);
     } else {
-      dire('', 0); son.rire(); await regie.fondu(1, 1.2); rouge.style.opacity = '0';
+      dire('', 0); await regie.fondu(1, 1.2); rouge.style.opacity = '0'; await crier();
       await demander(victoires ? `Tu ne peux plus rien tenir.\nTu l’avais battu ${victoires} fois.` : 'Tu ne peux plus rien tenir.\nIl balaie le billot.', 'Recommencer');
       await regie.fondu(0, 1);
       return;

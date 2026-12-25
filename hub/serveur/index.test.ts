@@ -43,3 +43,23 @@ test('deux navigateurs se rejoignent par un code, parlent, jouent, et l’un rev
     const c = await client(port); c.dire({ t: 'entrer', nom: 'Cid', code }); await c.attendre('erreur');
   } finally { for (const w of ouverts) w.terminate(); s.close(); s.closeAllConnections(); }
 });
+
+test('le site n’est pas renvoyé deux fois, et l’hébergeur peut se placer devant', async () => {
+  const d = mkdtempSync(join(tmpdir(), 'hub-')); writeFileSync(join(d, 'index.html'), '<p>bonjour</p>');
+  const s = creerServeur(d).listen(0); await new Promise(ok => s.once('listening', ok)); const port = (s.address() as AddressInfo).port;
+  try {
+    const marque = (await fetch(`http://127.0.0.1:${port}/`)).headers.get('etag'); assert.ok(marque);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/`, { headers: { 'if-none-match': marque } })).status, 304);
+    const derriere = new WebSocket(`ws://127.0.0.1:${port}/salon`, { origin: 'https://redroom.example', headers: { 'x-forwarded-host': 'redroom.example' } }); ouverts.push(derriere);
+    await new Promise((ok, non) => { derriere.on('open', ok); derriere.on('error', non); });
+  } finally { for (const w of ouverts) w.terminate(); s.close(); s.closeAllConnections(); }
+});
+
+test('une même adresse ne peut pas essayer tous les codes', async () => {
+  const d = mkdtempSync(join(tmpdir(), 'hub-')); writeFileSync(join(d, 'index.html'), 'x');
+  const s = creerServeur(d).listen(0); await new Promise(ok => s.once('listening', ok)); const port = (s.address() as AddressInfo).port;
+  try {
+    for (let i = 0; i < 6; i++) { const c = await client(port); for (let k = 0; k < 10; k++) c.dire({ t: 'entrer', nom: 'Max', code: 'abcd' }); await new Promise(ok => setTimeout(ok, 80)); }
+    const c = await client(port); c.dire({ t: 'entrer', nom: 'Max' }); assert.match(String((await c.attendre('erreur'))['texte']), /Trop de codes/);
+  } finally { for (const w of ouverts) w.terminate(); s.close(); s.closeAllConnections(); }
+});

@@ -42,7 +42,7 @@ export const autre = (c: Camp): Camp => (c === 'joueur' ? 'croupier' : 'joueur')
 export const total = (main: readonly number[]): number => main.reduce((a, b) => a + b, 0);
 
 export function nouvellePartie(victoires: number): Etat {
-  const lui = Math.min(16, SANG + 2 * victoires);
+  const lui = Math.min(14, SANG - 1 + victoires);
   return {
     sang: { joueur: SANG, croupier: lui }, sangMax: { joueur: SANG, croupier: lui }, donne: 0, enjeu: 0, cible: 21, paquet: [], mains: { joueur: [], croupier: [] },
     instruments: { joueur: [], croupier: [] }, poids: { joueur: 0, croupier: 0 }, voit: { joueur: false, croupier: false }, tour: 'joueur', restes: 0,

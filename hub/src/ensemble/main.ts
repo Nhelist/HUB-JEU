@@ -97,6 +97,10 @@ async function finir(gagnants: number[]): Promise<void> {
   const moi = gagnants.includes(partie.moi), noms = gagnants.map(s => (s === partie.moi ? 'toi' : table.nom(s))).join(' et ');
   if (moi) son.sonnette(); else son.rire();
   table.dire('', 0); await regie.attendre(1);
+  if (jeu === 'puits' && courante) {                         // personne n'est éliminé avant la fin : le puits se paie sur le plus pauvre
+    const { sac, parti } = courante.vue as { sac: number[]; parti: boolean[] }, la = sac.map((_, s) => s).filter(s => !parti[s]), bas = Math.min(...la.map(s => sac[s]));
+    for (const s of la) if (sac[s] === bas && !gagnants.includes(s)) { table.dire(s === partie.moi ? 'Le puits se paie sur toi.' : `Le puits se paie sur ${table.nom(s)}.`, 2600); if (s !== partie.moi) await table.affaisser(s); else await regie.attendre(2); }
+  }
   const titre = moi ? (gagnants.length > 1 ? `Égalité : ${noms}.` : 'Tu es le dernier à table.\nTu gagnes.') : `${gagnants.length > 1 ? 'Égalité' : 'Vainqueur'} : ${noms}.`;
   const texte = jeu === 'puits' && moi && gagnants.length === 1 ? 'Personne n’a plus d’or que toi.\nTu gagnes.' : titre;
   void demander(texte, 'Rejouer', 'Retourner à la cave').then(r => {

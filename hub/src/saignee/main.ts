@@ -1,5 +1,6 @@
 import type { P3 } from '../cuisson';
 import { $, type Interface, type Objet as Zone } from '../interface';
+import { crier, preparerCri } from '../cri';
 import { demander, demarrer, record } from '../partie';
 import type { Regie } from '../regie';
 import { nomGarde } from '../reglages';
@@ -158,6 +159,7 @@ async function duel(victoires: number): Promise<Camp> {
 }
 
 async function serie(): Promise<void> {
+  preparerCri();
   for (let victoires = 0; ;) {
     const gagnant = await duel(victoires);
     if (gagnant === 'joueur') {
@@ -169,7 +171,7 @@ async function serie(): Promise<void> {
       if (r === 1) return;
       dire('Le suivant a plus de sang que le précédent.', 3600);
     } else {
-      dire('', 0); son.rire(); await regie.fondu(1, 1.2); rouge.style.opacity = '0';
+      dire('', 0); await regie.fondu(1, 1.2); rouge.style.opacity = '0'; await crier();
       await demander(victoires ? `Ton bocal est vide.\nTu en avais vidé ${victoires}.` : 'Ton bocal est vide.\nIl note l’heure.', 'Se rallonger');
       await regie.fondu(0, 1);
       return;

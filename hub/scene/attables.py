@@ -44,7 +44,32 @@ def main(p, v, s):
     return m + .003 * fb(p, 40, 3)
 
 
+def sang(p, v):
+    """Ce qui a coulé du cou sur les épaules : une peau très fine, posée sur les vêtements."""
+    a = np.arctan2(p[..., 0], -p[..., 1] + .03); loin = np.hypot(p[..., 0], p[..., 1] - .02)
+    bas = 1.03 - .13 * np.clip(np.sin(a * 5 + v * 2 + 5 * ns(p * (1, 1, .1), 4)) + .4, 0, 1.4) - .10 * np.clip(np.sin(a * 11 + v + 4 * ns(p * (1, 1, .1), 7)), 0, 1)
+    return np.maximum(buste(p, v) - .0045 - .003 * ns(p, 30), smin(bas - p[..., 2], loin - .19 - .05 * ns(p, 8), .02))
+
+
+def moignon(p, v):
+    """Ce qui reste du cou."""
+    a = np.arctan2(p[..., 1] - .01, p[..., 0]); haut = 1.185 + .030 * np.sin(a * 3 + v * 2) + .022 * np.sin(a * 7 + v) + .05 * ns(p, 16)
+    d = cap(p, (0, .03, 1.05), (0, .005, 1.24), .072, .062); d = np.maximum(d, p[..., 2] - haut); d = np.maximum(d, -ell(p, (0, .0, 1.225), (.044, .044, .058)))
+    d = smin(d, cap(p, (0, .022, 1.10), (.003, .020, 1.200), .021, .019), .008)                      # la gorge
+    d = np.maximum(d, -cap(p, (.003, -.022, 1.12), (.003, -.026, 1.25), .010, .012))
+    for i in range(6): t = i * 1.05 + v; q = np.array((.055 * np.cos(t), .01 + .055 * np.sin(t), 1.20)); d = smin(d, cap(p, q, q + (.018 * np.cos(t), .018 * np.sin(t), .012 + .018 * (i % 3)), .010, .002), .014)
+    return d + .006 * fb(p, 24, 4) + .004 * np.abs(ns(p, 45))
+
+
+def vertebre(p, v):
+    d = cap(p, (0, .024, 1.12), (.004, .022, 1.232), .0155, .0145); d = smin(d, cap(p, (-.030, .034, 1.205), (.030, .034, 1.208), .006, .006), .010); d = smin(d, cap(p, (0, .03, 1.21), (0, .060, 1.216), .007, .004), .008)
+    return np.maximum(d, p[..., 2] - 1.228 - .02 * ns(p, 22)) + .003 * fb(p, 30, 3)
+
+
 for v in range(3):
+    mesh(f'sang{v}', lambda p, v=v: sang(p, v), (-.27, -.24, .74), (.27, .26, 1.16), .006)
+    mesh(f'moignon{v}', lambda p, v=v: moignon(p, v), (-.11, -.10, 1.06), (.11, .13, 1.28), .0026)
+    mesh(f'vertebre{v}', lambda p, v=v: vertebre(p, v), (-.05, -.01, 1.10), (.05, .08, 1.26), .0026)
     mesh(f'buste{v}', lambda p, v=v: buste(p, v), (-.42, -.52, .40), (.42, .30, 1.30), .010)
     for c, s in (('D', 1), ('G', -1)):
         x0, x1 = sorted((-.03 * s, .37 * s))

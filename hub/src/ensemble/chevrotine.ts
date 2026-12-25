@@ -192,7 +192,7 @@ export class TableChevrotine extends Salle<Etat> {
       if (ev.sur === this.moi) {
         rouge.style.opacity = '1'; this.regie.noir = 1; son.acouphene(); await this.attendre(ev.vies ? 1.1 : 1.8); rouge.style.opacity = '.75';
         void this.regie.animer(1.6, k => { rouge.style.opacity = String(0.75 * (1 - k)); }); await this.regie.fondu(0, 0.9);
-      } else { this.secouer(ev.sur, 26); await this.attendre(0.9); }
+      } else { this.secouer(ev.sur, 26); if (!ev.vies) this.decapiter(ev.sur); await this.attendre(ev.vies ? 0.9 : 1.5); }
     }
     await this.changerDents(ev.sur, ev.vies);
     if (!ev.vies && ev.sur !== this.moi) await this.affaisser(ev.sur);

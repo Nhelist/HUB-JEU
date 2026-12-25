@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hub jeu</title>
-<meta name="claude:search" content="Menu d'un hub de jeux en ligne entre amis, en 3D à la première personne : une ruelle sombre sous la pluie, une porte en fer, un escalier et une cave. On ouvre une room, on rejoint un ami avec un code à 4 chiffres, on règle le son, puis on choisit une table. Ambiance horreur, crade.">
+<title>Red Room</title>
+<meta name="claude:search" content="Red Room : jeux d'horreur en ligne entre amis, en 3D à la première personne : une ruelle sombre sous la pluie, une porte en fer, un escalier et une cave. On ouvre une room, on rejoint un ami avec un code à 4 chiffres, on règle le son, puis on choisit une table. Ambiance horreur, crade.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
 <canvas id="vue" aria-hidden="true"></canvas>
 <main id="jeu">
-  <h1 class="cache">Hub jeu</h1>
+  <h1 class="cache">Red Room</h1>
   <div id="objets"></div>
   <p id="replique" role="status"></p>
   <form id="question" hidden>
@@ -21,10 +21,10 @@
   <button id="retour" type="button" hidden></button>
 </main>
 <div id="table" hidden><iframe title="Jeu"></iframe><button type="button">Quitter la table</button></div>
-<div id="entree">
-  <p id="charge">On cherche la ruelle… <span>0 %</span></p>
-  <button id="entrer" type="button" hidden>Entrer dans la ruelle</button>
-  <p class="petit" hidden>Mets le son. Bouge la souris pour regarder autour de toi.</p>
+<div id="entree" class="seuil">
+  <p id="charge">On rallume l’enseigne… <span>0 %</span></p>
+  <button id="entrer" type="button" hidden>Entrer</button>
+  <p class="petit" hidden>Mets un casque. Éteins la lumière.<br>Du sang, des sursauts, des lumières qui clignotent.</p>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>

@@ -25,7 +25,7 @@ def ecrit(nom, txt, l, h, taille, police='rock-salt', fond=(190, 172, 118), encr
     Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8')).save(D + 'out/' + nom + '.png')
 
 
-ecrit('enseigne', 'HUB JEU', 1024, 320, 215, 'saira-stencil-one', (18, 3, 2), (255, 46, 20), 3, .55)
+ecrit('enseigne', 'RED ROOM', 1200, 340, 236, 'saira-stencil-one', (62, 52, 36), (24, 9, 7), 3, .75)      # la tôle peinte, derrière le néon
 ecrit('sonner', 'FRAPPER', 512, 128, 66, graine=5)
 ecrit('code', 'code', 384, 128, 72, graine=6)
 ecrit('reglages', 'réglages', 512, 128, 74, graine=7)

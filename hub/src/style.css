@@ -72,6 +72,13 @@ main.occupe #chat { pointer-events: none; }
 @media (max-aspect-ratio: 1/1) { #chat:not(.ferme) { left: 14px; width: auto; } #chat input { font-size: 16px; } }
 
 /* les règles, sur une vieille télé (images calculées par scene/poste.py) */
+/* le premier écran : l'enseigne au-dessus de la porte, et presque rien d'autre */
+#entree.seuil { place-content: end center; gap: 14px; padding: 24px 24px max(6vh, 26px); background: none; text-shadow: 0 0 6px #000, 0 0 16px #000; }
+#entree.seuil::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #020101; transition: opacity 2.6s .2s; }
+#entree.seuil.allume::before { opacity: 0; }
+#entree.seuil #charge { color: #8f3a2b; } #entree.seuil .petit { opacity: .6; max-width: none; }
+#entree.seuil #entrer { min-width: 190px; min-height: 56px; padding: 10px 26px 4px; font-size: 30px; color: #e8442c; letter-spacing: .08em; text-shadow: 0 0 9px rgba(255, 40, 16, .55), 0 0 2px #000; transition: color .2s, text-shadow .2s, letter-spacing .5s; }
+#entree.seuil #entrer:hover, #entree.seuil #entrer:focus-visible { color: #ff9d84; letter-spacing: .13em; text-shadow: 0 0 16px rgba(255, 50, 20, .9), 0 0 2px #000; }
 #entree.regles { display: block; padding: 0; background: #020202; overflow: hidden; text-align: left; }
 .poste { --l: min(133.33vh * 1.22, 122vw); position: absolute; left: 50%; top: 50%; width: var(--l); height: calc(var(--l) * .75); transform: translate(-45.5%, -50.5%); background: url(/poste/large.webp) center / 100% 100%; filter: brightness(1.25); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 82%, transparent); }
 .poste .ecran { position: absolute; left: 11.2%; top: 20.2%; width: 56.2%; height: 59.6%; container-type: size; display: flex; flex-direction: column; padding: 2.2% 3%; overflow: hidden; border-radius: 7% / 9%; background: radial-gradient(ellipse at 50% 45%, #0d1c0b, #060d06 70%, #020402); box-shadow: inset 0 0 5cqw #000; color: #b9dc99; text-shadow: 0 0 .5em rgba(95, 170, 62, .55); animation: tension 5s steps(24) infinite; }
@@ -105,6 +112,7 @@ main.occupe #chat { pointer-events: none; }
 #table button { position: absolute; right: 18px; top: 14px; min-height: 44px; padding: 4px 12px 0; text-shadow: 0 0 5px #000, 0 0 12px #000; }
 #table button:hover { color: #fff3cf; }
 
+#cri { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20; background: #000; }
 #rouge { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(120, 8, 4, .25), rgba(90, 4, 2, .95)); opacity: 0; }
 #choix { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; background: rgba(3, 3, 2, .82); color: var(--fort); }
 #choix p { margin: 0; font-size: clamp(24px, 4vw, 34px); max-width: 26ch; white-space: pre-line; }

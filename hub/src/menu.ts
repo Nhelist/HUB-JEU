@@ -2,7 +2,7 @@
 import { basculer, reglages, regler, reglerMusique, type Cle } from './reglages';
 import { son, volume } from './son';
 
-const CHOIX: [Cle, string][] = [['filtre', 'Filtre vieille vidéo'], ['secousses', 'Mouvements de caméra']];
+const CHOIX: [Cle, string][] = [['filtre', 'Filtre vieille vidéo'], ['secousses', 'Mouvements de caméra'], ['sursauts', 'Sursauts']];
 
 export class Menu {
   private readonly bouton = document.createElement('button');

@@ -5,7 +5,7 @@ import { Lieu } from './lieu';
 import { Regie } from './regie';
 import { basculer, garderNom, nomGarde, reglages, relire, type Cle } from './reglages';
 import { Chat } from './chat';
-import { relier, serveurPresent, type Liaison } from './liaison';
+import { relier, retrouver, serveurPresent, type Liaison } from './liaison';
 import type { NomJeu } from './multi/jeu';
 import type { Assis, Nouvelle } from './multi/salon';
 import { ambiance, pause, reveiller, son, volume } from './son';
@@ -23,7 +23,11 @@ let moi = nomGarde();
 
 const dire = (texte: string, duree?: number) => ui.dire(texte, duree);
 const poserObjets = (liste: Objet[], quitter?: { texte: string; action: () => void }) => ui.poser(liste, quitter);
-const scene = (f: () => Promise<void>) => ui.scene(f);
+/** Joue une scène. Si la room a lancé un jeu pendant ce temps, on la suit dès que la scène est finie. */
+async function scene(f: () => Promise<void>): Promise<void> {
+  await ui.scene(f);
+  if (invitation && aTable && !ouvert && !ui.occupe) void scene(rejoindre);
+}
 const briller = (nom: string) => (x: number) => { lieu.survol[nom] = x; };
 
 // ---------- la ruelle
@@ -67,11 +71,20 @@ async function frapper(code: string | null): Promise<void> {
     moi = nom; garderNom(nom); champNom.blur();
     void scene(async () => {
       dire('« Attends. »', 0);
-      try { room = await relier(nom, code, { nouvelle: entendre, lien: oui => dire(oui ? 'La connexion est revenue.' : 'La connexion est coupée. On essaie de te retrouver.', oui ? 2500 : 0) }); }
+      try { room = await relier(nom, code, { nouvelle: entendre, lien: coupure }); }
       catch (err) { son.refus(); dire(`« ${(err as Error).message} »`); if (code) { await regie.attendre(1.6); await fermerJudas(); await reculer(); } return; }
       dire(''); await descendre(code);
     });
   };
+}
+
+const coupure = (oui: boolean): void => dire(oui ? 'La connexion est revenue.' : 'La connexion est coupée. On essaie de te retrouver.', oui ? 2500 : 0);
+
+/** La page a été rechargée : on se rassoit à sa place, sans refaire tout le chemin. */
+async function reprendre(): Promise<void> {
+  await regie.fondu(1, 0.5); lieu.presents = enFace(); ambiance(0.04, 1); lieu.nuit = 1;
+  const [p, c] = lieu.plan.vues['cave']; regie.poser(p, c); regie.champ = champTable(); asseoirJoueur();
+  await regie.fondu(0, 0.9); await arriver(); dire('Te revoilà. Ta chaise est encore chaude.', 4000);
 }
 
 async function fermerJudas(): Promise<void> {
@@ -197,16 +210,16 @@ async function arriver(): Promise<void> {
   lieu.teleAllumee = 1; lieu.presents = enFace(); aTable = true;
   const l = autres(), { code } = room;
   chat.vider(); chat.montrer(true);
-  chat.ajouter('', room.enLigne ? `Donne le code ${code} à tes amis.` : 'Aperçu : les autres joueurs sont des exemples. Touche une chaise pour en faire venir un ou le renvoyer.');
+  chat.ajouter('', room.enLigne ? `Donne le code ${code} à tes amis, ou touche la télé pour copier le lien.` : 'Aperçu : les autres joueurs sont des exemples. Touche une chaise pour en faire venir un ou le renvoyer.');
   dire(l.length ? `${l[0].nom} est déjà là. Il t’attendait.` : 'Touche la télé pour copier le code.', 6500);
   void regie.attendre(7).then(() => { if (room?.code === code && !ouvert && !ui.occupe) dire('Pour jouer, touche une enseigne.', 5000); });
   objetsCave();
-  if (invitation) void scene(rejoindre);
 }
 
-/** Tout ce que la room nous raconte. */
-function entendre(n: Nouvelle): void {
+/** Tout ce que la room nous raconte. `dehors` : elle n'existe plus, on se retrouve dans la rue. */
+function entendre(n: Nouvelle | { t: 'dehors' }): void {
   switch (n.t) {
+    case 'dehors': void expulser(); return;
     case 'room': {
       const avant = presents;
       presents = n.joueurs; maPlace = n.toi;
@@ -250,7 +263,7 @@ addEventListener('message', e => {
 /** Quelqu'un a choisi une porte : toute la room y va. */
 async function rejoindre(): Promise<void> {
   const jeu = invitation, i = JEUX.findIndex(j => j.page === `${jeu}.html`);
-  if (i < 0) return;
+  if (i < 0) { invitation = null; return; }
   dire(`On passe la porte : ${JEUX[i].titre}.`, 2500);
   await approcher(i);
   if (!invitation) { await quitterTable(); return; }
@@ -273,9 +286,21 @@ function objetsCave(): void {
 
 function copier(): void {
   if (!room) return;
-  const { code } = room;
+  const { code, enLigne } = room;
   son.touche();
-  navigator.clipboard?.writeText(code).then(() => dire(`Code ${code} copié. Envoie-le à tes amis.`), () => dire(`Le code est ${code}.`));
+  // en ligne, le lien mène tout droit à la porte, avec le code déjà tapé
+  const texte = enLigne ? `${location.origin}${location.pathname}#${code}` : code;
+  const rate = (): void => dire(`Le code est ${code}.`);
+  if (!navigator.clipboard) { rate(); return; }
+  navigator.clipboard.writeText(texte).then(() => dire(enLigne ? `Lien copié, avec le code ${code}. Envoie-le à tes amis.` : `Code ${code} copié. Envoie-le à tes amis.`), rate);
+}
+
+/** La room est perdue pour de bon : on revient à la porte, d'où que l'on soit. */
+async function expulser(): Promise<void> {
+  invitation = null; room = null;
+  while (ui.occupe) await new Promise(ok => { setTimeout(ok, 200); });
+  if (ouvert) await scene(quitterTable);
+  await scene(async () => { await regie.fondu(1, 0.8); await dehors('On t’a remis dehors. La connexion est perdue.'); });
 }
 
 async function remonter(): Promise<void> {
@@ -288,12 +313,16 @@ async function remonter(): Promise<void> {
   const marche = [4.8, 3.6, 2.4, 1.2, 0.85].map((y): P3 => [px + 0.04, y, oeilMarche(y) + 0.02]);
   await regie.aller({ par: marche, vers: [[px, 3.0, -0.2], [px, 1.2, 1.3], [px, 0, 1.6], [px, -1, 1.6]], duree: 5 }, 40);
   await regie.fondu(1, 0.4);
+  await dehors();
+}
+async function dehors(mot = ''): Promise<void> {
+  regie.grosPlan = false; regie.recule = false; document.querySelector('main')!.classList.remove('assis'); poserObjets([]); chat.montrer(false); aTable = false; presents = []; lieu.assis = false;
   son.claquer(); ambiance(1, 0);
   lieu.teleAllumee = 0; lieu.presents = []; lieu.guetteurVisible = true;
   const [p, c] = lieu.plan.vues['rue'];
   regie.poser(p, c); regie.champ = 34;
   await regie.attendre(0.5);
-  objetsRue();
+  objetsRue(); if (mot) dire(mot, 6000);
   await regie.fondu(0, 1);
 }
 
@@ -353,7 +382,6 @@ async function quitterTable(): Promise<void> {
   lieu.presents = enFace(); chat.montrer(true);
   objetsCave();
   await regie.fondu(0, 0.9);
-  if (invitation) queueMicrotask(() => void scene(rejoindre));
 }
 
 // ---------- la silhouette à la fenêtre s'en va dès qu'on la regarde
@@ -369,6 +397,23 @@ function surveillerFenetre(dt: number): void {
   if (!lieu.guetteurVisible && !pres && (revient -= dt) < 0) lieu.guetteurVisible = true;
 }
 
+// ---------- à table, il arrive que la lumière baisse, et que quelqu'un soit là
+let absence = 35;
+function roder(dt: number): void {
+  if (!aTable || ouvert || ui.occupe || (absence -= dt) > 0) return;
+  absence = 40 + Math.random() * 55;
+  const { table: [tx, ty], cave: { zc, yf } } = lieu.plan, cote = Math.random() < 0.5 ? -1 : 1, { malaise } = regie, c = lieu.courant;
+  void (async () => {
+    regie.malaise = 1; son.murmure(); son.gresiller();
+    for (const f of [0.6, 0.15, 0.5, 0]) { c.cave = f; await regie.attendre(0.09); }
+    await regie.attendre(0.5); lieu.devant = 1;              // tout le monde s'est tourné vers toi
+    lieu.invite.position.copy(v(tx + cote * 1.95, Math.min(ty + 1.7, yf - 0.6), zc)); lieu.invite.rotation.y = -cote * 0.55; lieu.invite.visible = Math.random() < 0.7;
+    c.cave = 0.32; await regie.attendre(1.5); c.cave = 0.05; await regie.attendre(0.16); c.cave = 0.36; await regie.attendre(0.9);
+    c.cave = 0; await regie.attendre(0.35); lieu.invite.visible = false; lieu.devant = 0; regie.malaise = malaise;
+    for (const f of [0.5, 0.1, 0.8, 1]) { c.cave = f; await regie.attendre(0.08); }
+  })();
+}
+
 // ---------- boucle et démarrage
 let tourne = false, avant = 0, temps = 0;
 const JUDAS = new THREE.Vector3();
@@ -376,7 +421,7 @@ function avancer(dt: number): void {
   temps += dt;
   JUDAS.copy(v(lieu.plan.porte[0], 0, lieu.plan.porte[3])).project(regie.camera);
   lieu.regarder(regie.pointeur.x - JUDAS.x, regie.pointeur.y - JUDAS.y);
-  lieu.animer(temps, dt, -regie.position.z);
+  lieu.animer(temps, dt, -regie.position.z); roder(dt);
   regie.image(lieu.scene, temps, dt);
   if (!ui.occupe) ui.placer();
   surveillerFenetre(dt);
@@ -413,21 +458,31 @@ async function demarrer(): Promise<void> {
   });
   abaisser(0.01); addEventListener('reglages', () => abaisser(0.16));
   lieu.afficheur.chiffres('');
-  regie.poser([0.05, -8.7, 1.62], [0.12, 0, 1.7]); regie.champ = 34;
+  // on commence sous l'enseigne, tout le reste est éteint
+  const [px] = lieu.plan.porte; regie.poser([px + 0.25, -2.5, 1.72], [px, 0, innerWidth < innerHeight ? 2.85 : 2.98]); regie.champ = innerWidth < innerHeight ? 46 : 52;
+  lieu.courant.rue = 0; lieu.nuit = 0.06;
   regie.tailler(innerWidth, innerHeight);
   addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); ui.placer(); });
   const viser = (e: PointerEvent) => regie.pointeur.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
   addEventListener('keydown', e => { if (e.key === 'Escape') ui.echap(); else clavier?.(e); });
 
-  regie.image(lieu.scene, 0, 0);
-  charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;
+  relancer();
+  entree.classList.add('allume'); charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;
+  const code = /^#(\d{4})$/.exec(location.hash)?.[1] ?? null; if (code) { entrer.textContent = 'On t’attend. Entrer'; history.replaceState(null, '', location.pathname + location.search); }
   entrer.onclick = () => {
     entrer.onclick = null;
     reveiller(); ambiance(1, 0);
     entree.classList.add('partie'); window.setTimeout(() => { entree.hidden = true; }, 1300);
-    relancer();
-    void scene(async () => { await regie.aller({ ...vue('rue'), duree: 3.4 }, 34); objetsRue(); });
+    void scene(async () => {
+      await regie.attendre(0.5); son.levier(); son.gresiller();
+      for (const f of [0.7, 0, 0.9, 0.2, 1]) { lieu.courant.rue = f; await regie.attendre(0.08); }
+      void regie.animer(2.4, k => { lieu.nuit = 0.06 + 0.94 * k; });
+      const place = await retrouver({ nouvelle: entendre, lien: coupure });
+      if (place) { room = place; await reprendre(); return; }
+      if (code) { regie.grosPlan = true; await regie.aller({ ...vue('porte'), duree: 2.6 }, 40); await frapper(code); return; }
+      await regie.aller({ ...vue('rue'), duree: 4.2 }, 34); objetsRue();
+    });
   };
   if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { lieu, regie, avancer, arreter: () => { tourne = false; } } });
 }

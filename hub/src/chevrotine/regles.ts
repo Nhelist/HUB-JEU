@@ -54,13 +54,14 @@ export function recharger(e: Etat, h: Hasard): Evenement[] {
   if (e.manche === 1 && !e.double && e.recharges === 0) [vives, blanches] = [1, 2];
   else {
     const total = entier(h, 2, e.manche === 1 && !e.double ? 5 : PLACES);
-    vives = Math.max(1, Math.floor(total / 2)); blanches = total - vives;
+    vives = Math.max(1, Math.floor((total + (e.manche === 1 && !e.double ? 1 : 0)) / 2)); blanches = total - vives;
   }
   const sac: Cartouche[] = [...Array<Cartouche>(vives).fill('vive'), ...Array<Cartouche>(blanches).fill('blanche')];
   for (let i = sac.length - 1; i > 0; i--) { const j = Math.floor(h() * (i + 1)); [sac[i], sac[j]] = [sac[j], sac[i]]; }
   e.chargeur = sac.map(type => ({ type, origine: type }));
   e.sait = { joueur: sac.map(() => null), croupier: sac.map(() => null) };
-  e.recharges++; e.tour = 'joueur'; e.scie = false; e.menotte = null; e.libere = null;
+  // commencer est un avantage : tu l'as aux deux premières manches, ensuite on alterne
+  e.tour = (e.manche === 3 || e.double) && e.recharges % 2 ? 'croupier' : 'joueur'; e.recharges++; e.scie = false; e.menotte = null; e.libere = null;
 
   const nombre = e.double ? entier(h, 2, 5) : [0, 2, 4][e.manche - 1], sorte = e.double ? OBJETS_DOUBLE : OBJETS_BASE;
   const recus: Record<Camp, { objet: Objet; place: number }[]> = { joueur: [], croupier: [] };
@@ -184,6 +185,9 @@ export function chanceVive(e: Etat, c: Camp): number {
 
 export type Choix = { faire: 'tirer'; sur: Camp } | { faire: 'utiliser'; place: number; vol?: number };
 
+/** Il se laisse un peu faire au début : part de ses tirs où il ne compte pas les cartouches. */
+const DISTRAIT = [0.35, 0.12, 0.12];
+
 export function choisir(e: Etat, h: Hasard): Choix {
   const moi = e.tour, lui = autre(moi), p = chanceVive(e, moi), n = e.chargeur.length, sur = p === 0 || p === 1, manque = e.viesMax - e.vies[moi];
   const veut = (o: Objet): boolean => {
@@ -207,5 +211,6 @@ export function choisir(e: Etat, h: Hasard): Choix {
     const vol = e.objets[lui].indexOf(o), seringue = e.objets[moi].indexOf('adrenaline');
     if (vol >= 0 && seringue >= 0) return { faire: 'utiliser', place: seringue, vol };
   }
+  if (!sur && !e.double && moi === 'croupier' && h() < DISTRAIT[e.manche - 1]) return { faire: 'tirer', sur: h() < 0.5 ? lui : moi };
   return { faire: 'tirer', sur: p > 0.5 || (p === 0.5 && h() < 0.5) ? lui : moi };
 }

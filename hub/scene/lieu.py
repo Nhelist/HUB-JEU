@@ -98,8 +98,31 @@ for x, y in ((.98, -.55), (1.08, -.62), (-.75, -.5), (-.55, -4.1)): tube((x, y, 
 bloc((.15, -3.3, .022), (.5, .5, .03), FER, R)
 for i in range(6): bloc((-.05 + i * .08, -3.3, .04), (.02, .44, .02), NOIR, R)
 panneau((-RL + .045, -2.15, 1.95), .40, .54, 'affiche0.png', R, (math.pi / 2, .06, math.pi / 2)); panneau((RL - .045, -2.6, 1.65), .52, .39, 'affiche1.png', R, (math.pi / 2, -.05, -math.pi / 2))
-# enseigne
-bloc((PX, -.12, 3.22), (1.66, .22, .58), TOLE, 'enseigne', bis=.03); panneau((PX, -.235, 3.22), 1.52, .46, 'enseigne.png', 'enseigne', emit=1.6)
+# enseigne : une tôle peinte, et le néon « RED ROOM » posé dessus. Le tube s'allume dans la page (voir src/neon.ts).
+bloc((PX, -.12, 3.22), (1.66, .22, .58), TOLE, 'enseigne', bis=.03); panneau((PX, -.235, 3.22), 1.56, .48, 'enseigne.png', 'enseigne')
+TUBE = matiere('tube', [(.10, .06, .05), (.16, .10, .08)], 9, (.08, .3), .2, crasse=.5); LN, HN, EN = .152, .330, .040
+TRAITS = {                                             # une lettre d'un seul tube, dans un carré de 1 ; None : le tube est peint en noir
+    'R': [(0, 0), (0, 1), (.72, 1), (1, .86), (1, .62), (.72, .48), (.06, .48), (.45, .47), (1, 0)], 'E': [(1, 1), (0, 1), (0, .52), (.80, .52), (0, .47), (0, 0), (1, 0)],
+    'D': [(0, .04), (0, 1), (.62, 1), (1, .74), (1, .26), (.62, 0), (.08, 0)], 'O': [(.44, 1), (.24, 1), (0, .78), (0, .22), (.24, 0), (.76, 0), (1, .22), (1, .78), (.76, 1), (.56, 1)], 'M': [(0, 0), (0, 1), (.5, .36), (1, 1), (1, 0)]}
+
+
+def rond_(pts, r=.022):
+    """Arrondit les coins d'une ligne brisée, comme un tube de verre plié à chaud."""
+    pts = [np.array(p, float) for p in pts]; l = [pts[0]]
+    for a, b, c in zip(pts, pts[1:], pts[2:]):
+        u, w = a - b, c - b; k = min(r, np.linalg.norm(u) * .45, np.linalg.norm(w) * .45); u, w = b + u / np.linalg.norm(u) * k, b + w / np.linalg.norm(w) * k; l += [u * (1 - t)**2 + 2 * b * t * (1 - t) + w * t * t for t in np.linspace(0, 1, 6)]
+    return l + [pts[-1]]
+
+
+NEON = []                                              # le milieu de chaque lettre, de gauche à droite
+xn = PX - (7 * LN + 5 * EN + .115) / 2
+for c in 'RED ROOM':
+    if c == ' ': xn += .115 - EN; continue
+    yn = -.285; pts = [(xn + a * LN, yn - .010 * np.sin(a * 5 + b * 3), 3.22 + (b - .5) * HN) for a, b in TRAITS[c]]; l = rond_(pts); bouts = [(l[0][0], -.225, l[0][2]), (l[-1][0], -.225, l[-1][2])]
+    fil([bouts[0], (l[0][0], yn + .015, l[0][2]), *l, (l[-1][0], yn + .015, l[-1][2]), bouts[1]], .0088, TUBE, 'neon', 3); NEON.append([xn + LN / 2, yn, 3.22])
+    for b in bouts: tube((b[0], -.232, b[2]), (b[0], -.262, b[2]), .014, NOIR, 'enseigne', 12)                        # douilles
+    xn += LN + EN
+for a, b in zip(NEON, NEON[1:]): fil([(a[0] + .05, -.24, 3.22 - HN / 2 - .02), ((a[0] + b[0]) / 2, -.245, 3.22 - HN / 2 - .055), (b[0] - .05, -.24, 3.22 - HN / 2 - .02)], .004, NOIR, 'enseigne')
 for s in (-1, 1): tube((PX + s * .6, 0, 3.5), (PX + s * .6, -.1, 3.95), .012, FER, 'enseigne', 10)
 # silhouette à la fenêtre
 sculpture('man', NOIR, 'guetteur', Matrix.Translation((fx + .04, .55, fz - 1.16)) @ Matrix.Translation((-1.93, -3.35, .38)), .25)
@@ -232,7 +255,7 @@ for n, (p, (m_, b_)) in enumerate(zip(PORTES, JEUX)):
 lumiere('vive', 'SPOT', LAMPE, 210, (1, .80, .44), .05, (PX, -.75, 0), spot_size=math.radians(150), spot_blend=.6)
 lumiere('vive', 'POINT', AMP, 34, (1, .74, .36), .04)
 lumiere('vive', 'POINT', (tx, YL, ZL - .02), 62, (1, .80, .44), .05)
-lumiere('fond', 'AREA', (PX, -.36, 3.22), 15, (1, .045, .015), 1.3, (PX, -3, 2.0))
+lumiere('neon', 'AREA', (PX, -.36, 3.22), 15, (1, .045, .015), 1.3, (PX, -3, 2.0))
 lumiere('fond', 'AREA', (0, -4.5, 8.5), 120, (.50, .68, .62), 3.0, (0, -4.5, 0))
 lumiere('fond', 'SPOT', (.7, -13.5, 4.6), 900, (1, .55, .20), .25, (-.3, -2.5, .9), spot_size=math.radians(50), spot_blend=.9)
 lumiere('fond', 'AREA', (fx, .7, fz), 4, (1, .6, .2), .5, (fx, -2, fz - 1))
@@ -253,9 +276,10 @@ TAILLES = dict(rueG=(2048, 1208), rueD=(2048, 1208), rueF=(2048, 3277), rueS=(10
                **{f'enseigne{i}': (1024, 1024) for i in range(4)}, **{f'porteJeu{i}': (1024, 1024) for i in range(4)}, **{f'invite{i}': (1024, 1024) for i in range(3)})
 VUE = dict(digicode='digicode', armoire='armoire', levier='armoire', porte='porte', volet='porte', escG='escalier', escD='escalier', escalier='escalier', porteJeu1='fond')
 for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith('rue') or g == 'enseigne' else 'cave')
-PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), enseignes=LENS, ecrans=ECRANS, tele=[list(r) for r in TV], table=TABLE, chaises=CHAISES, portes=PORTES, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
+PLAN = dict(neon=NEON, porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), enseignes=LENS, ecrans=ECRANS, tele=[list(r) for r in TV], table=TABLE, chaises=CHAISES, portes=PORTES, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
 
-MOBILES = ['chaise0', *[f'invite{i}' for i in range(3)]]      # ce qui apparaît ou disparaît ne laisse pas d'ombre
+NEONS = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'porte', 'volet', 'digicode', 'armoire']      # ce que le néon éclaire
+MOBILES = ['neon', 'chaise0', *[f'invite{i}' for i in range(3)]]      # ce qui apparaît ou disparaît ne laisse pas d'ombre
 
 
 def apres_export(dossier):

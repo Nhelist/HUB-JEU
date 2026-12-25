@@ -25,7 +25,7 @@ interface Membre { place: number; nom: string; envoyer: ((m: Nouvelle) => void) 
 interface Partie { jeu: NomJeu; joueurs: Membre[]; ici: boolean[]; phase: 'attente' | 'jeu'; prets: boolean[]; e: unknown; n: number; vus: number[]; minuteur?: ReturnType<typeof setTimeout>; robot?: ReturnType<typeof setTimeout>; tour?: ReturnType<typeof setTimeout> }
 
 export interface Delais { regles: number; rejouer: number; tour: number; images: number; retour: number; robot: number }
-export const DELAIS: Delais = { regles: 90_000, rejouer: 25_000, tour: 75_000, images: 60_000, retour: 45_000, robot: 900 };
+export const DELAIS: Delais = { regles: 90_000, rejouer: 25_000, tour: 75_000, images: 60_000, retour: 90_000, robot: 900 };
 const EXEMPLES = ['Vico', 'Sam', 'Léo'];
 const BAVARDAGE = ['Il fait froid ici.', 'J’ai déjà perdu un doigt, ça va.', 'Qui a éteint la lumière ?', 'On prend quelle porte ?', 'Le croupier me regarde.', 'Pas Le Puits. Pas encore.', 'Je suis prêt.'];
 

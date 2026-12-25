@@ -83,7 +83,7 @@ export type Choix = { faire: 'annoncer'; annonce: Annonce } | { faire: 'conteste
 export function choisir(e: Etat, h: Hasard): Choix {
   const moi = e.tour, n = e.doigts[autre(moi)], mes = e.des[moi], a = e.annonce;
   // celui qui annonce une face en a souvent : on y croit un peu plus que le hasard
-  const croire = (x: Annonce): number => chance(x.nombre - compter(mes, x.face), n, a && a.face === x.face ? 0.42 : 1 / 3);
+  const croire = (x: Annonce): number => chance(x.nombre - compter(mes, x.face), n, a && a.face === x.face ? 0.46 : 1 / 3);
   const options: { x: Annonce; p: number }[] = [];
   for (let nombre = a?.nombre ?? 1; nombre <= Math.min(enJeu(e), (a?.nombre ?? Math.ceil(enJeu(e) / 3)) + 2); nombre++) for (const face of FACES) {
     const x = { nombre, face };

@@ -5,11 +5,14 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chargerDecor, image, LUMIERE, parMatrice, tache, v, vaciller, verre, type P3 } from './cuisson';
 import { Ecran } from './ecrans';
 import { Enseigne } from './enseignes';
+import { Neon } from './neon';
 
 export interface Plan {
   porte: number[]; touches: [number, number][]; digicode: [number, number]; leviers: [number, number][]; armoire: [number, number];
   lampe: P3; ampoule: P3; lampeCave: P3; tele: number[][]; table: P3; portes: number[];
   /** L'écran au-dessus de chaque porte : où il est, et comment son image s'y pose. */
+  /** Le milieu de chaque lettre du néon de la rue. */
+  neon: P3[];
   enseignes: P3[]; ecrans: number[][][];
   /** Les quatre chaises (x, y, tour) : la nôtre, puis celles d'en face, de gauche à droite. */
   chaises: P3[];
@@ -21,8 +24,9 @@ const RUE = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'digicode', 'arm
 const PASSAGE = ['porte', 'volet', 'escG', 'escD', 'escalier'];
 const INVITES = ['invite0', 'invite1', 'invite2'];            // de gauche à droite
 const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'chaise0', ...[0, 1, 2, 3].flatMap(i => [`porteJeu${i}`, `enseigne${i}`]), ...INVITES];
+const NEONS = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'porte', 'volet', 'digicode', 'armoire'];
 const CUITS = [...RUE, ...PASSAGE, ...CAVE];
-const lampeDe = (n: string) => (RUE.includes(n) || n === 'porte' || n === 'volet' ? 'rue' : PASSAGE.includes(n) ? 'escalier' : 'cave');
+const lampeDe = (n: string): 'rue' | 'escalier' | 'cave' => (RUE.includes(n) || n === 'porte' || n === 'volet' ? 'rue' : PASSAGE.includes(n) ? 'escalier' : 'cave');
 
 export class Lieu {
   readonly scene = new THREE.Scene();
@@ -41,22 +45,28 @@ export class Lieu {
   /** Le même, mais qui s'allume et s'éteint en douceur. */
   private readonly eclat: Record<string, number> = {};
   volet = 0;
+  /** Lueur du ciel et des fenêtres dans la rue : 0, il ne reste que l'enseigne et la lampe. */
+  nuit = 1;
+  neon!: Neon;
   /** Force l'enseigne (0 éteinte, 1 normale), ou null pour la laisser grésiller seule. */
-  enseigne: number | null = null;
+  set enseigne(x: number | null) { this.neon.force = x; }
   teleAllumee = 0;
+  /** À 1, les autres joueurs te fixent, sans bouger. */
+  devant = 0;
   plan!: Plan;
 
   private mats: Record<string, THREE.ShaderMaterial> = {};
   objets: Record<string, THREE.Mesh> = {};
   private readonly zoneRue = new THREE.Group();
   private readonly zoneCave = new THREE.Group();
-  private readonly halos: { m: THREE.SpriteMaterial; b: THREE.MeshBasicMaterial | null; q: keyof Lieu['courant'] | null; f: number }[] = [];
+  private readonly halos: { m: THREE.SpriteMaterial; b: THREE.MeshBasicMaterial | null; q: keyof Lieu['courant'] | 'neon' | null; f: number }[] = [];
   private readonly temps = { value: 0 };
+  private readonly pluieLampe = { value: 1 }; private readonly pluieNeon = { value: 1 };
   private readonly enseignes = [0, 1, 2, 3].map(i => { const e = new Enseigne(i); return { e, verre: verre(e.texture, this.temps) }; });
   private voletObjet!: THREE.Mesh;
   private oeil!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private verre!: THREE.ShaderMaterial;
-  private guetteur!: THREE.Mesh;
+  private guetteur!: THREE.Mesh; private rideau!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   /** Silhouette debout, prêtée aux jeux solo. */
   invite!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   vitreTele!: THREE.Mesh;
@@ -68,7 +78,7 @@ export class Lieu {
 
   async charger(reduit: boolean, avance: (part: number) => void): Promise<void> {
     const [decor, flaques] = await Promise.all([
-      chargerDecor<Plan>('lieu', CUITS, { reduit, avance, retournes: ['rueS'], gain: g => (CAVE.includes(g) ? 1.9 : 1.25) }),
+      chargerDecor<Plan>('lieu', CUITS, { reduit, avance, retournes: ['rueS'], neons: NEONS, gain: g => (CAVE.includes(g) ? 1.9 : 1.25) }),
       image('lieu/flaques.webp', true),
     ]);
     this.plan = decor.plan; this.objets = decor.objets; this.mats = decor.mats;
@@ -78,6 +88,7 @@ export class Lieu {
     for (const nom of ['escG', 'escD', 'escalier']) this.scene.add(this.objets[nom]);
     for (const nom of CAVE) if (!nom.startsWith('porteJeu') && !INVITES.includes(nom)) this.zoneCave.add(this.objets[nom]);
 
+    this.neon = new Neon(this.objets['neon'], this.plan.neon); this.zoneRue.add(this.neon.groupe);
     this.poserPortes();
     INVITES.forEach((nom, i) => {
       const [x, y] = this.plan.chaises[Number(nom.at(-1)) + 1], g = this.corps[i];
@@ -142,7 +153,7 @@ export class Lieu {
       },
     });
     const m = this.reflet.material as THREE.ShaderMaterial;
-    Object.assign(m.uniforms, this.mats['rueS'].uniforms, { flaques: { value: flaques }, temps: this.temps });
+    m.defines = { NEON: '' }; Object.assign(m.uniforms, this.mats['rueS'].uniforms, { flaques: { value: flaques }, temps: this.temps });
     this.reflet.rotation.x = -Math.PI / 2;
     this.reflet.position.set(0, 0, lr / 2);
     this.zoneRue.add(this.reflet);
@@ -181,7 +192,7 @@ export class Lieu {
 
   private poserLampes(): void {
     const map = tache();
-    const ajouter = (p: THREE.Vector3, couleur: number, taille: number, q: keyof Lieu['courant'] | null, f: number, zone: THREE.Object3D, rayon = 0.035) => {
+    const ajouter = (p: THREE.Vector3, couleur: number, taille: number, q: keyof Lieu['courant'] | 'neon' | null, f: number, zone: THREE.Object3D, rayon = 0.035) => {
       const m = new THREE.SpriteMaterial({ map, color: couleur, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
       const s = new THREE.Sprite(m); s.position.copy(p); s.scale.setScalar(taille); zone.add(s);
       let b: THREE.MeshBasicMaterial | null = null;
@@ -193,7 +204,7 @@ export class Lieu {
     };
     const { lampe, ampoule, lampeCave, enseignes, porte } = this.plan;
     ajouter(v(lampe[0], lampe[1], lampe[2] + 0.01), 0xffd69a, 1.9, 'rue', 0.8, this.zoneRue);
-    ajouter(v(porte[0], -0.5, 3.22), 0xff2a12, 3.4, null, 0.32, this.zoneRue, 0);
+    ajouter(v(porte[0], -0.5, 3.22), 0xff2a12, 3.4, 'neon', 0.30, this.zoneRue, 0);
     ajouter(v(ampoule[0], ampoule[1], ampoule[2]), 0xffc67c, 1.2, 'escalier', 0.75, this.scene, 0.03);
     ajouter(v(lampeCave[0], lampeCave[1], lampeCave[2]), 0xffd08a, 1.3, 'cave', 0.75, this.zoneCave);
     enseignes.forEach(l => ajouter(v(...l), 0x6fae4c, 1.3, null, 0.10, this.zoneCave, 0));
@@ -211,6 +222,9 @@ export class Lieu {
     this.guetteur = this.objets['guetteur'];
     this.guetteur.material = new THREE.MeshBasicMaterial({ color: 0x030201 });
     this.zoneRue.add(this.guetteur);
+    // tant que la ruelle est éteinte, la fenêtre l'est aussi
+    this.rideau = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.02), new THREE.MeshBasicMaterial({ color: 0x050202, transparent: true }));
+    this.rideau.position.copy(v(fenetre[0], 0.015, fenetre[1])); this.zoneRue.add(this.rideau);
     let g = this.guetteur.geometry.clone();
     for (const nom of Object.keys(g.attributes)) if (nom !== 'position') g.deleteAttribute(nom);
     g = mergeVertices(g, 1e-4); g.computeVertexNormals();
@@ -235,12 +249,12 @@ export class Lieu {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('bout', new THREE.BufferAttribute(a, 1));
     const pluie = new THREE.LineSegments(g, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { temps: this.temps },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { temps: this.temps, vive: this.pluieLampe, neon: this.pluieNeon },
       vertexShader: /* glsl */ `attribute float bout; uniform float temps; varying float a; varying vec3 q;
         void main() { float s = fract(position.y - temps * (1.25 + fract(position.x * 7.3) * 0.4)); vec3 p = vec3(position.x + 0.02 * bout, s * 5.4 + bout * 0.20, position.z); a = bout; q = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-      fragmentShader: /* glsl */ `varying float a; varying vec3 q;
+      fragmentShader: /* glsl */ `uniform float vive, neon; varying float a; varying vec3 q;
         void main() { float d = distance(q, vec3(0.25, 2.4, 0.5)); float r = distance(q, vec3(0.25, 3.2, 0.6));
-          gl_FragColor = vec4((vec3(0.9, 0.72, 0.45) * 0.34 / (0.5 + d * d) + vec3(0.9, 0.1, 0.05) * 0.16 / (0.6 + r * r) + vec3(0.010, 0.013, 0.013)) * (0.25 + a), 1.0); }`,
+          gl_FragColor = vec4((vec3(0.9, 0.72, 0.45) * 0.34 * vive / (0.5 + d * d) + vec3(0.9, 0.1, 0.05) * 0.24 * neon / (0.6 + r * r) + vec3(0.010, 0.013, 0.013)) * (0.25 + a), 1.0); }`,
     }));
     pluie.frustumCulled = false; this.zoneRue.add(pluie);
   }
@@ -256,19 +270,22 @@ export class Lieu {
 
   animer(t: number, dt: number, oeilZ: number): void {
     this.temps.value = t;
-    const l = { rue: this.courant.rue * vaciller(t, 1, 2.35), escalier: this.courant.escalier * vaciller(t, 4, 2.5), cave: this.courant.cave * vaciller(t, 9, 2.72) };
+    this.neon.animer(t, dt);
+    const l = { neon: this.neon.niveau, rue: this.courant.rue * vaciller(t, 1, 2.35), escalier: this.courant.escalier * vaciller(t, 4, 2.5), cave: this.courant.cave * vaciller(t, 9, 2.72) };
+    this.rideau.material.opacity = 1 - this.nuit; this.rideau.visible = this.nuit < 1;
+    this.pluieLampe.value = Math.max(0, l.rue); this.pluieNeon.value = l.neon;
     for (const nom of CUITS) {
       this.eclat[nom] = (this.eclat[nom] ?? 0) + ((this.survol[nom] ?? 0) - (this.eclat[nom] ?? 0)) * (1 - Math.exp(-dt * 10));
       const u = this.mats[nom].uniforms, s = 1 + 0.55 * this.eclat[nom];
-      u['vive'].value = l[lampeDe(nom)] * s; u['fond'].value = s;
+      u['vive'].value = l[lampeDe(nom)] * s; u['fond'].value = s * (NEONS.includes(nom) ? this.nuit : 1);
+      if (u['neon']) u['neon'].value = l.neon * s;
     }
-    this.mats['enseigne'].uniforms['fond'].value = this.enseigne ?? (Math.sin(t * 1.9) + Math.sin(t * 5.3) > 1.86 ? 0.35 : 1);
     this.enseignes.forEach(({ e, verre: { uniforms: u } }, i) => {
       if (this.zoneCave.visible) e.dessiner(t);
       const saute = Math.sin(t * 1.3 + i * 2.1) + Math.sin(t * 3.7 + i) > 1.93;      // de temps en temps, l'image se perd dans la neige
       u['marche'].value = 1.15 + 0.85 * this.eclat[`enseigne${i}`]; u['neige'].value = saute ? 0.8 : 0.10;
     });
-    this.corps.forEach((g, i) => { g.rotation.set(0.008 * Math.sin(t * 1.3 + i * 2), 0.03 * Math.sin(t * 0.23 + i * 1.7), 0.006 * Math.sin(t * 0.61 + i)); });
+    this.corps.forEach((g, i) => { const d = 1 - this.devant; g.rotation.set(0.008 * d * Math.sin(t * 1.3 + i * 2) + 0.10 * this.devant, 0.03 * d * Math.sin(t * 0.23 + i * 1.7) + [0.30, 0, -0.30][i] * this.devant, 0.006 * d * Math.sin(t * 0.61 + i)); });
     for (const h of this.halos) {
       const f = h.q ? l[h.q] : 1;
       h.m.opacity = h.f * Math.max(0, f);

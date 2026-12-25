@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { choisir, donner, employer, juger, nouvellePartie, rester, tirerCarte, total, type Etat, type Instrument } from './regles.ts';
+import { choisir, donner, employer, juger, nouvellePartie, rester, SANG, tirerCarte, total, type Etat, type Instrument } from './regles.ts';
 
 const pose = (joueur: number[], croupier: number[], paquet: number[], ...i: Instrument[]): Etat => {
   const e = nouvellePartie(0);
@@ -12,11 +12,11 @@ test('le plus près de la cible gagne', () => {
 });
 test('deux « je reste » d’affilée retournent les cartes', () => {
   const e = pose([10, 9], [8, 7], [1]); assert.equal(rester(e).length, 2);
-  const v = rester(e)[1]; assert.ok(v.quoi === 'verdict' && v.perdant === 'croupier' && v.verres === 1); assert.equal(e.sang.croupier, 9);
+  const v = rester(e)[1]; assert.ok(v.quoi === 'verdict' && v.perdant === 'croupier' && v.verres === 1); assert.equal(e.sang.croupier, SANG - 2);
 });
 test('un instrument relance la parole', () => {
   const e = pose([10, 9], [8, 7], [1], 'entaille'); e.tour = 'croupier'; rester(e); assert.equal(e.restes, 1);
-  employer(e, 0, Math.random); assert.equal(e.restes, 0); rester(e); rester(e); assert.equal(e.sang.croupier, 8);
+  employer(e, 0, Math.random); assert.equal(e.restes, 0); rester(e); rester(e); assert.equal(e.sang.croupier, SANG - 3);
 });
 test('effets des instruments', () => {
   const e = pose([10, 9, 5], [8, 7], [1, 2, 3], 'pince', 'aiguille', 'crochet', 'garrot');
@@ -35,5 +35,5 @@ test('les parties se terminent, cartes toujours uniques, chances équilibrées',
       const f = evs.find(x => x.quoi === 'fin'); if (f?.quoi === 'fin') { fini = true; if (f.gagnant === 'joueur') g++; } else if (evs.some(x => x.quoi === 'verdict')) donner(e, Math.random);
     }
   }
-  console.log('part gagnée par le joueur', g / N); assert.ok(g / N > 0.42 && g / N < 0.58);
+  console.log('part gagnée par le joueur', g / N); assert.ok(g / N > 0.42 && g / N < 0.62);
 });
