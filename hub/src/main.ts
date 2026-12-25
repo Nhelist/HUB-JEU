@@ -227,7 +227,7 @@ const JEUX: Jeu[] = [
   { page: 'roulette/index.html', titre: 'La roulette', fixe: true },
   { page: 'chevrotine.html', titre: 'Chevrotine' },
   { page: 'doigts.html', titre: 'Cinq Doigts' },
-  { page: 'veille.html', titre: 'Ronde de nuit', ferme: true },
+  { page: 'veille.html', titre: 'Ronde de nuit' },
   { page: 'standard.html', titre: 'Le Standard', ferme: true },
   { page: 'puits.html', titre: 'Le Puits', ferme: true },
 ];

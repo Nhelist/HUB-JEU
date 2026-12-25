@@ -148,7 +148,7 @@ export class Loge {
       if (survol === g) { c.fillStyle = 'rgba(120,30,16,.16)'; c.fillRect(x - 8, y - H * 0.115, L * (i % 2 ? 0.43 : 0.505), H * 0.23); }
       c.strokeStyle = '#1a140c'; c.lineWidth = 3; c.strokeRect(x, y - t / 2, t, t);
       if (etat) { c.strokeStyle = etat === 'faux' ? '#1a140c' : '#8a1a10'; c.lineWidth = 6; c.beginPath(); c.moveTo(x - 5, y - 24); c.lineTo(x + t + 10, y + 26); c.moveTo(x + t + 7, y - 27); c.lineTo(x - 7, y + 25); c.stroke(); }
-      c.fillStyle = '#1a140c'; c.font = '55px "Special Elite", monospace'; c.fillText(COURTS[g], x + t + 18, y + 6);
+      c.fillStyle = '#1a140c'; c.font = '60px "Special Elite", monospace'; c.fillText(COURTS[g], x + t + 14, y + 6); c.lineWidth = 2.6; c.strokeStyle = '#1a140c'; c.strokeText(COURTS[g], x + t + 14, y + 6);
     });
     this.papier.needsUpdate = true;
   }
@@ -185,7 +185,7 @@ export class Loge {
     this.temps.value = t;
     const l = this.courant * vaciller(t, 6, 2.8 - 0.5 * this.menace), film = this.montre !== 'rien';
     for (const g of GROUPES) { const u = this.mats[g].uniforms; u['vive'].value = l; u['fond'].value = 0.25 + (film ? 0.75 : 0.25) * (0.94 + 0.06 * Math.sin(t * 31)); }
-    this.papierMat.color.setScalar(0.12 + 0.30 * Math.max(0, l)); this.halo.material.opacity = 0.75 * Math.max(0, l); this.lueur.material.opacity = film ? 0.05 : 0.01;
+    this.papierMat.color.setScalar(0.10 + 0.14 * Math.max(0, l)); this.halo.material.opacity = 0.75 * Math.max(0, l); this.lueur.material.opacity = film ? 0.05 : 0.01;
     for (const [i, b] of this.touches.entries()) {
       const active = film && this.montre === 'piece' && CAMERAS[i] === this.camera; b.voyant.visible = active; b.voyant.material.opacity = 0.75;
       b.enfoncee += ((active ? 1 : 0) - b.enfoncee) * (1 - Math.exp(-dt * 16)); b.g.position.y = b.z - 0.008 * b.enfoncee;

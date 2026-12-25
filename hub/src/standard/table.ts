@@ -128,7 +128,7 @@ export class Standard {
       return r;
     };
     let taille = 42, l = couper(taille); while (l.length * taille * 1.12 > H - 70 && taille > 20) l = couper(--taille);
-    l.forEach(({ t, rouge, tiret }, i) => { const y = 62 + (i + 0.92) * taille * 1.12; c.fillStyle = rouge ? '#8a1a10' : '#1a140c'; c.fillText(t, m + (tiret ? 0 : 24), y); });
+    l.forEach(({ t, rouge, tiret }, i) => { const y = 62 + (i + 0.92) * taille * 1.12; c.fillStyle = rouge ? '#8a1a10' : '#1a140c'; c.fillText(t, m + (tiret ? 0 : 24), y); c.lineWidth = 1.4; c.strokeStyle = c.fillStyle; c.strokeText(t, m + (tiret ? 0 : 24), y); });
     this.papier.needsUpdate = true;
   }
 
@@ -136,7 +136,7 @@ export class Standard {
     this.suivre(dt); this.temps.value = t;
     const l = this.courant * vaciller(t, 8, 2.8 - 0.5 * this.menace), f = Math.max(0, l);
     for (const m of Object.values(this.mats)) { m.uniforms['vive'].value = l; m.uniforms['fond'].value = 0.35 + 0.65 * Math.min(1, this.courant); }
-    this.papierMat.color.setScalar(0.10 + 0.26 * f); this.cuir.color.setScalar(0.22 + 0.45 * f); for (const m of this.metal) m.color.copy(m.userData['base'] as THREE.Color).multiplyScalar(0.3 + 0.8 * f);
+    this.papierMat.color.setScalar(0.10 + 0.16 * f); this.cuir.color.setScalar(0.22 + 0.45 * f); for (const m of this.metal) m.color.copy(m.userData['base'] as THREE.Color).multiplyScalar(0.3 + 0.8 * f);
     this.halo.material.opacity = 0.75 * f;
     for (const x of this.voyants) if (x.b.visible) { const k = 0.5 + 0.5 * Math.sign(Math.sin(t * (5 + 16 * x.urgence))); x.s.material.opacity = 0.18 + 0.72 * k; x.b.material.color.setRGB(0.25 + 0.75 * k, 0.05 + 0.28 * k, 0.02 + 0.06 * k); }
     this.presence += (this.menace - this.presence) * (1 - Math.exp(-dt * 1.2));
