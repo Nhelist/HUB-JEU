@@ -29,6 +29,7 @@ export class Standard {
   private readonly cordons: Cordon[] = [];
   private cuir!: THREE.MeshBasicMaterial;
   private readonly metal: THREE.MeshBasicMaterial[] = [];
+  private readonly numeros: THREE.MeshBasicMaterial[] = [];
   private levier!: THREE.Group;
   private halo!: THREE.Sprite;
   private readonly feuille = document.createElement('canvas').getContext('2d')!;
@@ -41,6 +42,7 @@ export class Standard {
 
   async charger(reduit: boolean, avance: (k: number) => void): Promise<void> {
     const [d, yeux] = await Promise.all([chargerDecor<PlanStandard>('standard', [...FIXES, 'levier'], { reduit, avance, gain: () => 1.75 }), image('images/oeil.webp', true)]);
+    await document.fonts.load('40px "Special Elite"').catch(() => []);
     this.plan = d.plan; this.mats = d.mats; this.scene.background = new THREE.Color(0x010101);
     for (const g of FIXES) this.scene.add(d.objets[g]);
     const { prises, trous, levier, lampe, miroir, feuille } = this.plan, map = tache();
@@ -55,6 +57,7 @@ export class Standard {
       const q = halo(0xffd28a, 0.16, v(x, y - 0.016, z)); q.material.opacity = 0; this.survols.push(q);
       const c = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.10), barre); c.position.copy(v(x + 0.015, y - 0.018, z + 0.004)); c.rotation.z = Math.sin(i * 7.3) * 0.12; c.visible = false; this.scene.add(c); this.croix.push(c);
     }
+    prises.forEach(([x, y, z], i) => { const n = new THREE.Mesh(new THREE.PlaneGeometry(0.084, 0.063), this.dessinerNumero(i + 1)); n.position.copy(v(x + 0.078, y - 0.0125, z + 0.006)); n.rotation.z = Math.sin(i * 5.1) * 0.05; this.scene.add(n); });
     // cordons tressés
     const t = document.createElement('canvas'); t.width = 32; t.height = 32; const k = t.getContext('2d')!;
     k.fillStyle = '#3a1410'; k.fillRect(0, 0, 32, 32); k.strokeStyle = '#7c3a22'; k.lineWidth = 5; for (let i = -32; i < 64; i += 16) { k.beginPath(); k.moveTo(i, 0); k.lineTo(i + 32, 32); k.stroke(); } k.fillStyle = 'rgba(0,0,0,.55)'; k.fillRect(0, 18, 32, 14);
@@ -77,7 +80,16 @@ export class Standard {
 
     yeux.colorSpace = THREE.SRGBColorSpace;
     this.miroir = new THREE.Mesh(new THREE.CircleGeometry(miroir[3], 40), presence(yeux, this.temps)); this.miroir.position.copy(v(miroir[0], miroir[1], miroir[2])); this.miroir.rotation.y = miroir[4]; this.miroir.translateZ(0.003); this.scene.add(this.miroir);
-    await document.fonts.load('40px "Special Elite"').catch(() => []);
+  }
+
+  /** Étiquette de papier collée sur celle du décor, assez grosse pour être lue sur un téléphone. */
+  private dessinerNumero(n: number): THREE.MeshBasicMaterial {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 96; const x = c.getContext('2d')!;
+    x.fillStyle = '#b5a77c'; x.fillRect(0, 0, 128, 96);
+    for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(50,34,14,${Math.random() * 0.12})`; x.beginPath(); x.arc(Math.random() * 128, Math.random() * 96, 2 + Math.random() * 12, 0, 7); x.fill(); }
+    x.fillStyle = x.strokeStyle = '#120c06'; x.lineWidth = 3.5; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '82px "Special Elite", monospace'; x.fillText(`${n}`, 64, 54); x.strokeText(`${n}`, 64, 54);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const m = new THREE.MeshBasicMaterial({ map: t }); this.numeros.push(m); return m;
   }
 
   private dessinerCroix(): THREE.MeshBasicMaterial {
@@ -119,16 +131,16 @@ export class Standard {
   barrer(morts: number[]): void { this.croix.forEach((c, i) => { c.visible = morts.includes(i + 1); }); }
   survoler(ligne: number, k: number): void { this.survols[ligne - 1].material.opacity = 0.32 * k; }
   ecrire(titre: string, droite: string, lignes: string[], nouvelle: number): void {
-    const c = this.feuille, L = c.canvas.width, H = c.canvas.height, m = 44;
-    c.clearRect(0, 0, L, H); c.textBaseline = 'alphabetic'; c.fillStyle = '#1a140c'; c.textAlign = 'left'; c.font = '34px "Special Elite", monospace'; c.fillText(titre, m, 48);
-    c.textAlign = 'right'; c.fillStyle = '#7a1a10'; c.fillText(droite, L - m, 48); c.fillStyle = 'rgba(26,20,12,.5)'; c.fillRect(m, 60, L - 2 * m, 2); c.textAlign = 'left';
+    const c = this.feuille, L = c.canvas.width, H = c.canvas.height, m = 58;
+    c.clearRect(0, 0, L, H); c.textBaseline = 'alphabetic'; c.fillStyle = '#1a140c'; c.textAlign = 'left'; c.font = '40px "Special Elite", monospace'; c.fillText(titre, m, 52);
+    c.textAlign = 'right'; c.fillStyle = '#7a1a10'; c.fillText(droite, L - m, 52); c.fillStyle = 'rgba(26,20,12,.5)'; c.fillRect(m, 60, L - 2 * m, 2); c.textAlign = 'left';
     const couper = (taille: number): { t: string; rouge: boolean; tiret: boolean }[] => {
       c.font = `${taille}px "Special Elite", monospace`; const r: { t: string; rouge: boolean; tiret: boolean }[] = [];
       lignes.forEach((l, i) => { let ligne = '', premier = true; for (const mot of l.split(' ')) { if (c.measureText(`${ligne} ${mot}`).width > L - 2 * m - 24) { r.push({ t: ligne, rouge: i >= nouvelle, tiret: premier }); ligne = mot; premier = false; } else ligne = ligne ? `${ligne} ${mot}` : mot; } r.push({ t: ligne, rouge: i >= nouvelle, tiret: premier }); });
       return r;
     };
-    let taille = 42, l = couper(taille); while (l.length * taille * 1.12 > H - 70 && taille > 20) l = couper(--taille);
-    l.forEach(({ t, rouge, tiret }, i) => { const y = 62 + (i + 0.92) * taille * 1.12; c.fillStyle = rouge ? '#8a1a10' : '#1a140c'; c.fillText(t, m + (tiret ? 0 : 24), y); c.lineWidth = 1.4; c.strokeStyle = c.fillStyle; c.strokeText(t, m + (tiret ? 0 : 24), y); });
+    let taille = 42, l = couper(taille); while ((l.length > lignes.length || l.length * taille * 1.12 > H - 74) && taille > 26) l = couper(--taille);
+    l.forEach(({ t, rouge, tiret }, i) => { const y = 66 + (i + 0.92) * taille * 1.12; c.fillStyle = rouge ? '#8a1a10' : '#1a140c'; c.fillText(t, m + (tiret ? 0 : 24), y); c.lineWidth = 1.4; c.strokeStyle = c.fillStyle; c.strokeText(t, m + (tiret ? 0 : 24), y); });
     this.papier.needsUpdate = true;
   }
 
@@ -137,6 +149,7 @@ export class Standard {
     const l = this.courant * vaciller(t, 8, 2.8 - 0.5 * this.menace), f = Math.max(0, l);
     for (const m of Object.values(this.mats)) { m.uniforms['vive'].value = l; m.uniforms['fond'].value = 0.35 + 0.65 * Math.min(1, this.courant); }
     this.papierMat.color.setScalar(0.10 + 0.16 * f); this.cuir.color.setScalar(0.22 + 0.45 * f); for (const m of this.metal) m.color.copy(m.userData['base'] as THREE.Color).multiplyScalar(0.3 + 0.8 * f);
+    this.numeros.forEach((m, i) => m.color.setScalar(0.10 + (0.30 + 0.05 * (i % 5)) * f));
     this.halo.material.opacity = 0.75 * f;
     for (const x of this.voyants) if (x.b.visible) { const k = 0.5 + 0.5 * Math.sign(Math.sin(t * (5 + 16 * x.urgence))); x.s.material.opacity = 0.18 + 0.72 * k; x.b.material.color.setRGB(0.25 + 0.75 * k, 0.05 + 0.28 * k, 0.02 + 0.06 * k); }
     this.presence += (this.menace - this.presence) * (1 - Math.exp(-dt * 1.2));
