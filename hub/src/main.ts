@@ -33,13 +33,13 @@ function objetsRue(): void {
 }
 
 async function reculer(): Promise<void> {
-  poserObjets([]);
+  poserObjets([]); regie.grosPlan = false;
   await regie.aller({ ...vue('rue'), duree: 2.2 }, 34);
   objetsRue();
 }
 
 async function allerPorte(): Promise<void> {
-  dire('');
+  dire(''); regie.grosPlan = true;
   await regie.aller({ ...vue('porte'), duree: 3.6 }, 40);
   await frapper(null);
 }
@@ -74,6 +74,7 @@ async function allerDigicode(): Promise<void> {
   let code = '';
   dire('');
   lieu.afficheur.chiffres(code);
+  regie.grosPlan = true;
   await regie.aller({ ...vue('digicode'), duree: 3.4 }, 26);
   const taper = (t: string): void => {
     if (ui.occupe) return;
@@ -105,6 +106,7 @@ const hauteurLevier = (cle: Cle) => (reglages[cle] ? 0.045 : -0.045);
 async function allerReglages(): Promise<void> {
   const { leviers } = lieu.plan;
   dire('');
+  regie.grosPlan = true;
   await regie.aller({ ...vue('armoire'), duree: 3.4 }, 36);
   poserObjets(NOMS.map(([cle, nom], i) => ({
     nom: `Activer ${nom}`, centre: [leviers[i][0], -0.1, leviers[i][1] - 0.04], taille: [0.15, 0.14, 0.32], style: 'muet' as const, etat: () => reglages[cle],
@@ -128,7 +130,7 @@ const oeilMarche = (y: number): number => {
 
 async function descendre(code: string | null): Promise<void> {
   const { porte: [px], cave } = lieu.plan;
-  question.hidden = true; poserObjets([]);
+  question.hidden = true; poserObjets([]); regie.grosPlan = false;
   dire(code ? '« On t’attend. »' : `« Entre, ${moi}. Ne touche à rien. »`, 3200);
   await regie.attendre(1.1);
   await fermerJudas();
@@ -144,7 +146,7 @@ async function descendre(code: string | null): Promise<void> {
   let claque = false;
   const marche: P3[] = [-0.6, 0.3, 1.2, 2.4, 3.6, 4.9].map(y => [px + 0.04, y, oeilMarche(y)]);
   marche.push(lieu.plan.vues['cave'][0]);
-  await regie.aller({ par: marche, vers: [[px, 2, 1.2], [px, 3.2, -0.2], [px, 4.6, -1.4], [px, 6.2, cave.zc + 1.0], lieu.plan.vues['cave'][1]], duree: 9 }, 46, k => {
+  await regie.aller({ par: marche, vers: [[px, 2, 1.2], [px, 3.2, -0.2], [px, 4.6, -1.4], [px, 6.2, cave.zc + 1.0], lieu.plan.vues['cave'][1]], duree: 9 }, 50, k => {
     if (k < 0.5 || claque) return;
     claque = true;                                          // la porte se referme toute seule derrière nous
     lieu.porte.rotation.y = 0; son.claquer(); ambiance(0.04, 1); regie.trembler(0.012);
@@ -179,6 +181,7 @@ async function arriver(): Promise<void> {
 }
 
 function objetsCave(): void {
+  regie.grosPlan = true;                                    // les trois portes restent visibles, même sur téléphone
   const { table: t, portes, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
   poserObjets([
     ...JEUX.map((j, i): Objet => ({
@@ -196,6 +199,7 @@ function copier(): void {
 }
 
 async function remonter(): Promise<void> {
+  regie.grosPlan = false;
   const { porte: [px] } = lieu.plan;
   poserObjets([]); dire('« Déjà ? »', 2500);
   room?.quitter(); room = null;
@@ -245,7 +249,7 @@ async function quitterTable(): Promise<void> {
   for (const p of lieu.portesJeu) p.rotation.y = 0;
   son.claquer();
   const [p, c] = lieu.plan.vues['cave'];
-  regie.poser(p, c);
+  regie.poser(p, c); regie.champ = 50;
   objetsCave();
   await regie.fondu(0, 0.9);
 }

@@ -19,7 +19,7 @@ export class Interface {
   private readonly zone = $('#objets');
   private readonly replique = $('#replique');
   private readonly retour = $<HTMLButtonElement>('#retour');
-  private poses: { o: Objet; b: HTMLButtonElement }[] = [];
+  private poses: { o: Objet; b: HTMLButtonElement; s: HTMLSpanElement; l: number }[] = [];
   private minuteur = 0;
   private readonly coin = new Vector3();
 
@@ -45,7 +45,7 @@ export class Interface {
         b.onpointerleave = b.onblur = () => o.survol!(0);
       }
       this.zone.append(b);
-      return { o, b };
+      return { o, b, s, l: o.style === 'muet' ? 0 : s.offsetWidth };
     });
     this.retour.hidden = !quitter;
     if (quitter) { this.retour.textContent = quitter.texte; this.retour.onclick = quitter.action; }
@@ -54,7 +54,7 @@ export class Interface {
 
   placer(): void {
     const l = innerWidth, h = innerHeight, c = this.coin;
-    for (const { o, b } of this.poses) {
+    for (const { o, b, s: texte, l: large } of this.poses) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, devant = true;
       for (let i = 0; i < 8; i++) {
         const s = (k: number) => o.centre[k] + o.taille[k] * ((i >> k) & 1 ? 0.5 : -0.5);
@@ -67,6 +67,8 @@ export class Interface {
       if (!devant) continue;
       b.style.transform = `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px)`;
       b.style.width = `${(x1 - x0).toFixed(1)}px`; b.style.height = `${(y1 - y0).toFixed(1)}px`;
+      const milieu = (x0 + x1) / 2, bord = large / 2 + 8;      // le texte ne sort jamais de l'écran
+      if (large) texte.style.marginLeft = `${(Math.min(Math.max(milieu, bord), l - bord) - milieu).toFixed(1)}px`;
     }
   }
 

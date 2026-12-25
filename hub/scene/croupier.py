@@ -17,13 +17,13 @@ def croupier(manteau=((.012, .012, .010), (.028, .027, .021)), crasse=.5, ccrass
     sculpture('tv', TELE, 'tete', ECH, .14)
 
     def mains():
-        d = np.load(OUT + 'm_hand.npz'); v, f = d['v'].copy(), d['f']
+        v, f = forme('hand')
         from scipy.sparse import coo_matrix
         from scipy.sparse.csgraph import connected_components
         e = np.concatenate([f[:, :2], f[:, 1:]]); _, lb = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v),) * 2), False); f = f[lb[f[:, 0]] == np.bincount(lb).argmax()]
-        n = np.load(OUT + 'm_nails.npz')
+        nv, nf = forme('nails')
         for g, mx in (('mainD', False), ('mainG', True)):                 # D : à droite de l'écran
-            for vv, ff, m, r in ((v, f, PEAU, .12), (n['v'], n['f'], ONGLE, .4)):
+            for vv, ff, m, r in ((v, f, PEAU, .12), (nv, nf, ONGLE, .4)):
                 vv = vv.copy()
                 if mx: vv[:, 0] *= -1; ff = ff[:, ::-1]
                 o = maille(g, vv, ff, m, g); k = o.modifiers.new('d', 'DECIMATE'); k.ratio = r; o.matrix_world = Matrix.Translation((0, 0, -.052)) @ ECH

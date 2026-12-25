@@ -15,6 +15,8 @@ export class Regie {
   /** Largeur, en degrés, qui doit toujours rester visible (utile sur téléphone). */
   champ = 40;
   noir = 0;
+  /** En gros plan, le regard suit moins le doigt, pour que rien ne sorte de l'écran. */
+  grosPlan = false;
   readonly pointeur = new THREE.Vector2();
   private readonly suivi = new THREE.Vector2();
   private secousse = 0;
@@ -113,11 +115,11 @@ export class Regie {
     this.secousse *= Math.exp(-dt * 6);
     const c = this.camera, bouge = reglages.secousses ? 1 : 0;
     const vert = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this.champ) / 2) / c.aspect) * THREE.MathUtils.RAD2DEG;
-    c.fov = THREE.MathUtils.clamp(vert, 50, 80); c.updateProjectionMatrix();
+    c.fov = THREE.MathUtils.clamp(vert, 50, 90); c.updateProjectionMatrix();
     c.position.copy(this.position);
     c.position.y += bouge * (Math.abs(Math.sin(this.balancement)) * 0.035 + Math.sin(t * 1.1) * 0.006);
     c.lookAt(this.cible);
-    c.rotateY(-this.suivi.x * (c.aspect < 1 ? 0.42 : 0.17)); c.rotateX(this.suivi.y * 0.10);
+    c.rotateY(-this.suivi.x * (this.grosPlan ? 0.05 : c.aspect < 1 ? 0.42 : 0.17)); c.rotateX(this.suivi.y * (this.grosPlan ? 0.04 : 0.10));
     c.rotateZ(bouge * (Math.sin(this.balancement) * 0.006 + Math.sin(t * 0.7) * 0.002));
     if (this.secousse > 0.001) { c.rotateX(Math.sin(t * 71) * this.secousse); c.rotateY(Math.sin(t * 57) * this.secousse); }
     c.updateMatrixWorld();

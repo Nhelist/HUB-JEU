@@ -204,8 +204,14 @@ def chaine(x, y, z0, n, g, crochet=True):
         fil([(x, y, z + .03), (x, y, z - .10), (x + .02, y, z - .22), (x + .11, y, z - .27), (x + .17, y, z - .18), (x + .16, y, z - .11)], .013, FER, g)
 
 
+def forme(nom):
+    d = np.load(OUT + f'm_{nom}.npz'); p, f = d['v'].copy(), d['f']
+    if np.einsum('ij,ij->', p[f[:, 0]].astype(float), np.cross(p[f[:, 1]], p[f[:, 2]])) < 0: f = f[:, ::-1]   # faces vers l'extérieur, sinon la lumière calculée est noire
+    return p, f
+
+
 def sculpture(nom, m, g, M, reduit=1.0):
-    d = np.load(OUT + f'm_{nom}.npz'); o = maille(nom, d['v'], d['f'], m, g)
+    p, f = forme(nom); o = maille(nom, p, f, m, g)
     if reduit < 1:
         k = o.modifiers.new('d', 'DECIMATE'); k.ratio = reduit
     o.matrix_world = M; return o
