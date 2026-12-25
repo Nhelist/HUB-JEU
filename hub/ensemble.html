@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>À plusieurs</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="vue" aria-hidden="true"></canvas>
+<div id="rouge"></div>
+<main id="jeu">
+  <h1 class="cache">La table à plusieurs</h1>
+  <div id="objets"></div>
+  <p id="replique" role="status"></p>
+  <button id="retour" type="button" hidden></button>
+  <div id="choix" hidden><p></p><div></div></div>
+</main>
+<div id="entree"></div>
+<script type="module" src="/src/ensemble/main.ts"></script>
+</body>
+</html>

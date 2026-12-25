@@ -5,7 +5,8 @@ import { Ecran } from './ecrans';
 import { doux, type Regie } from './regie';
 import { son } from './son';
 
-export interface PlanCommun { lampe: P3; oeil: [number, number, number, number]; compteur: number[][]; ecran: number[][]; vues: Record<string, [P3, P3]> }
+export interface PlanTable { lampe: P3; compteur: number[][]; vues: Record<string, [P3, P3]> }
+export interface PlanCommun extends PlanTable { oeil: [number, number, number, number]; ecran: number[][] }
 /** Un objet qui se déplace, avec son ombre posée sur la table. */
 export interface Morceau { o: THREE.Object3D; ombre: THREE.Mesh; /** Numéro du dernier déplacement : un nouveau remplace celui en cours. */ vol?: number }
 
@@ -17,90 +18,28 @@ const OMBRE = 0.75;
 /** Pièces petites ou à l'ombre, qu'il faut relever pour qu'on les voie. */
 const SOMBRES: Record<string, number> = { tete: 1.7, paupiere: 1.7, doigt: 3.4, hachoir: 3.2, gobelet: 2, dent: 2, main: 2.4, globe: 2, poupee: 1.7, cheveux: 2.8, crane: 2 };
 
-export class Plateau<Plan extends PlanCommun> {
+/** Ce qui sert à toutes les tables : des pièces qui volent, leurs ombres, la fumée, le petit écran. */
+export class Etabli<Plan extends PlanTable> {
   readonly scene = new THREE.Scene();
   readonly compteur = new Ecran(384, 256);
   readonly courant = { value: 1 };
   plan!: Plan;
-  /** Où regarde le croupier : un point de la scène, ou null pour suivre le pointeur. */
-  cible: THREE.Vector3 | null = null;
-  paupiereFermee = 0;
-  /** Inclinaison de ses mains quand il les lève. */
-  protected pente = -0.22;
-  /** Couleur de ses manches quand il tend le bras. */
-  protected manche = 0x20221c;
-  /** Un tissu usé, plus sombre d'un côté, pour que la manche ne soit pas un tube uni. */
-  private etoffe(): THREE.CanvasTexture {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
-    const x = c.getContext('2d')!, k = new THREE.Color(this.manche);
-    for (let i = 0; i < 128; i++) for (let j = 0; j < 64; j += 2) {
-      const l = (0.45 + 0.55 * Math.abs(Math.sin((i / 128) * Math.PI * 2 + 0.6))) * (0.75 + Math.random() * 0.35) * (0.85 + 0.15 * Math.sin(j * 0.55 + Math.sin(i * 0.2)));
-      x.fillStyle = `#${k.clone().multiplyScalar(l * 1.3).getHexString()}`; x.fillRect(i, j, 1, 2);
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  }
-
   protected mats!: Record<string, THREE.ShaderMaterial>;
   objets!: Record<string, THREE.Mesh>;
   protected readonly temps = { value: 0 };
-  readonly tete = new THREE.Group();
-  readonly mains: { g: THREE.Group; base: THREE.Vector3; bras: THREE.Mesh; coude: THREE.Vector3; prise: THREE.Vector3; but: THREE.Vector3 | null }[] = [];
-  protected oeil!: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   protected halo!: THREE.Sprite;
-  private vitre!: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly fumees: { s: THREE.Sprite; vie: number; vit: THREE.Vector3; sang: boolean }[] = [];
-  private tachePart!: THREE.Texture;
-  private tacheOmbre!: THREE.Texture;
-  private clin = 2;
-  private readonly regard = new THREE.Vector3();
+  private readonly tachePart = tache();
+  private readonly tacheOmbre = tache(true);
   /** Objets que l'on survole : ils se soulèvent et se reposent en douceur. */
   private readonly leves = new Map<Morceau, { sol: number; but: number }>();
-  /** Vitesse à laquelle ses mains suivent : vives quand elles portent quelque chose. */
-  protected prise = 7;
 
   constructor(protected readonly regie: Regie) {}
 
-  /** Charge le décor `nom`, pose ce qui ne bouge pas et assemble le croupier. */
-  protected async preparer(nom: string, groupes: string[], fixes: string[], reduit: boolean, avance: (k: number) => void): Promise<void> {
-    const [d, iris] = await Promise.all([chargerDecor<Plan>(nom, groupes, { reduit, avance, gain: g => (SOMBRES[g] ?? 1.45) }), image(`${nom}/oeil.webp`, true)]);
-    this.plan = d.plan; this.objets = d.objets; this.mats = d.mats; this.tachePart = tache(); this.tacheOmbre = tache(true);
-    this.scene.background = new THREE.Color(0x010101);
-    for (const g of fixes) this.scene.add(this.objets[g]);
-
-    // tête : l'œil est une vraie boule, la paupière fermée se montre d'un coup
-    const centre = v(...(this.plan.oeil.slice(0, 3) as P3));
-    this.oeil = new THREE.Mesh(new THREE.SphereGeometry(this.plan.oeil[3], 48, 32), new THREE.ShaderMaterial({
-      uniforms: { iris: { value: iris }, vive: { value: 1 } },
-      vertexShader: 'varying vec3 n, mm; void main() { n = normal; mm = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: /* glsl */ `uniform sampler2D iris; uniform float vive; varying vec3 n, mm;
-        void main() { vec3 m = normalize(mm); vec3 c = pow(texture2D(iris, normalize(n).xy * 0.5 + 0.5).rgb, vec3(2.2)); float d = 0.30 + 0.75 * max(dot(m, normalize(vec3(0.15, 0.75, 0.65))), 0.0);
-          float reflet = pow(max(dot(m, normalize(vec3(-0.25, 0.42, 0.87))), 0.0), 220.0);
-          gl_FragColor = vec4(c * d * (0.25 + 0.42 * vive) + reflet * 0.7 * vive, 1.0); }`,
-    }));
-    this.oeil.position.copy(centre);
-    const g = new THREE.PlaneGeometry(1, 1, 12, 10), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const a = p.getX(i) * 2, b = p.getY(i) * 2, q = parMatrice(this.plan.ecran, -0.09 + a * 0.455, 1.55 - 0.05 * (1 - 0.5 * (a * a + b * b)), 1.33 + b * 0.365);
-      p.setXYZ(i, q.x, q.y, q.z);
-    }
-    this.vitre = new THREE.Mesh(g, verre(new THREE.Texture(), this.temps)); this.vitre.visible = false;
-    this.vitre.material.uniforms['neige'].value = 1; this.vitre.material.uniforms['marche'].value = 1;
-    this.grouper(this.tete, v(0, 1.0, 0.36), this.objets['tete'], this.objets['paupiere'], this.oeil, this.vitre);
-    this.scene.add(this.tete);
-
-    for (const [nom, s] of [['mainD', 1], ['mainG', -1]] as const) {
-      const m = new THREE.Group(); this.grouper(m, v(0.60 * s, 0.70, 0.05), this.objets[nom]);
-      m.add(this.creerOmbre(0.5, 0.34, -0.05, -0.14 * s, 0.10));
-      const bras = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.076, 1, 14, 1, true), new THREE.MeshBasicMaterial({ map: this.etoffe() }));
-      bras.visible = false; this.scene.add(m, bras);
-      this.mains.push({ g: m, base: m.position.clone(), bras, coude: v(0.70 * s, 0.90, 0.16), prise: v(-0.23 * s, -0.31, 0.015), but: null });
-    }
-
+  protected poserCompteur(): void {
     const c = parMatrice(this.plan.compteur, 0, -0.0535, 0), e = new THREE.Mesh(new THREE.PlaneGeometry(0.180, 0.115), new THREE.MeshBasicMaterial({ map: this.compteur.texture }));
     e.position.copy(c); const n = parMatrice(this.plan.compteur, 0, -1, 0).sub(parMatrice(this.plan.compteur, 0, 0, 0)), x = parMatrice(this.plan.compteur, 1, 0, 0).sub(parMatrice(this.plan.compteur, 0, 0, 0));
     e.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n.clone().cross(x), n)); this.scene.add(e);
-
-    this.halo = this.creerHalo(0xffd08a, 0.9); this.halo.position.copy(v(...this.plan.lampe));
   }
 
   // ---------- petites pièces
@@ -150,10 +89,10 @@ export class Plateau<Plan extends PlanCommun> {
     const l = this.leves.get(m);
     if (l) l.but = l.sol + (haut ? 0.035 : 0); else if (haut) this.leves.set(m, { sol: m.o.position.y, but: m.o.position.y + 0.035 });
   }
-  /** L'objet a servi : celui qui le tient le range hors de vue. */
-  protected async empocher(m: Morceau, lui: boolean): Promise<void> {
+  /** L'objet a servi : celui qui le tient le range hors de vue, vers `ou`. */
+  protected async mettreDeCote(m: Morceau, ou: THREE.Vector3): Promise<void> {
     const e = m.o.scale.x;
-    await Promise.all([this.voler(m, lui ? v(0.22, 0.95, 0.10) : v(0.20, -1.45, 0.12), 0.42, 0.02), this.regie.animer(0.42, k => { m.o.scale.setScalar(e * (1 - Math.max(0, k - 0.7) / 0.3 * 0.98)); })]);
+    await Promise.all([this.voler(m, ou, 0.42, 0.02), this.regie.animer(0.42, k => { m.o.scale.setScalar(e * (1 - Math.max(0, k - 0.7) / 0.3 * 0.98)); })]);
     this.retirer(m);
   }
 
@@ -161,6 +100,94 @@ export class Plateau<Plan extends PlanCommun> {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tachePart, color: sang ? 0x4a0502 : 0x4a4436, transparent: true, depthWrite: false, opacity: sang ? 1 : 0.35 }));
     s.position.copy(p); s.scale.setScalar(sang ? 0.05 + Math.random() * 0.09 : 0.14); this.scene.add(s); this.fumees.push({ s, vie: 1, vit, sang });
   }
+  protected eclairer(vive: number, fond: number): void { for (const m of Object.values(this.mats)) { m.uniforms['vive'].value = vive; m.uniforms['fond'].value = fond; } }
+  protected animerPieces(dt: number): void {
+    for (let i = this.fumees.length - 1; i >= 0; i--) {
+      const f = this.fumees[i];
+      f.vie -= dt * (f.sang ? 1.1 : 0.55); f.s.position.addScaledVector(f.vit, dt);
+      if (f.sang) f.vit.y -= dt * 4.5; else { f.vit.multiplyScalar(1 - dt * 2.2); f.s.scale.addScalar(dt * 0.35); }
+      f.s.material.opacity = (f.sang ? 1 : 0.32) * Math.max(0, f.vie);
+      if (f.vie <= 0) { f.s.removeFromParent(); this.fumees.splice(i, 1); }
+    }
+
+    for (const [m, l] of this.leves) {
+      m.o.position.y += (l.but - m.o.position.y) * (1 - Math.exp(-dt * 14)); this.ombrer(m);
+      if (l.but === l.sol && Math.abs(m.o.position.y - l.sol) < 0.0004) { m.o.position.y = l.sol; this.leves.delete(m); }
+    }
+  }
+}
+
+export class Plateau<Plan extends PlanCommun> extends Etabli<Plan> {
+  /** Où regarde le croupier : un point de la scène, ou null pour suivre le pointeur. */
+  cible: THREE.Vector3 | null = null;
+  paupiereFermee = 0;
+  /** Inclinaison de ses mains quand il les lève. */
+  protected pente = -0.22;
+  /** Couleur de ses manches quand il tend le bras. */
+  protected manche = 0x20221c;
+  /** Un tissu usé, plus sombre d'un côté, pour que la manche ne soit pas un tube uni. */
+  private etoffe(): THREE.CanvasTexture {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const x = c.getContext('2d')!, k = new THREE.Color(this.manche);
+    for (let i = 0; i < 128; i++) for (let j = 0; j < 64; j += 2) {
+      const l = (0.45 + 0.55 * Math.abs(Math.sin((i / 128) * Math.PI * 2 + 0.6))) * (0.75 + Math.random() * 0.35) * (0.85 + 0.15 * Math.sin(j * 0.55 + Math.sin(i * 0.2)));
+      x.fillStyle = `#${k.clone().multiplyScalar(l * 1.3).getHexString()}`; x.fillRect(i, j, 1, 2);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+
+  readonly tete = new THREE.Group();
+  readonly mains: { g: THREE.Group; base: THREE.Vector3; bras: THREE.Mesh; coude: THREE.Vector3; prise: THREE.Vector3; but: THREE.Vector3 | null }[] = [];
+  protected oeil!: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+  private vitre!: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private clin = 2;
+  private readonly regard = new THREE.Vector3();
+  /** Vitesse à laquelle ses mains suivent : vives quand elles portent quelque chose. */
+  protected prise = 7;
+
+  /** Charge le décor `nom`, pose ce qui ne bouge pas et assemble le croupier. */
+  protected async preparer(nom: string, groupes: string[], fixes: string[], reduit: boolean, avance: (k: number) => void): Promise<void> {
+    const [d, iris] = await Promise.all([chargerDecor<Plan>(nom, groupes, { reduit, avance, gain: g => (SOMBRES[g] ?? 1.45) }), image(`${nom}/oeil.webp`, true)]);
+    this.plan = d.plan; this.objets = d.objets; this.mats = d.mats;
+    this.scene.background = new THREE.Color(0x010101);
+    for (const g of fixes) this.scene.add(this.objets[g]);
+
+    // tête : l'œil est une vraie boule, la paupière fermée se montre d'un coup
+    const centre = v(...(this.plan.oeil.slice(0, 3) as P3));
+    this.oeil = new THREE.Mesh(new THREE.SphereGeometry(this.plan.oeil[3], 48, 32), new THREE.ShaderMaterial({
+      uniforms: { iris: { value: iris }, vive: { value: 1 } },
+      vertexShader: 'varying vec3 n, mm; void main() { n = normal; mm = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `uniform sampler2D iris; uniform float vive; varying vec3 n, mm;
+        void main() { vec3 m = normalize(mm); vec3 c = pow(texture2D(iris, normalize(n).xy * 0.5 + 0.5).rgb, vec3(2.2)); float d = 0.30 + 0.75 * max(dot(m, normalize(vec3(0.15, 0.75, 0.65))), 0.0);
+          float reflet = pow(max(dot(m, normalize(vec3(-0.25, 0.42, 0.87))), 0.0), 220.0);
+          gl_FragColor = vec4(c * d * (0.25 + 0.42 * vive) + reflet * 0.7 * vive, 1.0); }`,
+    }));
+    this.oeil.position.copy(centre);
+    const g = new THREE.PlaneGeometry(1, 1, 12, 10), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const a = p.getX(i) * 2, b = p.getY(i) * 2, q = parMatrice(this.plan.ecran, -0.09 + a * 0.455, 1.55 - 0.05 * (1 - 0.5 * (a * a + b * b)), 1.33 + b * 0.365);
+      p.setXYZ(i, q.x, q.y, q.z);
+    }
+    this.vitre = new THREE.Mesh(g, verre(new THREE.Texture(), this.temps)); this.vitre.visible = false;
+    this.vitre.material.uniforms['neige'].value = 1; this.vitre.material.uniforms['marche'].value = 1;
+    this.grouper(this.tete, v(0, 1.0, 0.36), this.objets['tete'], this.objets['paupiere'], this.oeil, this.vitre);
+    this.scene.add(this.tete);
+
+    for (const [nom, s] of [['mainD', 1], ['mainG', -1]] as const) {
+      const m = new THREE.Group(); this.grouper(m, v(0.60 * s, 0.70, 0.05), this.objets[nom]);
+      m.add(this.creerOmbre(0.5, 0.34, -0.05, -0.14 * s, 0.10));
+      const bras = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.076, 1, 14, 1, true), new THREE.MeshBasicMaterial({ map: this.etoffe() }));
+      bras.visible = false; this.scene.add(m, bras);
+      this.mains.push({ g: m, base: m.position.clone(), bras, coude: v(0.70 * s, 0.90, 0.16), prise: v(-0.23 * s, -0.31, 0.015), but: null });
+    }
+
+    this.poserCompteur();
+    this.halo = this.creerHalo(0xffd08a, 0.9); this.halo.position.copy(v(...this.plan.lampe));
+  }
+
+  /** L'objet a servi : le croupier ou le joueur le range. */
+  protected empocher(m: Morceau, lui: boolean): Promise<void> { return this.mettreDeCote(m, lui ? v(0.22, 0.95, 0.10) : v(0.20, -1.45, 0.12)); }
+
   /** Le croupier prend la décharge : sa tête part en arrière, l'écran se brouille. */
   async toucher(mortel: boolean): Promise<void> {
     const o = this.oeilMonde();
@@ -181,23 +208,11 @@ export class Plateau<Plan extends PlanCommun> {
   oeilMonde(): THREE.Vector3 { return this.oeil.getWorldPosition(new THREE.Vector3()); }
 
   // ---------- à chaque image
-  protected eclairer(vive: number, fond: number): void { for (const m of Object.values(this.mats)) { m.uniforms['vive'].value = vive; m.uniforms['fond'].value = fond; } }
   protected animerCommun(t: number, dt: number, oeil: number, lampe: number): void {
     this.temps.value = t;
     this.oeil.material.uniforms['vive'].value = oeil;
     this.halo.material.opacity = 0.65 * Math.max(0, lampe);
-    for (let i = this.fumees.length - 1; i >= 0; i--) {
-      const f = this.fumees[i];
-      f.vie -= dt * (f.sang ? 1.1 : 0.55); f.s.position.addScaledVector(f.vit, dt);
-      if (f.sang) f.vit.y -= dt * 4.5; else { f.vit.multiplyScalar(1 - dt * 2.2); f.s.scale.addScalar(dt * 0.35); }
-      f.s.material.opacity = (f.sang ? 1 : 0.32) * Math.max(0, f.vie);
-      if (f.vie <= 0) { f.s.removeFromParent(); this.fumees.splice(i, 1); }
-    }
-
-    for (const [m, l] of this.leves) {
-      m.o.position.y += (l.but - m.o.position.y) * (1 - Math.exp(-dt * 14)); this.ombrer(m);
-      if (l.but === l.sol && Math.abs(m.o.position.y - l.sol) < 0.0004) { m.o.position.y = l.sol; this.leves.delete(m); }
-    }
+    this.animerPieces(dt);
 
     // mains : elles suivent le fusil quand il le tient, au bout de bras trop longs
     for (const [i, m] of this.mains.entries()) {

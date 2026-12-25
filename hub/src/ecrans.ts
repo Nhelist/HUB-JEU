@@ -1,6 +1,6 @@
 // Écrans dessinés dans le décor : la télé de la cave et l'afficheur du digicode.
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import { places, type Room } from './room';
+import { PLACES, type Assis } from './multi/salon';
 
 const POLICE = '"Special Elite", "Courier New", monospace';
 
@@ -50,15 +50,14 @@ export class Ecran {
     c.fillText(texte, x, y, large);
   }
 
-  room(room: Room, moi: string): void {
+  room(code: string, joueurs: readonly Assis[], moi: number): void {
     this.effacer();
-    const { l, h } = this, m = l * 0.09;
+    const { l, h } = this, m = l * 0.09, n = joueurs.length;
     this.ligne('ROOM', l / 2, h * 0.15, h * 0.12, '#a9d68a', 'center');
-    this.ligne(room.code, l / 2, h * 0.43, h * 0.42, '#d6f0b4', 'center');
+    this.ligne(code, l / 2, h * 0.43, h * 0.42, '#d6f0b4', 'center');
     this.c.fillStyle = '#4c6e3a'; this.c.fillRect(m, h * 0.65, l - 2 * m, 3);
-    const n = room.joueurs.length;
-    this.ligne(`${n} joueur${n > 1 ? 's' : ''} sur ${places}`, l / 2, h * 0.75, h * 0.115, '#c4e6a4', 'center');
-    this.ligne(room.joueurs.map(j => j.nom === moi ? 'toi' : j.nom).join(', '), l / 2, h * 0.89, h * 0.08, '#7ea566', 'center', l - 2 * m);
+    this.ligne(`${n} joueur${n > 1 ? 's' : ''} sur ${PLACES}`, l / 2, h * 0.75, h * 0.115, '#c4e6a4', 'center');
+    this.ligne(joueurs.map(j => `${j.place === moi ? 'toi' : j.nom}${j.victoires ? ` ${j.victoires}` : ''}${j.present ? '' : ' (parti ?)'}`).join(', '), l / 2, h * 0.89, h * 0.08, '#7ea566', 'center', l - 2 * m);
     this.texture.needsUpdate = true;
   }
 
@@ -123,6 +122,24 @@ export class Ecran {
       dessinerDe(this.c, l * 0.68, h * 0.50, h * 0.36, face, '#d6f0b4', '#0a1608');
     } else this.ligne('. . .', l * 0.5, h * 0.48, h * 0.3, '#5f8a48', 'center');
     this.ligne(bas, l * 0.07, h * 0.86, h * 0.11, '#8fc06f', 'left', l * 0.86);
+    this.texture.needsUpdate = true;
+  }
+
+  /** À plusieurs : un titre, puis une ligne par joueur. `reste` et `max` dessinent des barres, `valeur` un nombre. */
+  tableau(titre: string, droite: string, lignes: { nom: string; reste?: number; max?: number; valeur?: string; note?: string; actif: boolean; mort: boolean }[]): void {
+    this.effacer();
+    const { l, h } = this, m = l * 0.06, pas = 0.76 / Math.max(3, lignes.length);
+    this.ligne(titre, m, h * 0.11, h * 0.115, '#8fc06f', 'left', l * 0.62); this.ligne(droite, l - m, h * 0.11, h * 0.15, '#d6f0b4', 'right', l * 0.4);
+    this.c.shadowBlur = 0; this.c.fillStyle = '#4c6e3a'; this.c.fillRect(m, h * 0.2, l - 2 * m, 3);
+    lignes.forEach(({ nom, reste, max, valeur, note, actif, mort }, i) => {
+      const y = h * (0.22 + pas * (i + 0.5)), t = h * Math.min(0.15, pas * 0.62);
+      if (actif) { this.c.shadowBlur = 0; this.c.fillStyle = '#16260f'; this.c.fillRect(m * 0.4, y - h * pas * 0.44, l - m * 0.8, h * pas * 0.88); }
+      this.ligne(nom, m, y, t, mort ? '#3c5530' : actif ? '#f0ffdb' : '#a9d68a', 'left', l * (valeur === undefined ? 0.4 : 0.31));
+      if (mort) { this.c.shadowBlur = 0; this.c.fillStyle = '#7c2c1c'; this.c.fillRect(m, y - 2, l * 0.4, 4); return; }
+      if (max) for (let k = 0; k < max; k++) { const x = l * 0.5 + k * l * 0.45 / max, on = k < reste!; this.c.shadowBlur = on ? 10 : 0; this.c.shadowColor = '#4f9a35'; this.c.fillStyle = on ? (reste === 1 ? '#e2573a' : '#d6f0b4') : '#20331a'; this.c.fillRect(x, y - t * 0.45, l * 0.45 / max - 5, t * 0.8); }
+      if (valeur !== undefined) this.ligne(valeur, l * 0.62, y, t * 1.15, '#d6f0b4', 'right', l * 0.22);
+      if (note) this.ligne(note, l - m, y, t * 0.85, '#e2a53a', 'right', l * 0.3);
+    });
     this.texture.needsUpdate = true;
   }
 

@@ -1,6 +1,8 @@
 // Ce que toutes les parties ont en commun : le démarrage, la boucle d'images, les questions et le record.
 import * as THREE from 'three';
 import { $, Interface } from './interface';
+import type { NomJeu } from './multi/jeu';
+import { Poste } from './poste';
 import type { P3 } from './cuisson';
 import { Regie } from './regie';
 import { ambiance, reveiller } from './son';
@@ -38,18 +40,23 @@ export interface Recit<T> {
   /** Quand le joueur s'assoit ; ne finit jamais. */
   jouer: () => Promise<void>;
   accueil: () => void; essai: () => object;
+  /** Le jeu dont la télé explique les règles, avec le nombre de joueurs et le mot du bouton. */
+  regles?: { jeu: NomJeu; joueurs: number; entrer: string };
+  /** À plusieurs : ce qu'on attend entre « prêt » et le début, et ce qui oblige à commencer même sans avoir répondu. */
+  ensemble?: { attendre: (poste: Poste) => Promise<void>; commence: Promise<void> };
 }
 
 export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
-  const charge = $('#charge'), entrer = $<HTMLButtonElement>('#entrer');
+  const poste = r.regles ? new Poste(r.regles.jeu, r.regles.joueurs) : null, charge = $('#charge'), entrer = $<HTMLButtonElement>('#entrer');
+  const erreur = (t: string): void => { if (poste) poste.erreur(t); else charge.textContent = t; };
   let regie: Regie;
   try { regie = new Regie(new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#vue'), antialias: false, powerPreference: 'high-performance' })); }
-  catch { charge.textContent = 'Ton navigateur n’arrive pas à afficher la 3D. Essaie avec Chrome, Firefox ou Safari à jour.'; return; }
+  catch { erreur('Ton navigateur n’arrive pas à afficher la 3D. Essaie avec Chrome, Firefox ou Safari à jour.'); return; }
   regie.recule = true;
   const ui = new Interface(regie), table = r.table(regie);
   try {
-    await Promise.all([table.charger(Math.min(screen.width, screen.height) < 600, k => { charge.lastElementChild!.textContent = `${Math.round(k * 100)} %`; }), document.fonts.load('40px "Special Elite"').catch(() => [])]);
-  } catch (err) { console.error(err); charge.textContent = 'La table n’a pas pu se charger. Vérifie ta connexion et recharge la page.'; return; }
+    await Promise.all([table.charger(Math.min(screen.width, screen.height) < 600, k => { if (poste) poste.charger(k); else charge.lastElementChild!.textContent = `${Math.round(k * 100)} %`; }), document.fonts.load('40px "Special Elite"').catch(() => [])]);
+  } catch (err) { console.error(err); erreur('La table n’a pas pu se charger. Vérifie ta connexion et recharge la page.'); return; }
 
   let avant = 0, temps = 0, tourne = false;
   const avancer = (dt: number): void => {
@@ -75,15 +82,19 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   addEventListener('keydown', ev => { if (ev.key === 'Escape') ui.echap(); });
   r.pret({ regie, ui, table });
   regie.image(table.scene, 0, 0);
-  charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;
-  entrer.onclick = async () => {
-    entrer.onclick = null;
-    reveiller(); ambiance(0, 1);
-    $('#entree').classList.add('partie'); window.setTimeout(() => { $('#entree').hidden = true; }, 1300);
+  const commencer = async (): Promise<void> => {
+    if (poste) poste.fermer(); else { $('#entree').classList.add('partie'); window.setTimeout(() => { $('#entree').hidden = true; }, 1300); }
     tourne = true; avant = performance.now(); requestAnimationFrame(boucle);
     r.accueil();
     await regie.aller({ par: [p], vers: [c], duree: 1.8, marche: false }, r.champ);
     await r.jouer();
   };
+  if (poste) {
+    const oui = poste.attendre(r.regles!.entrer).then(async () => { reveiller(); ambiance(0, 1); await r.ensemble?.attendre(poste); });
+    void Promise.race([oui, ...(r.ensemble ? [r.ensemble.commence.then(() => { reveiller(); ambiance(0, 1); })] : [])]).then(commencer);
+  } else {
+    charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;
+    entrer.onclick = () => { entrer.onclick = null; reveiller(); ambiance(0, 1); void commencer(); };
+  }
   if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { table, regie, avancer, arreter: () => { tourne = false; }, etat: r.essai } });
 }

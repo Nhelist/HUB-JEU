@@ -228,6 +228,7 @@ async function partie(): Promise<void> {
 }
 
 void demarrer({
+  regles: { jeu: 'chevrotine', joueurs: 1, entrer: 'S’asseoir' },
   table: r => new Table(r), vue: 'assis', champ: CHAMP.assis,
   pret: s => { ({ regie, ui, table } = s); e = nouvelleManche(1, false, alea); compter(); table.poserDents(e.viesMax); },
   accueil: () => dire(`« Assieds-toi, ${moi === 'Toi' ? 'inconnu' : moi}. »`, 2600),

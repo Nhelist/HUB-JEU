@@ -94,6 +94,7 @@ async function partie(): Promise<void> {
 }
 
 void demarrer({
+  regles: { jeu: 'puits', joueurs: 1, entrer: 'S’approcher' },
   table: r => new Table(r), vue: 'jeu', champ: CHAMP,
   pret: s => { ({ regie, ui, table } = s); e = nouvellePartie(); afficher(); },
   accueil: () => dire(`« Ne te penche pas trop${moi ? `, ${moi}` : ''}. »`, 2600),

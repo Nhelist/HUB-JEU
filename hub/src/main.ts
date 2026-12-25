@@ -4,7 +4,10 @@ import { $, Interface, type Objet } from './interface';
 import { Lieu } from './lieu';
 import { Regie } from './regie';
 import { basculer, garderNom, nomGarde, reglages, relire, type Cle } from './reglages';
-import { creerRoom, rejoindreRoom, type Room } from './room';
+import { Chat } from './chat';
+import { relier, serveurPresent, type Liaison } from './liaison';
+import type { NomJeu } from './multi/jeu';
+import type { Assis, Nouvelle } from './multi/salon';
 import { ambiance, pause, reveiller, son, volume } from './son';
 
 const question = $<HTMLFormElement>('#question'), champNom = $<HTMLInputElement>('#nom'), table = $('#table'), cadre = $<HTMLIFrameElement>('#table iframe'), entree = $('#entree');
@@ -12,7 +15,10 @@ const question = $<HTMLFormElement>('#question'), champNom = $<HTMLInputElement>
 const lieu = new Lieu();
 let regie: Regie;
 let ui: Interface;
-let room: Room | null = null;
+let chat: Chat;
+let room: Liaison | null = null;
+/** Ce que la room nous a dit en dernier : qui est là, et quelle chaise est la nôtre. */
+let presents: Assis[] = [], maPlace = 0;
 let moi = nomGarde();
 
 const dire = (texte: string, duree?: number) => ui.dire(texte, duree);
@@ -59,7 +65,12 @@ async function frapper(code: string | null): Promise<void> {
     const nom = champNom.value.trim();
     if (!nom) { dire('« Plus fort. »'); return; }
     moi = nom; garderNom(nom); champNom.blur();
-    void scene(() => descendre(code));
+    void scene(async () => {
+      dire('« Attends. »', 0);
+      try { room = await relier(nom, code, { nouvelle: entendre, lien: oui => dire(oui ? 'La connexion est revenue.' : 'La connexion est coupée. On essaie de te retrouver.', oui ? 2500 : 0) }); }
+      catch (err) { son.refus(); dire(`« ${(err as Error).message} »`); if (code) { await regie.attendre(1.6); await fermerJudas(); await reculer(); } return; }
+      dire(''); await descendre(code);
+    });
   };
 }
 
@@ -96,7 +107,7 @@ async function allerDigicode(): Promise<void> {
     nom: t === 'C' ? 'Effacer' : t === 'OK' ? 'Valider' : t, centre: [touches[i][0], -0.122, touches[i][1]], taille: [0.084, 0.002, 0.071], action: () => taper(t), style: 'muet' as const,
   })), { texte: 'Reculer', action: () => { clavier = null; void scene(reculer); } });
   clavier = e => { if (/^\d$/.test(e.key)) taper(e.key); else if (e.key === 'Backspace') taper('C'); else if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) taper('OK'); };
-  dire(`Tape le code de ton ami. Pour l’instant, n’importe quel code ouvre.`, 6000);
+  void serveurPresent().then(oui => dire(oui ? 'Tape le code de ton ami.' : 'Tape le code de ton ami. Dans cet aperçu, n’importe quel code ouvre.', 6000));
 }
 let clavier: ((e: KeyboardEvent) => void) | null = null;
 
@@ -139,8 +150,7 @@ async function descendre(code: string | null): Promise<void> {
   son.grincer();
   const ouvrir = regie.animer(2.4, k => { lieu.porte.rotation.y = 1.5 * battant(k); });
   await regie.attendre(1.3);
-  room = code ? rejoindreRoom(code, moi) : creerRoom(moi);
-  lieu.tele.eteindre(); lieu.presents = room.joueurs.length - 1; lieu.assis = false;
+  lieu.tele.eteindre(); lieu.presents = enFace(); lieu.assis = false;
   ambiance(0.35, 1);
   let claque = false;
   const marche: P3[] = [-0.6, 0.3, 1.2, 2.4, 3.6, 4.9].map(y => [px + 0.04, y, oeilMarche(y)]);
@@ -174,23 +184,78 @@ async function panne(q: 'rue' | 'escalier' | 'cave', pendant?: () => void): Prom
   for (const f of [0.6, 0.1, 0.9, 0.3, 1]) { lieu.courant[q] = f; await regie.attendre(0.07); }
 }
 
+/** Les trois chaises d'en face, de gauche à droite, en tournant autour de la table depuis la nôtre. */
+const enFace = (): boolean[] => [1, 2, 3].map(k => presents.some(j => j.place === (maPlace + k) % 4));
+const autres = (): Assis[] => presents.filter(j => j.place !== maPlace);
+let aTable = false;
+
 async function arriver(): Promise<void> {
   son.tele();
-  if (room) lieu.tele.room(room, moi);
-  await regie.animer(0.5, k => { lieu.teleAllumee = Math.random() * 0.4 + 0.6 * k; });
-  lieu.teleAllumee = 1;
   if (!room) return;
-  const { joueurs, code } = room;
-  lieu.presents = joueurs.length - 1;
-  dire(joueurs.length > 1 ? `${joueurs[0].nom} est déjà là. Il t’attendait.` : `Touche la télé pour copier le code.`, 6500);
+  lieu.tele.room(room.code, presents, maPlace);
+  await regie.animer(0.5, k => { lieu.teleAllumee = Math.random() * 0.4 + 0.6 * k; });
+  lieu.teleAllumee = 1; lieu.presents = enFace(); aTable = true;
+  const l = autres(), { code } = room;
+  chat.vider(); chat.montrer(true);
+  chat.ajouter('', room.enLigne ? `Donne le code ${code} à tes amis.` : 'Aperçu : les autres joueurs sont des exemples. Touche une chaise pour en faire venir un ou le renvoyer.');
+  dire(l.length ? `${l[0].nom} est déjà là. Il t’attendait.` : 'Touche la télé pour copier le code.', 6500);
   void regie.attendre(7).then(() => { if (room?.code === code && !ouvert && !ui.occupe) dire('Pour jouer, touche une enseigne.', 5000); });
-  room.surArrivee = j => {
-    const montrer = (): void => { if (room) lieu.tele.room(room, moi); lieu.presents = joueurs.length - 1; };
-    if (ouvert) { montrer(); return; }                     // on est dans un jeu : sa place sera prise à notre retour
-    void panne('cave', montrer);
-    dire(`${j.nom} est là. Une chaise de moins.`, 5000);
-  };
   objetsCave();
+  if (invitation) void scene(rejoindre);
+}
+
+/** Tout ce que la room nous raconte. */
+function entendre(n: Nouvelle): void {
+  switch (n.t) {
+    case 'room': {
+      const avant = presents;
+      presents = n.joueurs; maPlace = n.toi;
+      if (!aTable) return;
+      const venu = n.joueurs.find(j => !avant.some(a => a.place === j.place && a.nom === j.nom)), parti = avant.find(a => !n.joueurs.some(j => j.place === a.place && j.nom === a.nom));
+      const montrer = (): void => { if (room) lieu.tele.room(room.code, presents, maPlace); lieu.presents = enFace(); };
+      if (venu) chat.ajouter('', `${venu.nom} s’assoit.`);
+      if (parti) chat.ajouter('', `${parti.nom} est parti.`);
+      if (ouvert || !(venu || parti)) { montrer(); if (venu && ouvert) versJeu({ t: 'arrivee', nom: venu.nom }); return; }
+      void panne('cave', montrer);
+      dire(venu ? `${venu.nom} est là. Une chaise de moins.` : `${parti!.nom} n’est plus là.`, 5000);
+      if (!ui.occupe) objetsCave();
+      return;
+    }
+    case 'chat': chat.ajouter(n.place === maPlace ? 'toi' : n.nom, n.texte, n.place === maPlace); return;
+    case 'partie':
+      derniers = [n];
+      if (ouvert?.ensemble) { versJeu(n); return; }
+      invitation = n.jeu;
+      if (aTable && !ouvert && !ui.occupe) void scene(rejoindre);
+      return;
+    case 'refus': if (ouvert?.ensemble) versJeu(n); else dire(n.texte); return;
+    case 'fermee': invitation = null; derniers = []; if (ouvert?.ensemble) versJeu(n); return;
+    default: if (ouvert?.ensemble && pret) versJeu(n); else derniers.push(n);
+  }
+}
+/** Ce que la page du jeu n'a pas encore reçu, parce qu'elle se charge. */
+let derniers: Nouvelle[] = [], pret = false;
+let invitation: NomJeu | null = null;
+type VersJeu = Nouvelle | { t: 'arrivee'; nom: string };
+const versJeu = (n: VersJeu): void => cadre.contentWindow?.postMessage({ hub: n }, '*');
+addEventListener('message', e => {
+  if (e.source !== cadre.contentWindow || !ouvert?.ensemble) return;
+  const d = (e.data as { hub?: { t: string } }).hub;
+  if (!d) return;
+  if (d.t === 'pretARecevoir') { pret = true; for (const n of derniers.splice(0)) versJeu(n); }
+  else if (d.t === 'sortir') void scene(quitterTable);
+  else room?.envoyer(d as never);
+});
+
+/** Quelqu'un a choisi une porte : toute la room y va. */
+async function rejoindre(): Promise<void> {
+  const jeu = invitation, i = JEUX.findIndex(j => j.page === `${jeu}.html`);
+  if (i < 0) return;
+  dire(`On passe la porte : ${JEUX[i].titre}.`, 2500);
+  await approcher(i);
+  if (!invitation) { await quitterTable(); return; }
+  invitation = null; pret = false;
+  await asseoir({ page: `ensemble.html?jeu=${jeu}`, titre: JEUX[i].titre, ensemble: true });
 }
 
 function objetsCave(): void {
@@ -198,6 +263,10 @@ function objetsCave(): void {
   const { table: t, enseignes, cave: { yf, zc } } = lieu.plan;
   poserObjets([
     ...JEUX.map((j, i): Objet => ({ nom: j.titre, centre: [enseignes[i][0], yf - 0.16, zc + 2.05], taille: [1.04, 0.02, 0.98], style: 'muet', survol: briller(`enseigne${i}`), action: () => void scene(() => jouer(i)) })),
+    ...(room?.exemple ? [1, 2, 3].flatMap((k): Objet[] => {
+      const place = (maPlace + k) % 4, j = presents.find(x => x.place === place), [x, y] = lieu.plan.chaises[k];
+      return j && !j.exemple ? [] : [{ nom: j ? `Renvoyer ${j.nom}` : 'Faire venir un joueur d’exemple', centre: [x, y, zc + 0.92], taille: [0.42, 0.3, 0.72], style: 'muet', action: () => room?.exemple?.(j ? place : undefined) }];
+    }) : []),
     { nom: 'Copier le code', centre: [t[0], t[1] - 0.18, t[2] + 0.17], taille: [0.42, 0.02, 0.34], style: 'muet', action: copier, survol: briller('tele') },
   ], { texte: 'Remonter', action: () => void scene(remonter) });
 }
@@ -212,15 +281,15 @@ function copier(): void {
 async function remonter(): Promise<void> {
   regie.grosPlan = false; regie.recule = false; document.querySelector('main')!.classList.remove('assis');
   const { porte: [px], cave: { yc, zc }, table: [tx, ty] } = lieu.plan;
-  poserObjets([]); dire('« Déjà ? »', 2500);
-  room?.quitter(); room = null;
+  poserObjets([]); dire('« Déjà ? »', 2500); chat.montrer(false); aTable = false; invitation = null;
+  room?.quitter(); room = null; presents = [];
   // on se lève, on se retourne, puis on remonte les marches
   await regie.aller({ par: [[tx + 0.45, ty - 1.2, zc + 1.6], [tx + 0.4, yc + 0.75, zc + 1.62]], vers: [[tx + 2, ty + 0.4, zc + 1.4], [tx + 2.2, ty - 1.2, zc + 1.5], [px, 3.4, -0.7]], duree: 2.6 }, 44);
   const marche = [4.8, 3.6, 2.4, 1.2, 0.85].map((y): P3 => [px + 0.04, y, oeilMarche(y) + 0.02]);
   await regie.aller({ par: marche, vers: [[px, 3.0, -0.2], [px, 1.2, 1.3], [px, 0, 1.6], [px, -1, 1.6]], duree: 5 }, 40);
   await regie.fondu(1, 0.4);
   son.claquer(); ambiance(1, 0);
-  lieu.teleAllumee = 0; lieu.presents = 0; lieu.guetteurVisible = true;
+  lieu.teleAllumee = 0; lieu.presents = []; lieu.guetteurVisible = true;
   const [p, c] = lieu.plan.vues['rue'];
   regie.poser(p, c); regie.champ = 34;
   await regie.attendre(0.5);
@@ -229,7 +298,7 @@ async function remonter(): Promise<void> {
 }
 
 // ---------- les jeux, un par porte, de gauche à droite
-interface Jeu { page: string; titre: string }
+interface Jeu { page: string; titre: string; ensemble?: boolean }
 const JEUX: Jeu[] = [
   { page: 'saignee.html', titre: 'La Saignée' },
   { page: 'doigts.html', titre: 'Cinq Doigts' },
@@ -239,6 +308,11 @@ const JEUX: Jeu[] = [
 let ouvert: Jeu | null = null;
 
 async function jouer(i: number): Promise<void> {
+  if (autres().some(j => j.present && j.libre)) {            // on n'est pas seul : la room décide, et tout le monde se lève
+    room?.envoyer({ t: 'lancer', jeu: JEUX[i].page.replace('.html', '') as NomJeu });
+    return;
+  }
+  room?.envoyer({ t: 'occupe', oui: true });
   await approcher(i);
   await asseoir(JEUX[i]);
 }
@@ -254,7 +328,7 @@ async function asseoir(jeu: Jeu): Promise<void> {
 /** On se lève, on fait le tour de la table, et on passe la porte. */
 async function approcher(i: number): Promise<void> {
   const { portes, table: [tx, ty], cave: { yf, zc } } = lieu.plan, x = portes[i], cote = i < 2 ? -1 : 1, z = zc + 1.6;
-  poserObjets([]); dire(''); regie.recule = false;
+  poserObjets([]); dire(''); chat.montrer(false); regie.recule = false;
   let ouverture: Promise<void> | null = null;
   const ouvrir = (): void => { son.grincer(); ouverture = regie.animer(1.9, k => { lieu.portesJeu[i].rotation.y = 1.45 * battant(k); }); };
   await regie.aller({
@@ -268,14 +342,18 @@ async function approcher(i: number): Promise<void> {
 }
 
 async function quitterTable(): Promise<void> {
-  cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null;
+  room?.envoyer(ouvert?.ensemble ? { t: 'cave' } : { t: 'occupe', oui: false });
+  cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null; pret = false; derniers = [];
   pause(false); relire(); volume(); ui.menu.actualiser(); relancer();
   for (const p of lieu.portesJeu) p.rotation.y = 0;
   son.claquer();
   const [p, c] = lieu.plan.vues['cave'];
   regie.poser(p, c); regie.champ = champTable(); asseoirJoueur();
+  if (room) lieu.tele.room(room.code, presents, maPlace);
+  lieu.presents = enFace(); chat.montrer(true);
   objetsCave();
   await regie.fondu(0, 0.9);
+  if (invitation) queueMicrotask(() => void scene(rejoindre));
 }
 
 // ---------- la silhouette à la fenêtre s'en va dès qu'on la regarde
@@ -320,7 +398,7 @@ async function demarrer(): Promise<void> {
     charge.textContent = 'Ton navigateur n’arrive pas à afficher la 3D. Essaie avec Chrome, Firefox ou Safari à jour.';
     return;
   }
-  ui = new Interface(regie);
+  ui = new Interface(regie); chat = new Chat($('#jeu'), texte => room?.envoyer({ t: 'chat', texte }));
   const petit = Math.min(screen.width, screen.height) < 600;
   try {
     await Promise.all([lieu.charger(petit, k => { charge.lastElementChild!.textContent = `${Math.round(k * 100)} %`; }), document.fonts.load('40px "Special Elite"').catch(() => [])]);

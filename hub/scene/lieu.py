@@ -227,10 +227,6 @@ for n, (p, (m_, b_)) in enumerate(zip(PORTES, JEUX)):
     M_ = Matrix.Translation((p, YF - .27, ZC + ZE)) @ Matrix.Rotation((.02, -.012, .024, -.018)[n], 4, 'Y') @ Matrix.Rotation(.13, 4, 'X') @ Matrix.Diagonal((.80, .34, .40, 1)) @ Matrix.Translation((.05, -1.6, -1.33))
     sculpture('tv', TELE, e, M_, .07); ECRANS.append([list(l_) for l_ in M_])
     for s in (-1, 1): tube((p + s * .34, YF, ZC + ZE + .10), (p + s * .34, YF - .20, ZC + ZE + .10), .014, FER, e, 8)      # équerres
-V_ = 'alcove'; PA = PORTES[1]            # derrière la deuxième porte, il y a quelqu'un
-for s in (-1, 1): bloc((PA + s * .55, YF + 1.3, ZC + 1.3), (.1, 2.4, 2.8), BETON, V_)
-bloc((PA, YF + 1.3, ZC - .05), (1.1, 2.4, .1), BETON, V_); bloc((PA, YF + 1.3, ZC + 2.6), (1.1, 2.4, .1), BETON, V_); bloc((PA, YF + 2.45, ZC + 1.3), (1.1, .05, 2.8), BETON, V_)
-sculpture('man', NOIR, V_, Matrix.Translation((PA + .05, YF + 1.75, ZC)) @ Matrix.Scale(1.02, 4) @ Matrix.Translation((-1.93, -3.35, .38)), .3)
 
 # ---------- lumières : « vive » = ampoules qui peuvent clignoter, « fond » = le reste
 lumiere('vive', 'SPOT', LAMPE, 210, (1, .80, .44), .05, (PX, -.75, 0), spot_size=math.radians(150), spot_blend=.6)
@@ -242,7 +238,7 @@ lumiere('fond', 'SPOT', (.7, -13.5, 4.6), 900, (1, .55, .20), .25, (-.3, -2.5, .
 lumiere('fond', 'AREA', (fx, .7, fz), 4, (1, .6, .2), .5, (fx, -2, fz - 1))
 lumiere('fond', 'AREA', (PX, YC - .1, ZC + 1.4), 5, (1, .10, .04), .9, (PX, 2.5, -1.2))
 lumiere('fond', 'AREA', (tx - .03, ty - .24, tz + .20), 3, (.40, 1, .32), .24, (tx - .1, ty - 2, tz))
-lumiere('fond', 'AREA', (PA, YF + .35, ZC + 1.9), 34, (1, .04, .015), .7, (PA, YF + 1.9, ZC + .9)); LENS = [(p, YF - .34, ZC + ZE) for p in PORTES]
+LENS = [(p, YF - .34, ZC + ZE) for p in PORTES]
 for x, y, z in LENS: lumiere('fond', 'AREA', (x, y - .10, z - .06), 5.5, PHOSPHORE, .30, (x, y - .62, z - 1))
 lumiere('fond', 'AREA', (0, YC + 1.0, ZC + 2.3), 16, (.55, .75, .55), 2.5, (0, YC + 3.6, ZC + .5))
 VUES = {  # nom -> position, cible
@@ -253,11 +249,11 @@ VUES = {  # nom -> position, cible
 
 # taille en pixels de chaque image de lumière, et vue depuis laquelle on calcule les reflets ('rue' ou 'cave' par défaut)
 TAILLES = dict(rueG=(2048, 1208), rueD=(2048, 1208), rueF=(2048, 3277), rueS=(1024, 2780), rue=(3072, 3072), enseigne=(1024, 1024), porte=(2048, 2048), volet=(256, 256), digicode=(1536, 1536), armoire=(1536, 1536), levier=(256, 256),
-               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), chaise0=(640, 640), alcove=(768, 768),
+               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), chaise0=(640, 640),
                **{f'enseigne{i}': (1024, 1024) for i in range(4)}, **{f'porteJeu{i}': (1024, 1024) for i in range(4)}, **{f'invite{i}': (1024, 1024) for i in range(3)})
-VUE = dict(digicode='digicode', armoire='armoire', levier='armoire', porte='porte', volet='porte', escG='escalier', escD='escalier', escalier='escalier', porteJeu1='fond', alcove='fond')
+VUE = dict(digicode='digicode', armoire='armoire', levier='armoire', porte='porte', volet='porte', escG='escalier', escD='escalier', escalier='escalier', porteJeu1='fond')
 for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith('rue') or g == 'enseigne' else 'cave')
-PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), enseignes=LENS, ecrans=ECRANS, tele=[list(r) for r in TV], table=TABLE, chaises=CHAISES, portes=PORTES, alcove=1, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
+PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), enseignes=LENS, ecrans=ECRANS, tele=[list(r) for r in TV], table=TABLE, chaises=CHAISES, portes=PORTES, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
 
 MOBILES = ['chaise0', *[f'invite{i}' for i in range(3)]]      # ce qui apparaît ou disparaît ne laisse pas d'ombre
 

@@ -1,0 +1,134 @@
+// La vieille télé qui explique les règles avant chaque jeu : des pages courtes, un dessin animé, et le bouton pour s'asseoir.
+import { dessinerDe } from './ecrans';
+import type { NomJeu } from './multi/jeu';
+import { son } from './son';
+
+const L = 480, H = 176, VIF = '#d6f0b4', MOYEN = '#a9d68a', SOMBRE = '#4c6e3a', NUIT = '#071007', SANG = '#e2573a';
+type Dessin = (c: CanvasRenderingContext2D, t: number) => void;
+interface Page { titre: string; texte: string; dessin?: Dessin; liste?: [string, string][] }
+
+// ---------- de quoi dessiner
+const mot = (c: CanvasRenderingContext2D, s: string, x: number, y: number, h: number, coul = VIF): void => { c.fillStyle = coul; c.font = `${h}px "Special Elite", monospace`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y); };
+const cartouche = (c: CanvasRenderingContext2D, x: number, y: number, vive: boolean): void => {
+  c.strokeStyle = c.fillStyle = vive ? SANG : MOYEN; c.lineWidth = 4;
+  c.beginPath(); c.roundRect(x - 13, y - 44, 26, 56, 4); if (vive) c.fill(); else c.stroke();
+  c.fillStyle = MOYEN; c.fillRect(x - 15, y + 16, 30, 16); c.fillRect(x - 18, y + 34, 36, 6);
+};
+const dent = (c: CanvasRenderingContext2D, x: number, y: number, t: number, coul = VIF): void => {
+  c.fillStyle = coul; c.beginPath(); c.moveTo(x - t * 0.42, y - t * 0.4); c.quadraticCurveTo(x - t * 0.2, y - t * 0.62, x, y - t * 0.42); c.quadraticCurveTo(x + t * 0.2, y - t * 0.62, x + t * 0.42, y - t * 0.4);
+  c.quadraticCurveTo(x + t * 0.52, y, x + t * 0.28, y + t * 0.6); c.quadraticCurveTo(x + t * 0.12, y + t * 0.62, x, y + t * 0.12); c.quadraticCurveTo(x - t * 0.12, y + t * 0.62, x - t * 0.28, y + t * 0.6); c.quadraticCurveTo(x - t * 0.52, y, x - t * 0.42, y - t * 0.4); c.fill();
+};
+const carte = (c: CanvasRenderingContext2D, x: number, y: number, n: number | null, plat = 1): void => {
+  c.save(); c.translate(x, y); c.scale(Math.max(0.04, plat), 1);
+  c.fillStyle = n === null ? '#1c2e17' : VIF; c.strokeStyle = MOYEN; c.lineWidth = 3; c.beginPath(); c.roundRect(-30, -43, 60, 86, 6); c.fill(); c.stroke();
+  mot(c, n === null ? '?' : `${n}`, 0, 4, 44, n === null ? MOYEN : NUIT); c.restore();
+};
+const tireur = (c: CanvasRenderingContext2D, x: number, nom: string, coul = MOYEN): void => { c.fillStyle = coul; c.beginPath(); c.arc(x, 62, 21, 0, 7); c.fill(); c.beginPath(); c.roundRect(x - 34, 88, 68, 44, [20, 20, 0, 0]); c.fill(); mot(c, nom, x, 156, 22, coul); };
+const bocal = (c: CanvasRenderingContext2D, x: number, plein: number, nom: string): void => {
+  c.fillStyle = SANG; const h = 92 * plein; c.fillRect(x - 27, 128 - h, 54, h); c.strokeStyle = MOYEN; c.lineWidth = 4; c.beginPath(); c.roundRect(x - 31, 30, 62, 102, 8); c.stroke(); c.fillStyle = MOYEN; c.fillRect(x - 34, 22, 68, 10); mot(c, nom, x, 156, 22, MOYEN);
+};
+const doigtsDe = (c: CanvasRenderingContext2D, x: number, n: number): void => {
+  c.strokeStyle = c.fillStyle = MOYEN; c.lineCap = 'round'; c.lineWidth = 13; c.beginPath(); c.roundRect(x - 30, 84, 60, 60, 18); c.fill();
+  ([[-24, 92, -28, 42], [-8, 90, -9, 28], [9, 90, 10, 32], [24, 94, 29, 48], [-24, 122, -52, 94]] as const).forEach(([a, b, u, v], i) => { const la = i < n; c.beginPath(); c.moveTo(x + a, b); c.lineTo(x + (la ? u : a), la ? v : b - 10); c.stroke(); });
+  c.lineCap = 'butt';
+};
+const crane = (c: CanvasRenderingContext2D, x: number, y: number, coul = VIF): void => { c.fillStyle = coul; c.beginPath(); c.arc(x, y, 27, 0, 7); c.fill(); c.fillRect(x - 15, y + 16, 30, 22); c.fillStyle = NUIT; for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s * 10, y + 2, 7, 0, 7); c.fill(); } for (const i of [-1, 0, 1]) c.fillRect(x + i * 9 - 1.5, y + 27, 3, 11); };
+const fusil = (c: CanvasRenderingContext2D, x: number, y: number, a: number, coup: boolean): void => {
+  c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = VIF; c.fillRect(-10, -7, 92, 6); c.fillRect(0, 1, 52, 8); c.beginPath(); c.moveTo(-10, -8); c.lineTo(-62, 4); c.lineTo(-62, 24); c.lineTo(-6, 9); c.fill();
+  if (coup) { c.fillStyle = SANG; c.beginPath(); c.arc(98, -4, 15, 0, 7); c.fill(); } c.restore();
+};
+const pas = (t: number, n: number, duree = 1.4): number => Math.floor(t / duree) % n;
+
+// ---------- les règles. `n` : combien on est autour de la table ; seul, on joue contre le croupier.
+type Regle = (n: number) => Page[];
+const REGLES: Record<NomJeu, Regle> = {
+  chevrotine: n => [
+    { titre: 'Un fusil, deux sortes de cartouches', texte: 'Les rouges sont vives : elles tuent. Les autres sont à blanc : rien ne sort. On te montre combien il y en a, puis elles sont mélangées. À toi de compter.', dessin: (c, t) => { const k = pas(t, 7, 0.45); [true, false, false, true, false].forEach((v, i) => { if (i <= k) cartouche(c, 120 + i * 60, 90, v); }); } },
+    { titre: 'À ton tour, choisis ta cible', texte: `Prends le fusil et tire sur ${n > 2 ? 'un autre joueur' : n === 2 ? 'l’autre joueur' : 'le croupier'}, ou sur toi. Si tu te tires dessus et que c’est à blanc, tu gardes la main. Dans tous les autres cas, le tour passe.`, dessin: (c, t) => { const k = pas(t, 4, 1.2), sur = k < 2; tireur(c, 80, 'toi'); tireur(c, 400, n > 1 ? 'lui' : 'croupier'); fusil(c, 240, 76, sur ? 0 : Math.PI, k % 2 === 1 && sur); mot(c, k % 2 ? (sur ? 'vive : une dent' : 'à blanc : rejoue') : '. . .', 240, 146, 24, k === 1 ? SANG : VIF); } },
+    { titre: 'Les objets', texte: n > 1 ? 'À chaque recharge, chacun en reçoit de nouveaux. Sers-toi d’autant d’objets que tu veux avant de tirer.' : 'Ils arrivent à la deuxième manche. Les quatre derniers, seulement en double ou rien. Sers-toi d’autant d’objets que tu veux avant de tirer.', liste: [['Loupe', 'montre la prochaine cartouche'], ['Bière', 'la jette sans tirer'], ['Scie', 'le tir compte double'], ['Cigarettes', 'rendent une dent'], ['Menottes', 'font sauter un tour'], ['Téléphone', 'révèle une cartouche plus loin'], ['Inverseur', 'change son type'], ['Adrénaline', 'vole un objet'], ['Pilules', '+2 dents, ou −1']] },
+    { titre: 'Chaque dent est une vie', texte: n > 1 ? `Vous commencez avec ${n === 2 ? 'quatre' : 'trois'} dents. Sans dent, tu es mort, mais tu restes regarder. Le dernier en vie gagne.` : 'Trois manches, de plus en plus dures. Perds une des deux premières et il te recoud. À la troisième, il ne recoud plus.', dessin: (c, t) => { const v = 3 - pas(t, 4, 1); for (let i = 0; i < 4; i++) dent(c, 135 + i * 70, 88, 52, i <= v ? (v === 0 ? SANG : VIF) : '#1d2f18'); } },
+  ],
+  saignee: n => [
+    { titre: `Approche-toi de 21`, texte: `Additionne tes cartes. Il faut finir plus près de 21 que ${n > 2 ? 'les autres' : n === 2 ? 'l’autre' : 'le croupier'}, sans dépasser. Les cartes vont de 1 à 11, ${n > 2 ? 'deux' : 'une seule'} de chaque : celles que tu vois ne ${n > 2 ? 'reviendront pas toutes' : 'peuvent plus sortir'}.`, dessin: (c, t) => { const k = pas(t, 5, 0.9), l = [8, 4, 7, 2]; let s = 0; l.forEach((x, i) => { if (i <= k) { carte(c, 70 + i * 70, 84, x); s += x; } }); mot(c, `${s}`, 400, 88, 76, s === 21 ? VIF : MOYEN); } },
+    { titre: 'Une carte reste cachée', texte: `La première carte de chacun est face contre table. Toi seul connais la tienne. À ton tour : touche le paquet pour tirer, tes cartes pour rester, ou un instrument. Quand ${n > 1 ? 'tout le monde reste' : 'vous restez tous les deux'}, on retourne tout.`, dessin: (c, t) => { const k = (t % 3) / 3, ouvert = k > 0.55, a = Math.abs(Math.cos(Math.min(1, Math.max(0, (k - 0.45) / 0.2)) * Math.PI)); carte(c, 150, 86, ouvert ? 9 : null, a); carte(c, 225, 86, 6); carte(c, 300, 86, 5); } },
+    { titre: 'Les instruments', texte: 'Tu peux en utiliser plusieurs dans le même tour. Les autres pourront répondre.', liste: [['Pince', 'rends ta dernière carte'], ['Crochet', 'fais-lui rendre la sienne'], ['Miroir', 'regarde une carte cachée'], ['Aiguille', 'tire la carte idéale'], ['Garrot', 'un verre de moins si tu perds'], ['Entaille', 'un verre de plus s’il perd'], ['Petit poids', 'la cible passe à 17'], ['Gros poids', 'la cible passe à 24']] },
+    { titre: 'Le perdant donne son sang', texte: `${n > 2 ? 'Le plus loin de la cible verse des verres' : 'Le perdant verse des verres'}, de plus en plus à chaque donne. Bocal vide, c’est fini.${n > 1 ? ' Le dernier qui a du sang gagne.' : ' Bats-le, et un autre plus résistant prend sa place.'}`, dessin: (c, t) => { const k = Math.min(1, (t % 4) / 2.6); bocal(c, 160, 0.9, 'gagnant'); bocal(c, 320, 0.85 - 0.75 * k, 'perdant'); } },
+  ],
+  doigts: n => [
+    { titre: 'Autant de dés que de doigts', texte: `Chacun cache ses dés sous son gobelet. Tu ne vois que les tiens.${n > 2 ? ` Vous commencez avec ${n === 3 ? 'quatre' : 'trois'} doigts chacun.` : ''} L’œil est un joker : il compte pour toutes les faces.`, dessin: (c, t) => { [1, 3, 5, 5, 2].forEach((f, i) => { const y = 90 - Math.max(0, Math.sin(t * 3 - i * 0.6)) * 14; dessinerDe(c, 90 + i * 75, y, 56, f, f === 1 ? SANG : VIF, NUIT); }); } },
+    { titre: 'Annonce, puis monte', texte: 'Dis combien de dés d’une même face il y a en tout, sous tous les gobelets. Le suivant doit monter : plus de dés, ou autant d’une face plus haute. On a le droit de mentir.', dessin: (c, t) => { const [m, f] = ([[2, 4], [3, 2], [3, 5], [4, 3]] as const)[pas(t, 4, 1.3)]; mot(c, `${m} ×`, 180, 94, 88); dessinerDe(c, 310, 86, 92, f, VIF, NUIT); } },
+    { titre: 'Menteur ! ou Exact !', texte: `Tu n’y crois pas ? Dis Menteur : on soulève tout et on compte. S’il y a assez de dés, c’est toi qui avais tort. Tu penses que c’est pile le bon compte ? Tente Exact : tu regagnes un doigt.${n > 1 ? '' : ' Surveille son œil : il cligne souvent quand il ment.'}`, dessin: (c, t) => { const k = pas(t, 3, 1.3); mot(c, 'annoncé  4 ×', 130, 50, 26, MOYEN); dessinerDe(c, 250, 46, 44, 3, VIF, NUIT); [3, 1, 3, 6, 2].forEach((f, i) => dessinerDe(c, 90 + i * 56, 116, 44, f, k && (f === 3 || f === 1) ? VIF : SOMBRE, NUIT)); if (k > 1) mot(c, 'menteur', 410, 96, 32, SANG); } },
+    { titre: 'Celui qui a tort perd un doigt', texte: `Un doigt de moins, c’est un dé de moins. ${n > 1 ? 'Sans doigt, tu ne joues plus. Le dernier qui tient ses dés gagne.' : 'Prends-lui les cinq avant qu’il prenne les tiens.'}`, dessin: (c, t) => { const k = pas(t, 6, 0.9); doigtsDe(c, 150, 5 - Math.min(4, k)); for (let i = 0; i < 5 - Math.min(4, k); i++) dessinerDe(c, 262 + i * 42, 92, 34, [2, 5, 1, 4, 6][i], VIF, NUIT); } },
+  ],
+  puits: n => [
+    { titre: 'Il y a de l’or au fond', texte: `À chaque tour de manivelle, la chaîne remonte quelque chose. L’or est partagé entre ceux qui tiennent encore la chaîne. Ce qui ne se partage pas reste au bord.`, dessin: (c, t) => { const k = (t % 3) / 3, y = 150 - 90 * Math.min(1, k * 1.6); c.fillStyle = MOYEN; for (let m = 0; m < y - 24; m += 13) c.fillRect(238, m, 4, 8); for (let i = 0; i < 4; i++) dent(c, 212 + i * 19, y + (i % 2) * 8, 24, '#e2a53a'); c.fillStyle = SOMBRE; c.fillRect(130, 158, 75, 8); c.fillRect(275, 158, 75, 8); } },
+    { titre: 'La première horreur prévient', texte: 'Une main, un œil, une poupée… La première fois, c’est un avertissement. Si la même remonte une deuxième fois, tous ceux qui tiennent la chaîne perdent l’or de cette descente.', dessin: (c, t) => { const k = pas(t, 3, 1.3); crane(c, 170, 80, k < 2 ? VIF : SANG); if (k) crane(c, 310, 80, k < 2 ? VIF : SANG); mot(c, k === 0 ? 'un avertissement' : k === 1 ? 'encore lui…' : 'tout est perdu', 240, 154, 26, k < 2 ? MOYEN : SANG); } },
+    { titre: 'Tourner, ou lâcher', texte: `${n > 1 ? 'Tout le monde choisit en même temps, sans voir le choix des autres.' : 'Le croupier choisit en même temps que toi.'} Tourner : tu continues. Lâcher : ton or est à l’abri, tu ramasses celui du bord, et tu attends la descente suivante.`, dessin: (c, t) => { const s = pas(t, 2, 1.5); mot(c, 'TOURNER', 130, 40, 28, s ? SOMBRE : VIF); mot(c, 'LÂCHER', 350, 40, 28, s ? VIF : SOMBRE); c.strokeStyle = s ? SOMBRE : VIF; c.lineWidth = 7; const a = s ? 0 : t * 5; c.beginPath(); c.arc(130, 108, 34, 0, 7); c.stroke(); c.beginPath(); c.moveTo(130, 108); c.lineTo(130 + 46 * Math.cos(a), 108 + 46 * Math.sin(a)); c.stroke(); c.fillStyle = s ? VIF : SOMBRE; c.beginPath(); c.moveTo(302, 96); c.lineTo(398, 96); c.lineTo(378, 146); c.lineTo(322, 146); c.fill(); if (s) for (let i = 0; i < 3; i++) dent(c, 328 + i * 22, 84, 24, '#e2a53a'); } },
+    { titre: 'Cinq descentes', texte: `Seul l’or mis à l’abri compte. Après la cinquième descente, le plus riche gagne${n > 1 ? '.' : '. S’il t’en manque, il sait où trouver le reste.'}`, dessin: (c, t) => { const k = pas(t, 7, 0.7); for (let i = 0; i < 5; i++) { c.strokeStyle = i < k ? VIF : SOMBRE; c.lineWidth = 5; c.beginPath(); c.arc(100 + i * 70, 88, 24, 0, 7); c.stroke(); if (i < k) dent(c, 100 + i * 70, 88, 24, '#e2a53a'); } } },
+  ],
+};
+
+const TITRES: Record<NomJeu, string> = { saignee: 'La Saignée', doigts: 'Cinq Doigts', chevrotine: 'Chevrotine', puits: 'Le Puits' };
+const el = <K extends keyof HTMLElementTagNameMap>(nom: K, classe = '', texte = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(nom); e.className = classe; e.textContent = texte; return e; };
+
+export class Poste {
+  private readonly racine = document.querySelector<HTMLElement>('#entree')!;
+  private readonly corps = el('div', 'corps');
+  private readonly pied = el('div', 'pied');
+  private readonly toile = document.createElement('canvas');
+  private readonly bouton = el('button', 'entrer', '');
+  private readonly etat = el('p', 'etat');
+  private readonly avancee = el('p', 'chargement', 'La télé chauffe…');
+  private readonly pages: Page[];
+  private page = 0;
+  private minuteur = 0;
+  private debut = 0;
+
+  constructor(jeu: NomJeu, joueurs: number) {
+    this.pages = REGLES[jeu](joueurs);
+    const poste = el('div', 'poste'), ecran = el('div', 'ecran');
+    this.toile.width = L; this.toile.height = H; this.toile.setAttribute('aria-hidden', 'true');
+    ecran.append(el('h2', '', TITRES[jeu]), this.corps, this.pied);
+    poste.append(ecran); this.racine.replaceChildren(poste); this.racine.className = 'regles';
+    this.bouton.type = 'button';
+    this.montrer(0);
+    this.minuteur = window.setInterval(() => this.dessiner(), 125);            // huit images par seconde, comme les écrans de la cave
+    addEventListener('keydown', this.touche);
+  }
+  private readonly touche = (e: KeyboardEvent): void => { if (e.key === 'ArrowRight') this.tourner(1); else if (e.key === 'ArrowLeft') this.tourner(-1); };
+  private tourner(d: number): void { const p = this.page + d; if (p >= 0 && p < this.pages.length) { son.tele(); this.montrer(p); } }
+
+  private montrer(i: number): void {
+    this.page = i; this.debut = performance.now();
+    const { titre, texte, dessin, liste } = this.pages[i], derniere = i === this.pages.length - 1;
+    this.corps.replaceChildren(el('h3', '', titre));
+    if (dessin) this.corps.append(this.toile);
+    if (liste) { const dl = el('dl'); for (const [a, b] of liste) { const d = el('div'); d.append(el('dt', '', a), el('dd', '', b)); dl.append(d); } this.corps.append(dl); }
+    this.corps.append(el('p', '', texte));
+    const fleche = (nom: string, d: number, mort: boolean): HTMLButtonElement => { const b = el('button', 'fleche', nom); b.type = 'button'; b.disabled = mort; b.onclick = () => this.tourner(d); return b; };
+    const nav = el('div', 'nav'); nav.append(fleche('Avant', -1, i === 0), el('span', '', `${i + 1} / ${this.pages.length}`), fleche('Suite', 1, derniere));
+    this.pied.replaceChildren(nav, this.avancee, this.bouton, this.etat);
+    this.corps.classList.remove('allume'); void this.corps.offsetWidth; this.corps.classList.add('allume');
+    this.dessiner();
+  }
+  private dessiner(): void {
+    const d = this.pages[this.page].dessin;
+    if (!d || this.racine.hidden) return;
+    const c = this.toile.getContext('2d')!; c.shadowBlur = 0; c.clearRect(0, 0, L, H); c.shadowColor = '#3f7a2c'; c.shadowBlur = 10;
+    d(c, Math.floor((performance.now() - this.debut) / 125) / 8);
+  }
+
+  charger(k: number): void { this.avancee.textContent = `La télé chauffe… ${Math.round(k * 100)} %`; }
+  erreur(texte: string): void { this.avancee.textContent = texte; this.bouton.hidden = true; }
+  /** Tout est chargé : on attend que le joueur s'assoie. */
+  attendre(texte: string): Promise<void> {
+    this.avancee.hidden = true; this.bouton.textContent = texte; this.bouton.classList.add('pret');
+    return new Promise(ok => { this.bouton.onclick = () => { this.bouton.onclick = null; ok(); }; });
+  }
+  /** Ce qu'on affiche quand on attend les autres. */
+  patienter(texte: string): void { this.bouton.hidden = true; this.etat.textContent = texte; }
+  fermer(): void {
+    clearInterval(this.minuteur); removeEventListener('keydown', this.touche);
+    this.racine.classList.add('partie'); window.setTimeout(() => { this.racine.hidden = true; }, 1300);
+  }
+}

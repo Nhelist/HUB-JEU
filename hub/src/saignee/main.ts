@@ -178,6 +178,7 @@ async function serie(): Promise<void> {
 }
 
 void demarrer({
+  regles: { jeu: 'saignee', joueurs: 1, entrer: 'S’allonger' },
   table: r => new Table(r), vue: 'jeu', champ: 60,
   pret: s => { ({ regie, ui, table } = s); e = nouvellePartie(0); compter(); },
   accueil: () => dire(`« Allonge-toi${moi ? `, ${moi}` : ''}. Ça ne prendra qu’une nuit. »`, 3000),

@@ -12,7 +12,38 @@ Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer e
 | Bouton en haut à gauche | Petit menu, présent aussi dans les jeux : filtre, mouvements de caméra, volume |
 | Chaises d'en face | Une par joueur présent : elles se remplissent quand un ami arrive |
 
-**Encore simulé :** les rooms (`src/room.ts`). Aucun serveur : l'ami qui arrive est un exemple et n'importe quel code est accepté.
+Dans la cave, un chat permet de parler à toute la room.
+
+## Jouer à plusieurs
+
+- Une room accueille de 1 à 4 personnes, sans compte : un nom et un code à 4 chiffres suffisent.
+- Seul, on joue contre le croupier à tête de télé (pages `saignee.html`, `doigts.html`, `chevrotine.html`, `puits.html`).
+- De 2 à 4, le croupier disparaît et la page `ensemble.html` affiche la même table ronde pour tout le monde. Chacun pour soi.
+- Quand quelqu'un ouvre une porte, toute la room y va. Un éliminé regarde la fin, et la partie continue sans celui qui se déconnecte.
+- Le serveur décide de tout et n'envoie à chacun que ce qu'il a le droit de voir : on ne peut pas tricher en fouillant la page.
+
+Quand la page n'est pas servie par le serveur du jeu (aperçu), la room tourne dans le navigateur, avec des joueurs d'exemple.
+
+| Fichiers | Rôle |
+| --- | --- |
+| `src/multi/` | Règles à plusieurs et room (`salon.ts`), sans affichage, partagées par le serveur et l'aperçu |
+| `serveur/index.ts` | Sert le site et relie les joueurs |
+| `src/liaison.ts` | Relie la page au serveur, ou à la room d'exemple |
+| `src/ensemble/` | La table ronde : ce que l'on voit et où l'on clique |
+| `src/poste.ts` | Les règles expliquées sur la vieille télé, avant chaque jeu |
+| `scene/tablee.py`, `scene/attables.py`, `scene/poste.py` | Les décors correspondants |
+
+## Mettre en ligne (Render, offre gratuite)
+
+Créer un « Web Service » relié à ce dépôt, en laissant « Root Directory » vide (la construction a aussi besoin du dossier `maquettes`) :
+
+| Champ | Valeur |
+| --- | --- |
+| Build Command | `cd hub && npm ci --include=dev && npm run build` |
+| Start Command | `cd hub && npm run serveur` |
+| Health Check Path | `/` |
+
+Les rooms vivent dans la mémoire du serveur : une mise à jour ou un redémarrage les ferme.
 
 ## Les jeux
 
@@ -42,6 +73,7 @@ Pour chaque jeu, `regles.ts` contient les règles seules (testées par `npm test
 npm install
 npm run dev      # pour essayer
 npm run build    # version à mettre en ligne, dans dist/
+npm run serveur  # sert dist/ et le jeu en ligne sur http://localhost:8080
 ```
 
 ## Fichiers

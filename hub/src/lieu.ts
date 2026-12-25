@@ -13,16 +13,14 @@ export interface Plan {
   enseignes: P3[]; ecrans: number[][][];
   /** Les quatre chaises (x, y, tour) : la nôtre, puis celles d'en face, de gauche à droite. */
   chaises: P3[];
-  /** La porte derrière laquelle quelqu'un attend. */
-  alcove: number;
   cave: { yc: number; yf: number; zc: number; xg: number; xd: number }; escalier: { y1: number; yb: number; n: number; h: number; g: number };
   fenetre: [number, number]; rl: number; lr: number; vues: Record<string, [P3, P3]>;
 }
 
 const RUE = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'digicode', 'armoire', 'levier'];
 const PASSAGE = ['porte', 'volet', 'escG', 'escD', 'escalier'];
-const INVITES = ['invite0', 'invite2', 'invite1'];            // ordre d'arrivée : les côtés d'abord, le milieu ensuite
-const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'chaise0', 'alcove', ...[0, 1, 2, 3].flatMap(i => [`porteJeu${i}`, `enseigne${i}`]), ...INVITES];
+const INVITES = ['invite0', 'invite1', 'invite2'];            // de gauche à droite
+const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'chaise0', ...[0, 1, 2, 3].flatMap(i => [`porteJeu${i}`, `enseigne${i}`]), ...INVITES];
 const CUITS = [...RUE, ...PASSAGE, ...CAVE];
 const lampeDe = (n: string) => (RUE.includes(n) || n === 'porte' || n === 'volet' ? 'rue' : PASSAGE.includes(n) ? 'escalier' : 'cave');
 
@@ -33,7 +31,7 @@ export class Lieu {
   readonly porte = new THREE.Group();
   /** Une porte par jeu, de gauche à droite. */
   readonly portesJeu = [new THREE.Group(), new THREE.Group(), new THREE.Group(), new THREE.Group()];
-  /** Les autres joueurs, dans l'ordre où ils s'assoient. */
+  /** Les autres joueurs, de gauche à droite. */
   private readonly corps = INVITES.map(() => new THREE.Group());
   readonly leviers: THREE.Object3D[] = [];
   /** Intensité voulue des ampoules, avant vacillement. */
@@ -111,7 +109,7 @@ export class Lieu {
     this.portesJeu.forEach((g, i) => {
       this.charniere(g, v(portes[i] - 0.47, cave.yf + 0.03, 0), this.objets[`porteJeu${i}`]);
       this.zoneCave.add(g);
-      if (i === this.plan.alcove) return;                    // derrière les autres portes : le noir
+      // derrière chaque porte : le noir
       const noir = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2), new THREE.MeshBasicMaterial({ color: 0x050101 }));
       noir.position.copy(v(portes[i], cave.yf + 1.1, cave.zc + 1.05)); this.zoneCave.add(noir);
     });
@@ -252,7 +250,7 @@ export class Lieu {
   set guetteurVisible(oui: boolean) { this.guetteur.visible = oui; }
   get guetteurVisible(): boolean { return this.guetteur.visible; }
   /** Combien d'autres joueurs sont à table. */
-  set presents(n: number) { this.corps.forEach((g, i) => { g.visible = i < n; }); }
+  set presents(l: readonly boolean[]) { this.corps.forEach((g, i) => { g.visible = l[i] ?? false; }); }
   /** Une fois assis, on ne voit plus sa propre chaise. */
   set assis(oui: boolean) { this.objets['chaise0'].visible = !oui; }
 

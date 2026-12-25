@@ -4,7 +4,8 @@ import type { Regie } from '../regie';
 import { nomGarde } from '../reglages';
 import { son } from '../son';
 import { annoncer, choisir, contester, enJeu, lancer, monte, nouvellePartie, refusAnnonce, DOIGTS, type Annonce, type Camp, type Choix, type Etat, type Evenement } from './regles';
-import { Table, type Touche } from './table';
+import type { Touche } from './pieces';
+import { Table } from './table';
 
 const alea = Math.random;
 const rouge = $('#rouge');
@@ -20,11 +21,11 @@ const attendre = (s: number) => regie.attendre(s);
 function afficher(): void {
   const a = e.annonce;
   table.compteur.annonce(a ? (a.de === 'joueur' ? 'Tu dis' : 'Il dit') : 'Personne n’a parlé', a?.nombre ?? null, a?.face ?? 2, `${enJeu(e)} dés sur la table`);
-  table.ecrire(null, a ? enMots(a) : '', [], false);
+  table.ardoise.ecrire(null, a ? enMots(a) : '', [], false);
 }
 
 async function cadrer(vue: 'jeu' | 'ardoise'): Promise<void> {
-  const [p, c] = vue === 'jeu' ? table.plan.vues.jeu : table.vueArdoise();
+  const [p, c] = vue === 'jeu' ? table.plan.vues.jeu : table.ardoise.vue();
   regie.grosPlan = vue === 'ardoise';
   await regie.aller({ par: [p], vers: [c], duree: 0.55, marche: false }, CHAMP[vue]);
 }
@@ -92,7 +93,7 @@ function monTour(): Promise<Choix> {
     const finir = (c: Choix) => { ui.poser([]); ok(c); };
     const base = plusBasse(), [gx, gy] = [table.positionGobelet().x, -table.positionGobelet().z], [, , rg, hg] = table.plan.gobelet, [sx, sy] = table.plan.sonnette;
     const principal = (): void => {
-      const [, c] = table.vueArdoise();
+      const [, c] = table.ardoise.vue();
       ui.poser([
         ...(base ? [{ nom: e.annonce ? 'Monter' : 'Annoncer', centre: c, taille: [0.42, 0.27, 0.08] as [number, number, number], style: 'dedans' as const, action: () => void ui.scene(async () => { ui.poser([]); dire(''); await cadrer('ardoise'); composer(); }) }] : []),
         ...(e.annonce ? [
@@ -104,7 +105,7 @@ function monTour(): Promise<Choix> {
     const choix: Annonce = { ...(base ?? { nombre: 1, face: 2 }) };
     const composer = (): void => {
       const avant = e.annonce ? `Il dit : ${enMots(e.annonce).toLowerCase()}` : 'À toi de parler';
-      const ecrire = () => table.ecrire(choix, avant, e.des.joueur, !refusAnnonce(e, choix));
+      const ecrire = () => table.ardoise.ecrire(choix, avant, e.des.joueur, !refusAnnonce(e, choix));
       const taper = (t: Touche): void => {
         if (t === 'annoncer') {
           const non = refusAnnonce(e, choix);
@@ -118,7 +119,7 @@ function monTour(): Promise<Choix> {
         son.craie(); dire(monte(choix, e.annonce) ? '' : 'Il faut monter : plus de dés, ou une face plus haute.', 0); ecrire();
       };
       ecrire();
-      const zone = (t: Touche, nom: string, l = 0.075, h = 0.075) => ({ nom, centre: table.placeTouche(t), taille: [l, h, 0.004] as [number, number, number], style: 'muet' as const, action: () => taper(t) });
+      const zone = (t: Touche, nom: string, l = 0.075, h = 0.075) => ({ nom, centre: table.ardoise.placeTouche(t), taille: [l, h, 0.004] as [number, number, number], style: 'muet' as const, action: () => taper(t) });
       ui.poser([zone('moins', 'Un dé de moins'), zone('plus', 'Un dé de plus'), zone('avant', 'Face précédente'), zone('apres', 'Face suivante'), zone('annoncer', 'Annoncer', 0.24, 0.05)],
         { texte: 'Poser la craie', action: () => void ui.scene(async () => { ui.poser([]); dire(''); await cadrer('jeu'); afficher(); principal(); }) });
     };
@@ -163,6 +164,7 @@ async function serie(): Promise<void> {
 }
 
 void demarrer({
+  regles: { jeu: 'doigts', joueurs: 1, entrer: 'Poser les mains' },
   table: r => new Table(r), vue: 'jeu', champ: CHAMP.jeu,
   pret: s => { ({ regie, ui, table } = s); e = nouvellePartie(alea); e.annonce = null; afficher(); table.poserDoigts(e.doigts); },
   accueil: () => dire(`« Les mains sur le billot${moi ? `, ${moi}` : ''}. »`, 2600),
