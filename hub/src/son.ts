@@ -5,8 +5,6 @@ let ctx: AudioContext | null = null;
 let sortie: GainNode, echo: ConvolverNode, bruitBlanc: AudioBuffer;
 let pluie: GainNode, cave: GainNode;
 let musique: GainNode, mur: BiquadFilterNode;
-/** Une nappe désaccordée, presque inaudible, et ce qui passe avant les haut-parleurs. */
-let nappe: GainNode, generale: GainNode;
 /** Durée de la boucle, et ce que le fichier contient avant elle. */
 const BOUCLE = 76.8, AVANT = 1;
 
@@ -56,7 +54,7 @@ export function reveiller(): void {
   }
   sortie = ctx.createGain(); sortie.gain.value = force();
   const limite = ctx.createDynamicsCompressor();
-  generale = ctx.createGain(); sortie.connect(generale).connect(limite).connect(ctx.destination);
+  sortie.connect(limite).connect(ctx.destination);
   echo = ctx.createConvolver(); echo.buffer = ir;
   const eg = ctx.createGain(); eg.gain.value = 0.5; echo.connect(eg).connect(sortie);
 
@@ -75,15 +73,6 @@ export function reveiller(): void {
   const souffle = ctx.createGain(); souffle.gain.value = 0.25;
   bruit(0, true).connect(filtre('bandpass', 260, 1.2)).connect(souffle).connect(cave);
   cave.connect(sortie);
-
-  // la nappe : des notes trop proches, qui battent entre elles et montent et descendent très lentement
-  nappe = ctx.createGain(); nappe.gain.value = 0;
-  for (const [f, lent] of [[73.4, 0.031], [77.9, 0.043], [110.4, 0.023], [155.9, 0.037]] as const) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
-    o.type = 'sawtooth'; o.frequency.value = f; g.gain.value = 0.10; l.frequency.value = lent; lg.gain.value = 0.10; l.connect(lg).connect(g.gain);
-    o.connect(filtre('lowpass', 330, 2)).connect(g).connect(nappe); o.start(); l.start();
-  }
-  const ne = ctx.createGain(); ne.gain.value = 0.5; nappe.connect(sortie); nappe.connect(ne).connect(echo);
 
   musique = ctx.createGain(); musique.gain.value = 0; mur = filtre('lowpass', 190);
   mur.connect(musique).connect(sortie); void lancerMusique();
@@ -107,12 +96,8 @@ export function volume(): void {
   if (!ctx) return;
   sortie.gain.setTargetAtTime(force(), ctx.currentTime, 0.05); musique.gain.setTargetAtTime(fond(), ctx.currentTime, 0.05);
 }
-/** Où l'on est : choisit les bruits qu'on entend au loin. */
-export type Endroit = 'rue' | 'cave' | 'jeu';
-export function ambiance(dehors: number, dedans: number, ou: Endroit = dehors > 0.5 ? 'rue' : 'cave'): void {
+export function ambiance(dehors: number, dedans: number): void {
   if (!ctx) return;
-  endroit = ou; if (!veilleur) veilleur = window.setTimeout(roder, 3500);
-  nappe.gain.setTargetAtTime(0.10 + 0.10 * dedans, ctx.currentTime, 2.5);
   pluie.gain.setTargetAtTime(0.11 * dehors, ctx.currentTime, 0.7);
   cave.gain.setTargetAtTime(0.06 * dedans, ctx.currentTime, 0.9);
   // depuis la rue, on ne l'entend qu'à travers la porte
@@ -123,8 +108,6 @@ export function pause(oui: boolean): void {
   if (ctx) void (oui ? ctx.suspend() : ctx.resume());
 }
 
-// ---------- les bruits qui rôdent
-let endroit: Endroit = 'rue', veilleur = 0, dernier = '';
 /** Un point quelque part autour de nous : `cote` de -1 à 1, `loin` de 0 (contre l'oreille) à 1 (derrière plusieurs murs). */
 function place(cote: number, loin: number): AudioNode {
   const p = ctx!.createStereoPanner(), f = filtre('lowpass', 9000 * 0.045 ** loin), g = ctx!.createGain(), e = ctx!.createGain();
@@ -138,40 +121,6 @@ function forme(vers: AudioNode, volume: number, attaque: number, chute: number, 
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(volume, t + attaque); g.gain.exponentialRampToValueAtTime(0.0001, t + attaque + chute); g.connect(vers);
   return g;
 }
-const entre = (a: number, b: number): number => a + Math.random() * (b - a);
-const RODEURS: Record<string, () => void> = {
-  goutte: () => { const p = place(entre(-0.9, 0.9), 0.15); for (let i = 0, r = 0; i < 1 + Math.random() * 4; i++, r += entre(0.5, 1.3)) { const f = entre(700, 1500); note('sine', f, f * 1.7, 0.05, forme(p, 0.16, 0.002, 0.09, r), r); } },
-  tuyau: () => { const p = place(entre(-0.9, 0.9), 0.45), f = entre(150, 260); for (const r of [0, 0.42, entre(0.7, 1.1), entre(1.5, 2.2)]) { note('triangle', f, f * 0.97, 0.5, forme(p, 0.55, 0.002, 0.6, r), r); note('triangle', f * 2.76, f * 2.7, 0.3, forme(p, 0.25, 0.002, 0.35, r), r); } },
-  plafond: () => { const de = entre(-0.8, 0.8), vers = -de; for (let i = 0; i < 7; i++) { const r = i * 0.62 + Math.random() * 0.06; if (i === 5 && Math.random() < 0.5) continue; note('sine', 82, 40, 0.12, forme(place(de + (vers - de) * i / 6, 0.7), 1.3, 0.004, 0.16, r), r); } },
-  chaine: () => { const c = entre(-0.9, 0.9), p = place(c, 0.4); for (let i = 0; i < 22; i++) { const r = i * 0.085 + Math.random() * 0.05; note('triangle', entre(1900, 3400), entre(1700, 2400), 0.03, forme(p, 0.16, 0.001, 0.05, r), r); } bruit(2.2).connect(filtre('bandpass', 1500, 1.5)).connect(forme(p, 0.22, 0.5, 1.5)); },
-  rat: () => { const p = place(entre(-1, 1), 0.2); for (let i = 0; i < 14; i++) { const r = i * 0.055 + Math.random() * 0.05 + (i > 7 ? 0.5 : 0); bruit(2).connect(filtre('highpass', 2600)).connect(forme(p, 0.09, 0.002, 0.025, r)); } if (Math.random() < 0.5) note('sine', 3400, 4300, 0.09, forme(p, 0.035, 0.01, 0.09, 1.3), 1.3); },
-  souffle: () => { const c = Math.random() < 0.5 ? -1 : 1, p = place(c, 0.05); for (const [r, f, v] of [[0, 900, 0.10], [1.5, 560, 0.14]] as const) bruit(4).connect(filtre('bandpass', f, 1.1)).connect(forme(p, v, 0.65, 0.75, r)); },
-  murmure: () => { const p = place(entre(-1, 1), 0.3); for (let i = 0, r = 0; i < 11; i++) { const d = entre(0.05, 0.16); bruit(4).connect(filtre('bandpass', entre(900, 3200), 5)).connect(forme(p, 0.30, 0.03, d, r)); r += d + entre(0.02, 0.10) + (Math.random() < 0.2 ? 0.25 : 0); } },
-  voisin: () => { const p = place(entre(-0.9, 0.9), 0.85); for (let i = 0, r = 0; i < 9; i++) { const d = entre(0.12, 0.35), f = entre(95, 150); note('sawtooth', f, f * entre(0.75, 1.1), d, forme(p, 0.9, 0.04, d, r), r); r += d + entre(0.03, 0.2); } },
-  plainte: () => { const p = place(entre(-0.8, 0.8), 0.7), f = entre(260, 340); note('sawtooth', f, f * 0.62, 2.4, forme(p, 0.34, 0.7, 1.8)); note('sawtooth', f * 1.02, f * 0.60, 2.4, forme(p, 0.30, 0.9, 1.7)); },
-  porte: () => { const p = place(entre(-0.9, 0.9), 0.6); for (let i = 0; i < 16; i++) { const r = i * 0.09 + Math.random() * 0.05, f = 210 + i * 9 + Math.random() * 60; note('sawtooth', f, f * 0.9, 0.05, forme(p, 0.22, 0.004, 0.06, r), r); } note('sine', 74, 36, 0.4, forme(p, 1.5, 0.003, 0.5, 2.3), 2.3); },
-  frottement: () => { const p = place(entre(-1, 1), 0.35); for (let i = 0; i < 4; i++) bruit(6).connect(filtre('bandpass', 420 + 90 * i, 2.5)).connect(forme(p, 0.50, 0.35, 0.45, i * 1.05)); },
-  chien: () => { const p = place(entre(-0.9, 0.9), 0.75); for (const r of [0, 0.45, 1.5, 1.9, 2.3]) { note('sawtooth', 430, 210, 0.13, forme(p, 0.9, 0.01, 0.16, r), r); bruit(4).connect(filtre('bandpass', 800, 1)).connect(forme(p, 0.6, 0.01, 0.10, r)); } },
-  sirene: () => { const p = place(entre(-1, 1), 0.8), o = ctx!.createOscillator(), t = ctx!.currentTime; o.type = 'triangle'; for (let i = 0; i <= 8; i++) o.frequency.linearRampToValueAtTime(i % 2 ? 720 : 470, t + i * 1.1); o.connect(forme(p, 0.30, 3.5, 5)); o.start(); o.stop(t + 9); },
-  tole: () => { const p = place(entre(-1, 1), 0.55); bruit(1).connect(filtre('bandpass', 620, 1.2)).connect(forme(p, 1.4, 0.003, 0.5)); note('triangle', 188, 176, 1, forme(p, 0.6, 0.002, 1.3)); note('triangle', 431, 420, 0.8, forme(p, 0.30, 0.002, 0.9)); },
-  /** Des pas derrière nous, qui s'arrêtent. */
-  suiveur: () => { const c = entre(-0.5, 0.5); for (let i = 0; i < 6; i++) { const p = place(c, 0.45 - i * 0.05), r = i * 0.56; bruit(5).connect(filtre('bandpass', 520, 0.9)).connect(forme(p, 0.42, 0.004, 0.12, r)); bruit(5).connect(filtre('highpass', 1900)).connect(forme(p, 0.10, 0.01, 0.10, r + 0.05)); } },
-  train: () => { const p = place(0, 0.95); bruit(9).connect(filtre('lowpass', 95)).connect(forme(p, 5, 3, 5)); },
-};
-const CHEZ: Record<Endroit, string[]> = {
-  rue: ['chien', 'sirene', 'tole', 'tole', 'suiveur', 'train', 'goutte', 'plainte', 'rat', 'frottement'],
-  cave: ['goutte', 'goutte', 'tuyau', 'plafond', 'chaine', 'rat', 'souffle', 'murmure', 'voisin', 'plainte', 'porte', 'frottement'],
-  jeu: ['goutte', 'tuyau', 'plafond', 'chaine', 'souffle', 'murmure', 'voisin', 'porte', 'frottement'],
-};
-/** Silence entre deux bruits, en millisecondes. */
-const PAUSES: Record<Endroit, [number, number]> = { rue: [4500, 11000], cave: [4000, 10500], jeu: [8000, 19000] };
-/** De temps en temps, quelque chose bouge quelque part. Jamais deux fois de suite la même chose. */
-function roder(): void {
-  veilleur = window.setTimeout(roder, entre(...PAUSES[endroit]));
-  if (!ctx || ctx.state !== 'running' || document.hidden) return;
-  const l = CHEZ[endroit].filter(x => x !== dernier); dernier = l[Math.floor(Math.random() * l.length)]; RODEURS[dernier]();
-}
-
 const jouer = (f: () => void) => () => { if (ctx && ctx.state === 'running') f(); };
 
 export const son = {
@@ -258,12 +207,9 @@ export const son = {
       r += d + 0.02 + (Math.random() < 0.18 ? 0.13 : 0);
     }
   })(),
-  neon: jouer(() => { if (endroit !== 'rue') return; const p = place(0, 0.12); for (let i = 0; i < 4; i++) { const r = i * 0.05 + Math.random() * 0.04; bruit(1).connect(filtre('bandpass', 4200, 2)).connect(forme(p, 0.22, 0.001, 0.03, r)); note('square', 100, 100, 0.05, forme(p, 0.05, 0.002, 0.06, r), r); } }),
-  /** Un murmure tout près, à commander quand il se passe quelque chose. */
-  murmure: jouer(() => RODEURS['murmure']()),
   /** Tout se tait d'un coup, puis revient. */
-  silence: jouer(() => { for (const g of [musique, nappe, cave]) g.gain.setTargetAtTime(0, ctx!.currentTime, 0.04); }),
-  reprise: jouer(() => { musique.gain.setTargetAtTime(fond(), ctx!.currentTime, 2.5); nappe.gain.setTargetAtTime(0.2, ctx!.currentTime, 2.5); cave.gain.setTargetAtTime(0.06, ctx!.currentTime, 2.5); }),
+  silence: jouer(() => { for (const g of [musique, cave]) g.gain.setTargetAtTime(0, ctx!.currentTime, 0.04); }),
+  reprise: jouer(() => { musique.gain.setTargetAtTime(fond(), ctx!.currentTime, 2.5); cave.gain.setTargetAtTime(0.06, ctx!.currentTime, 2.5); }),
   souffleProche: jouer(() => { const p = place(0.8, 0); bruit(2).connect(filtre('bandpass', 1100, 1.2)).connect(forme(p, 0.28, 0.5, 0.12)); }),
   /** Le cri : une voix déchirée, plusieurs hauteurs qui se battent, et un coup dans la poitrine. */
   cri: jouer(() => {
@@ -278,12 +224,6 @@ export const son = {
     const gorge = c.createGain(); gorge.gain.value = 0.9; bruit(d).connect(filtre('bandpass', 2100, 0.6)).connect(gorge).connect(sature);
     sature.connect(filtre('highpass', 170)).connect(g).connect(sortie); const e = c.createGain(); e.gain.value = 0.5; g.connect(e).connect(echo);
     bruit(1).connect(filtre('lowpass', 260)).connect(enveloppe(3.4, 0.001, 0.8, 0.6)); note('sine', 110, 24, 0.8, enveloppe(2.6, 0.001, 1, 0.4));
-  }),
-  /** Une tête qui part. */
-  eclater: jouer(() => {
-    bruit(0.6).connect(filtre('lowpass', 1300)).connect(enveloppe(2.0, 0.001, 0.16, 0.7)); note('sine', 170, 38, 0.2, enveloppe(1.6, 0.001, 0.24, 0.6));
-    for (let i = 0; i < 9; i++) { const r = 0.05 + Math.random() * 0.75; bruit(1.2).connect(filtre('bandpass', 500 + Math.random() * 900, 3)).connect(enveloppe(0.65, 0.006, 0.05 + Math.random() * 0.07, 0.4, r)); }
-    for (const r of [0.04, 0.10]) note('triangle', 900, 300, 0.03, enveloppe(0.5, 0.001, 0.05, 0.5, r), r);
   }),
   tele: jouer(() => { bruit(0.7).connect(filtre('bandpass', 2600, 0.5)).connect(enveloppe(0.2, 0.01, 0.5, 0.2)); note('sine', 60, 5200, 0.12, enveloppe(0.03, 0.01, 0.3, 0.2)); }),
 };

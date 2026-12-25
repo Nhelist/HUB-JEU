@@ -5,7 +5,7 @@ import type { NomJeu } from './multi/jeu';
 import { Poste } from './poste';
 import type { P3 } from './cuisson';
 import { Regie } from './regie';
-import { ambiance, reveiller, son } from './son';
+import { ambiance, reveiller } from './son';
 
 /** Une question avec deux réponses au plus. */
 export function demander(texte: string, ...reponses: string[]): Promise<number> {
@@ -70,7 +70,7 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   const couver = (dt: number): void => {
     if ((malaise -= dt) > 0 || typeof table.courant !== 'object' || table.courant.value < 1) return;
     malaise = 45 + Math.random() * 60; const c = table.courant, m = regie.malaise;
-    regie.malaise = 1; son.murmure(); son.gresiller();
+    regie.malaise = 1;
     void regie.animer(3.2, k => { c.value = k >= 1 ? 1 : 0.42 + 0.16 * Math.sin(k * 40) * Math.sin(k * 23) + 0.58 * Math.max(0, k - 0.85) / 0.15; }).then(() => { regie.malaise = m; });
   };
   const boucle = (ms: number): void => {
@@ -98,11 +98,11 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
     await r.jouer();
   };
   if (poste) {
-    const oui = poste.attendre(r.regles!.entrer).then(async () => { reveiller(); ambiance(0, 1, 'jeu'); await r.ensemble?.attendre(poste); });
-    void Promise.race([oui, ...(r.ensemble ? [r.ensemble.commence.then(() => { reveiller(); ambiance(0, 1, 'jeu'); })] : [])]).then(commencer);
+    const oui = poste.attendre(r.regles!.entrer).then(async () => { reveiller(); ambiance(0, 1); await r.ensemble?.attendre(poste); });
+    void Promise.race([oui, ...(r.ensemble ? [r.ensemble.commence.then(() => { reveiller(); ambiance(0, 1); })] : [])]).then(commencer);
   } else {
     charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;
-    entrer.onclick = () => { entrer.onclick = null; reveiller(); ambiance(0, 1, 'jeu'); void commencer(); };
+    entrer.onclick = () => { entrer.onclick = null; reveiller(); ambiance(0, 1); void commencer(); };
   }
   if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { table, regie, avancer, arreter: () => { tourne = false; }, etat: r.essai } });
 }

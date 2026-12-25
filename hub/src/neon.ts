@@ -1,7 +1,6 @@
 // Le néon « RED ROOM » au-dessus de la porte : sept lettres de verre, sales, dont certaines meurent.
 import * as THREE from 'three';
 import { tache, v, type P3 } from './cuisson';
-import { son } from './son';
 
 /** Humeur de chaque lettre : luminosité quand elle tient, et envie de lâcher. */
 const LETTRES = [{ f: 1, r: 0.05 }, { f: 0.94, r: 0.03 }, { f: 1, r: 0.04 }, { f: 0.97, r: 0.03 }, { f: 0.34, r: 0.75 }, { f: 1, r: 0.05 }, { f: 0.86, r: 0.22 }];
@@ -48,7 +47,7 @@ export class Neon {
   animer(t: number, dt: number): void {
     // de temps en temps, tout le transformateur saute
     this.panne -= dt;
-    if (this.panne < 0) { this.panne = 2.5 + Math.random() * 7; this.noir = 0.12 + Math.random() * (Math.random() < 0.25 ? 1.1 : 0.3); if (this.groupe.visible) son.neon(); }
+    if (this.panne < 0) { this.panne = 2.5 + Math.random() * 7; this.noir = 0.12 + Math.random() * (Math.random() < 0.25 ? 1.1 : 0.3); }
     this.noir = Math.max(0, this.noir - dt);
     const coupe = this.noir > 0 ? (Math.sin(t * 61) > 0.55 ? 0.6 : 0.03) : 1;
     let somme = 0;

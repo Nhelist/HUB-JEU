@@ -223,7 +223,7 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
     const i = this.invites.get(s); if (!i || !i.crane.visible) return;
     const o = this.tete(s); i.crane.visible = false; i.moignon.visible = true;
     if (!bruyant) return;
-    i.saigne = 5; i.choc = 1; son.eclater(); this.regie.trembler(0.02);
+    i.saigne = 5; i.choc = 1; this.regie.trembler(0.02);
     for (let k = 0; k < 70; k++) this.particule(o.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.22, (Math.random() - 0.5) * 0.16)), new THREE.Vector3((Math.random() - 0.5) * 2.6, Math.random() * 2.4 - 0.2, (Math.random() - 0.5) * 2.6), true);
   }
   /** Éliminé : la lumière tombe, quelque chose passe, et quand elle revient il n'a plus de tête. Puis il s'affaisse. */

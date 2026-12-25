@@ -404,7 +404,7 @@ function roder(dt: number): void {
   absence = 40 + Math.random() * 55;
   const { table: [tx, ty], cave: { zc, yf } } = lieu.plan, cote = Math.random() < 0.5 ? -1 : 1, { malaise } = regie, c = lieu.courant;
   void (async () => {
-    regie.malaise = 1; son.murmure(); son.gresiller();
+    regie.malaise = 1;
     for (const f of [0.6, 0.15, 0.5, 0]) { c.cave = f; await regie.attendre(0.09); }
     await regie.attendre(0.5); lieu.devant = 1;              // tout le monde s'est tourné vers toi
     lieu.invite.position.copy(v(tx + cote * 1.95, Math.min(ty + 1.7, yf - 0.6), zc)); lieu.invite.rotation.y = -cote * 0.55; lieu.invite.visible = Math.random() < 0.7;
@@ -468,14 +468,14 @@ async function demarrer(): Promise<void> {
   addEventListener('keydown', e => { if (e.key === 'Escape') ui.echap(); else clavier?.(e); });
 
   relancer();
-  entree.classList.add('allume'); charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;
+  entree.classList.add('allume'); charge.hidden = true; entrer.hidden = false;
   const code = /^#(\d{4})$/.exec(location.hash)?.[1] ?? null; if (code) { entrer.textContent = 'On t’attend. Entrer'; history.replaceState(null, '', location.pathname + location.search); }
   entrer.onclick = () => {
     entrer.onclick = null;
     reveiller(); ambiance(1, 0);
     entree.classList.add('partie'); window.setTimeout(() => { entree.hidden = true; }, 1300);
     void scene(async () => {
-      await regie.attendre(0.5); son.levier(); son.gresiller();
+      await regie.attendre(0.5);
       for (const f of [0.7, 0, 0.9, 0.2, 1]) { lieu.courant.rue = f; await regie.attendre(0.08); }
       void regie.animer(2.4, k => { lieu.nuit = 0.06 + 0.94 * k; });
       const place = await retrouver({ nouvelle: entendre, lien: coupure });

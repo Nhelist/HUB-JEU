@@ -10,7 +10,27 @@ Tout est dans ce dépôt : le site et le petit serveur qui relie les joueurs for
 
 512 Mo de mémoire suffisent pour commencer.
 
-## Méthode 1 : un hébergeur relié à GitHub
+## Coolify (méthode prévue)
+
+Le `Dockerfile` à la racine contient tout. Dans Coolify :
+
+1. **+ New**, puis choisir le dépôt GitHub `Nhelist/HUB-JEU`. S'il est privé, passer par la GitHub App de Coolify.
+2. Branche : celle où se trouve le jeu.
+3. Remplir ces champs :
+
+| Champ | Valeur |
+| --- | --- |
+| Build pack | `Dockerfile` |
+| Base Directory | `/` |
+| Dockerfile Location | `/Dockerfile` |
+| Ports Exposes | `8080` |
+
+4. Donner le nom de domaine en `https://…` : Coolify s'occupe du certificat et laisse passer les WebSockets.
+5. **Deploy**. La première construction prend quelques minutes.
+
+Aucune variable d'environnement ni stockage n'est à ajouter. Le `Dockerfile` contient déjà son contrôle de santé (**Healthcheck**) : laisser celui de Coolify éteint, ou l'allumer avec le chemin `/enligne.json` et le port `8080`. Ne pas augmenter le nombre d'exemplaires (replicas) : les parties vivent dans la mémoire d'un seul.
+
+## Autre choix : un hébergeur relié à GitHub, sans Docker
 
 Choisir la branche où se trouve le jeu, laisser le dossier racine vide, puis remplir :
 
@@ -22,7 +42,7 @@ Choisir la branche où se trouve le jeu, laisser le dossier racine vide, puis re
 
 Le port est donné par l'hébergeur dans la variable `PORT` : il n'y a rien à faire.
 
-## Méthode 2 : Docker, sur n'importe quel serveur
+## Autre choix : Docker à la main
 
 Depuis la racine du dépôt :
 

@@ -76,7 +76,7 @@ main.occupe #chat { pointer-events: none; }
 #entree.seuil { place-content: end center; gap: 14px; padding: 24px 24px max(6vh, 26px); background: none; text-shadow: 0 0 6px #000, 0 0 16px #000; }
 #entree.seuil::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #020101; transition: opacity 2.6s .2s; }
 #entree.seuil.allume::before { opacity: 0; }
-#entree.seuil #charge { color: #8f3a2b; } #entree.seuil .petit { opacity: .6; max-width: none; }
+#entree.seuil #charge { color: #8f3a2b; }
 #entree.seuil #entrer { min-width: 190px; min-height: 56px; padding: 10px 26px 4px; font-size: 30px; color: #e8442c; letter-spacing: .08em; text-shadow: 0 0 9px rgba(255, 40, 16, .55), 0 0 2px #000; transition: color .2s, text-shadow .2s, letter-spacing .5s; }
 #entree.seuil #entrer:hover, #entree.seuil #entrer:focus-visible { color: #ff9d84; letter-spacing: .13em; text-shadow: 0 0 16px rgba(255, 50, 20, .9), 0 0 2px #000; }
 #entree.regles { display: block; padding: 0; background: #020202; overflow: hidden; text-align: left; }
