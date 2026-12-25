@@ -216,15 +216,17 @@ for x, y, n in ((-1.5, YC + 2.4, 9), (-1.25, YC + 3.3, 14), (2.75, YC + 3.1, 12)
 for z in (1.15, 1.6): bloc((XG + .16, YC + 2.6, ZC + z), (.28, 1.6, .03), BOIS, K)
 for i in range(11): y = YC + 1.9 + (i % 6) * .27; z = ZC + (1.165 if i < 6 else 1.615); h = rg.uniform(.12, .22); tube((XG + .16, y, z), (XG + .16, y, z + h), rg.uniform(.04, .065), [TOUCHE, NOIR, BENNE, PORTE][i % 4], K); tube((XG + .16, y, z + h), (XG + .16, y, z + h + .02), .045, FER, K)
 bloc((.9, YC + 1.1, ZC + .004), (.34, .34, .02), FER, K); sac(2.75, YC + .6, .36, K, ZC + .22, 12); sac(2.45, YC + 1.15, .28, K, ZC + .17, 13)
-# portes des jeux, et au-dessus de chacune son enseigne lumineuse
-JEUX = (('saignee', BOIS, BOIS, (1, .06, .03)), ('doigts', PORTE, FER, (1, .22, .04)), ('chevrotine', TOLE, FER, (1, .46, .08)), ('puits', BENNE, FER, (.30, 1, .22)))
-ZE = 2.33                                # hauteur des enseignes
-for n, (p, (nom, m_, b_, _)) in enumerate(zip(PORTES, JEUX)):
+# portes des jeux, et au-dessus de chacune un vieil écran qui montre le jeu (l'image est dessinée par le navigateur)
+JEUX = ((BOIS, BOIS), (PORTE, FER), (TOLE, FER), (BENNE, FER)); PHOSPHORE = (.50, .92, .36); ECRANS = []
+ZE = 2.33                                # hauteur des écrans
+for n, (p, (m_, b_)) in enumerate(zip(PORTES, JEUX)):
     g = f'porteJeu{n}'; e = f'enseigne{n}'
     bloc((p, YF + .03, ZC + hp_ / 2), (lp_ - .02, .05, hp_ - .02), m_, g)
     for z in (.45, 1.15, 1.75): bloc((p, YF - .002, ZC + z), (lp_ - .12, .025, .10), b_, g)
     boule((p + .37, YF - .05, ZC + 1.0), .032, FER, g); tube((p + .37, YF, ZC + 1.0), (p + .37, YF - .05, ZC + 1.0), .013, FER, g, 10)
-    bloc((p, YF - .09, ZC + ZE), (1.0, .13, .39), TOLE, e, bis=.02); panneau((p, YF - .158, ZC + ZE), .94, .34, f'l_{nom}.png', e, emit=2.2)
+    M_ = Matrix.Translation((p, YF - .27, ZC + ZE)) @ Matrix.Rotation((.02, -.012, .024, -.018)[n], 4, 'Y') @ Matrix.Rotation(.13, 4, 'X') @ Matrix.Diagonal((.80, .34, .40, 1)) @ Matrix.Translation((.05, -1.6, -1.33))
+    sculpture('tv', TELE, e, M_, .07); ECRANS.append([list(l_) for l_ in M_])
+    for s in (-1, 1): tube((p + s * .34, YF, ZC + ZE + .10), (p + s * .34, YF - .20, ZC + ZE + .10), .014, FER, e, 8)      # équerres
 V_ = 'alcove'; PA = PORTES[1]            # derrière la deuxième porte, il y a quelqu'un
 for s in (-1, 1): bloc((PA + s * .55, YF + 1.3, ZC + 1.3), (.1, 2.4, 2.8), BETON, V_)
 bloc((PA, YF + 1.3, ZC - .05), (1.1, 2.4, .1), BETON, V_); bloc((PA, YF + 1.3, ZC + 2.6), (1.1, 2.4, .1), BETON, V_); bloc((PA, YF + 2.45, ZC + 1.3), (1.1, .05, 2.8), BETON, V_)
@@ -240,8 +242,8 @@ lumiere('fond', 'SPOT', (.7, -13.5, 4.6), 900, (1, .55, .20), .25, (-.3, -2.5, .
 lumiere('fond', 'AREA', (fx, .7, fz), 4, (1, .6, .2), .5, (fx, -2, fz - 1))
 lumiere('fond', 'AREA', (PX, YC - .1, ZC + 1.4), 5, (1, .10, .04), .9, (PX, 2.5, -1.2))
 lumiere('fond', 'AREA', (tx - .03, ty - .24, tz + .20), 3, (.40, 1, .32), .24, (tx - .1, ty - 2, tz))
-lumiere('fond', 'AREA', (PA, YF + .35, ZC + 1.9), 34, (1, .04, .015), .7, (PA, YF + 1.9, ZC + .9)); LENS = [(p, YF - .24, ZC + ZE) for p in PORTES]
-for (x, y, z), j_ in zip(LENS, JEUX): lumiere('fond', 'POINT', (x, y - .06, z - .24), 5, j_[3], .10)
+lumiere('fond', 'AREA', (PA, YF + .35, ZC + 1.9), 34, (1, .04, .015), .7, (PA, YF + 1.9, ZC + .9)); LENS = [(p, YF - .34, ZC + ZE) for p in PORTES]
+for x, y, z in LENS: lumiere('fond', 'AREA', (x, y - .10, z - .06), 5.5, PHOSPHORE, .30, (x, y - .62, z - 1))
 lumiere('fond', 'AREA', (0, YC + 1.0, ZC + 2.3), 16, (.55, .75, .55), 2.5, (0, YC + 3.6, ZC + .5))
 VUES = {  # nom -> position, cible
     'rue': ((.0, -7.2, 1.62), (.12, 0, 1.95)), 'porte': ((PX - .03, -1.5, 1.60), (PX, 0, 1.55)), 'digicode': ((XK - .05, -.95, 1.46), (XK, 0, ZK + .02)), 'armoire': ((XA + .05, -.95, 1.46), (XA, 0, ZA + .04)),
@@ -255,7 +257,7 @@ TAILLES = dict(rueG=(2048, 1208), rueD=(2048, 1208), rueF=(2048, 3277), rueS=(10
                **{f'enseigne{i}': (1024, 1024) for i in range(4)}, **{f'porteJeu{i}': (1024, 1024) for i in range(4)}, **{f'invite{i}': (1024, 1024) for i in range(3)})
 VUE = dict(digicode='digicode', armoire='armoire', levier='armoire', porte='porte', volet='porte', escG='escalier', escD='escalier', escalier='escalier', porteJeu1='fond', alcove='fond')
 for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith('rue') or g == 'enseigne' else 'cave')
-PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), enseignes=LENS, couleurs=[j_[3] for j_ in JEUX], tele=[list(r) for r in TV], table=TABLE, chaises=CHAISES, portes=PORTES, alcove=1, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
+PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), enseignes=LENS, ecrans=ECRANS, tele=[list(r) for r in TV], table=TABLE, chaises=CHAISES, portes=PORTES, alcove=1, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
 
 MOBILES = ['chaise0', *[f'invite{i}' for i in range(3)]]      # ce qui apparaît ou disparaît ne laisse pas d'ombre
 

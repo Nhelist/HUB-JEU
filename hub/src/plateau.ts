@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { chargerDecor, image, parMatrice, tache, v, verre, type P3 } from './cuisson';
 import { Ecran } from './ecrans';
-import type { Regie } from './regie';
+import { doux, type Regie } from './regie';
 import { son } from './son';
 
 export interface PlanCommun { lampe: P3; oeil: [number, number, number, number]; compteur: number[][]; ecran: number[][]; vues: Record<string, [P3, P3]> }
 /** Un objet qui se déplace, avec son ombre posée sur la table. */
-export interface Morceau { o: THREE.Object3D; ombre: THREE.Mesh }
+export interface Morceau { o: THREE.Object3D; ombre: THREE.Mesh; /** Numéro du dernier déplacement : un nouveau remplace celui en cours. */ vol?: number }
 
 export const HAUT = new THREE.Vector3(0, 1, 0);
 /** Les morceaux du croupier qui bougent. */
@@ -53,6 +53,10 @@ export class Plateau<Plan extends PlanCommun> {
   private tacheOmbre!: THREE.Texture;
   private clin = 2;
   private readonly regard = new THREE.Vector3();
+  /** Objets que l'on survole : ils se soulèvent et se reposent en douceur. */
+  private readonly leves = new Map<Morceau, { sol: number; but: number }>();
+  /** Vitesse à laquelle ses mains suivent : vives quand elles portent quelque chose. */
+  protected prise = 7;
 
   constructor(protected readonly regie: Regie) {}
 
@@ -122,16 +126,35 @@ export class Plateau<Plan extends PlanCommun> {
     return { o, ombre };
   }
   protected placer(m: Morceau, p: THREE.Vector3): void { m.o.position.copy(p); m.ombre.position.set(p.x, 0.0035, p.z); }
-  protected retirer(m: Morceau): void { m.o.removeFromParent(); m.ombre.removeFromParent(); }
-  protected async voler(m: Morceau, vers: THREE.Vector3, duree: number, bosse = 0.12, tourne = 0): Promise<void> {
-    const de = m.o.position.clone(), r = m.o.rotation.y;
+  protected retirer(m: Morceau): void { this.leves.delete(m); m.o.removeFromParent(); m.ombre.removeFromParent(); }
+  /** Déplace une pièce. Lancée vers la table, elle retombe avec son poids ; sinon, une main la porte. */
+  protected async voler(m: Morceau, vers: THREE.Vector3, duree: number, bosse = 0.12, tourne = 0, lancee = true): Promise<void> {
+    const de = m.o.position.clone(), r = m.o.rotation.y, n = m.vol = (m.vol ?? 0) + 1, pose = lancee && vers.y < 0.06, chute = pose && !bosse && de.y - vers.y > 0.1;
+    this.leves.delete(m);
     await this.regie.animer(duree, k => {
-      const s = k * k * (3 - 2 * k);
-      m.o.position.lerpVectors(de, vers, s); m.o.position.y += Math.sin(Math.PI * s) * bosse; m.o.rotation.y = r + tourne * s;
-      const h = m.o.position.y;
-      m.ombre.position.x = m.o.position.x; m.ombre.position.z = m.o.position.z;
-      (m.ombre.material as THREE.MeshBasicMaterial).opacity = OMBRE * Math.max(0, 1 - h * 5);
+      if (m.vol !== n) return;
+      const s = chute ? k * k : pose && bosse ? 1 - (1 - k) ** 1.35 : doux(k), t = pose ? 4 * k * (1 - k) : Math.sin(Math.PI * s);
+      m.o.position.lerpVectors(de, vers, s); if (pose && bosse) m.o.position.y = de.y + (vers.y - de.y) * k;
+      m.o.position.y += t * bosse; m.o.rotation.y = r + tourne * s;
+      this.ombrer(m);
     });
+    const saut = Math.min(0.016, chute ? 0.012 : bosse * 0.1);
+    if (pose && saut > 0.004) void this.regie.animer(0.16, k => { if (m.vol === n && !this.leves.has(m)) m.o.position.y = vers.y + saut * 4 * k * (1 - k); });
+  }
+  private ombrer(m: Morceau): void {
+    m.ombre.position.x = m.o.position.x; m.ombre.position.z = m.o.position.z;
+    (m.ombre.material as THREE.MeshBasicMaterial).opacity = OMBRE * Math.max(0, 1 - m.o.position.y * 5);
+  }
+  /** Survol d'un objet posé : 1 le soulève, 0 le repose. */
+  protected lever(m: Morceau, haut: boolean): void {
+    const l = this.leves.get(m);
+    if (l) l.but = l.sol + (haut ? 0.035 : 0); else if (haut) this.leves.set(m, { sol: m.o.position.y, but: m.o.position.y + 0.035 });
+  }
+  /** L'objet a servi : celui qui le tient le range hors de vue. */
+  protected async empocher(m: Morceau, lui: boolean): Promise<void> {
+    const e = m.o.scale.x;
+    await Promise.all([this.voler(m, lui ? v(0.22, 0.95, 0.10) : v(0.20, -1.45, 0.12), 0.42, 0.02), this.regie.animer(0.42, k => { m.o.scale.setScalar(e * (1 - Math.max(0, k - 0.7) / 0.3 * 0.98)); })]);
+    this.retirer(m);
   }
 
   protected particule(p: THREE.Vector3, vit: THREE.Vector3, sang: boolean): void {
@@ -143,14 +166,15 @@ export class Plateau<Plan extends PlanCommun> {
     const o = this.oeilMonde();
     for (let i = 0; i < 26; i++) this.particule(o, new THREE.Vector3((Math.random() - 0.5) * 1.6, Math.random() * 1.5, (Math.random() - 0.3) * 1.4), true);
     this.vitre.visible = true; son.gresiller();
-    await this.regie.animer(0.16, k => { this.tete.rotation.x = -0.75 * k; this.tete.position.z = -1.0 - 0.10 * k; });
-    if (mortel) { await this.regie.animer(0.9, k => { this.tete.rotation.x = -0.75 + 1.5 * k * k; this.vitre.material.uniforms['neige'].value = 1 - 0.95 * k; }); return; }
-    await this.regie.attendre(0.7);
+    // le choc est sec, puis la tête balance au bout du cou
+    await this.regie.animer(0.75, k => { const s = 1 - Math.exp(-11 * k) * Math.cos(13 * k); this.tete.rotation.x = -0.75 * s; this.tete.position.z = -1.0 - 0.10 * s; });
+    if (mortel) { await this.regie.animer(0.9, k => { const c = k < 0.62 ? (k / 0.62) ** 2 : 1 - 0.10 * Math.sin((k - 0.62) / 0.38 * Math.PI); this.tete.rotation.x = -0.75 + 1.5 * c; this.vitre.material.uniforms['neige'].value = 1 - 0.95 * k; }); return; }
+    await this.regie.attendre(0.15);
     await this.revenir();
   }
   async revenir(): Promise<void> {
     const r = this.tete.rotation.x, z = this.tete.position.z; son.tele();
-    await this.regie.animer(0.8, k => { const s = k * k * (3 - 2 * k); this.tete.rotation.x = r * (1 - s); this.tete.position.z = z + (-1.0 - z) * s; this.vitre.visible = Math.random() > k; });
+    await this.regie.animer(0.8, k => { const s = doux(k); this.tete.rotation.x = r * (1 - s); this.tete.position.z = z + (-1.0 - z) * s; this.vitre.visible = Math.random() > k; });
     this.vitre.visible = false; this.vitre.material.uniforms['neige'].value = 1;
   }
 
@@ -170,10 +194,15 @@ export class Plateau<Plan extends PlanCommun> {
       if (f.vie <= 0) { f.s.removeFromParent(); this.fumees.splice(i, 1); }
     }
 
+    for (const [m, l] of this.leves) {
+      m.o.position.y += (l.but - m.o.position.y) * (1 - Math.exp(-dt * 14)); this.ombrer(m);
+      if (l.but === l.sol && Math.abs(m.o.position.y - l.sol) < 0.0004) { m.o.position.y = l.sol; this.leves.delete(m); }
+    }
+
     // mains : elles suivent le fusil quand il le tient, au bout de bras trop longs
     for (const [i, m] of this.mains.entries()) {
       // main levée : les doigts se tendent vers l'avant et le poignet retombe dans la manche
-      const suivi = 1 - Math.exp(-dt * 7);
+      const suivi = 1 - Math.exp(-dt * (m.but ? this.prise : 7));
       m.g.rotation.x += ((m.but ? this.pente : 0) - m.g.rotation.x) * suivi;
       const but = m.but ? m.but.clone().sub(m.prise.clone().applyEuler(m.g.rotation)) : m.base;
       m.g.position.lerp(but, suivi);
@@ -192,6 +221,6 @@ export class Plateau<Plan extends PlanCommun> {
     this.oeil.lookAt(this.regard);
     this.clin -= dt; if (this.clin < -0.13) this.clin = 1.5 + Math.random() * 4;
     this.objets['paupiere'].visible = this.clin < 0 || this.paupiereFermee > 0;
-    if (!this.vitre.visible) { this.tete.rotation.z = Math.sin(t * 0.55) * 0.018; this.tete.rotation.y = -this.regard.x * 0.10; }
+    if (!this.vitre.visible) { const s = 1 - Math.exp(-dt * 6); this.tete.rotation.z += (Math.sin(t * 0.55) * 0.018 - this.tete.rotation.z) * s; this.tete.rotation.y += (-this.regard.x * 0.10 - this.tete.rotation.y) * s; }
   }
 }

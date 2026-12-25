@@ -1,6 +1,7 @@
 // Ce qui est posé par-dessus l'image : phrases, zones cliquables sur les objets, bouton de retour.
 import { Vector3 } from 'three';
 import { v, type P3 } from './cuisson';
+import { Menu } from './menu';
 import type { Regie } from './regie';
 
 /** Un objet du décor sur lequel on peut cliquer : une boîte (centre, taille) dans la scène. */
@@ -16,6 +17,7 @@ export const $ = <T extends HTMLElement>(q: string): T => document.querySelector
 export class Interface {
   occupe = false;
   private readonly jeu = $('#jeu');
+  readonly menu = new Menu(this.jeu);
   private readonly zone = $('#objets');
   private readonly replique = $('#replique');
   private readonly retour = $<HTMLButtonElement>('#retour');
@@ -81,6 +83,7 @@ export class Interface {
 
   /** Échap = bouton de retour. */
   echap(): boolean {
+    if (this.menu.ouvert) { this.menu.montrer(false); return true; }
     if (this.occupe || this.retour.hidden) return false;
     this.retour.click();
     return true;

@@ -96,7 +96,7 @@ export class Table extends Plateau<PlanDoigts> {
   /** Les deux gobelets secouent leurs dés ; celui du joueur se lève. */
   async lancer(valeurs: Record<Camp, readonly number[]>): Promise<void> {
     for (const c of CAMPS) this.des[c].splice(0).forEach(m => this.retirer(m));
-    await Promise.all(CAMPS.map(c => this.voler(this.gobelets[c], v(...CENTRE[c], 0), 0.35, 0.10)));
+    await Promise.all(CAMPS.map(c => this.voler(this.gobelets[c], v(...CENTRE[c], 0), 0.42, 0.10, 0, false)));
     son.gobelet();
     await this.regie.animer(1.05, k => { for (const [j, c] of CAMPS.entries()) { const g = this.gobelets[c].o, a = Math.sin(Math.PI * k); g.rotation.z = Math.sin(k * 44 + j) * 0.16 * a; g.position.x = CENTRE[c][0] + Math.sin(k * 38 + j * 2) * 0.035 * a; g.position.y = Math.abs(Math.sin(k * 30)) * 0.02 * a; } });
     son.poser();
@@ -105,7 +105,7 @@ export class Table extends Plateau<PlanDoigts> {
   async decouvrir(c: Camp): Promise<void> {
     const l = this.des[c]; for (const m of l) m.o.visible = m.ombre.visible = true;
     son.de();
-    await Promise.all([this.voler(this.gobelets[c], v(...COTE[c], 0), 0.5, 0.16), ...l.map((m, i) => this.voler(m, this.placeDe(c, i, l.length), 0.35, 0.01, (Math.random() - 0.5) * 0.3))]);
+    await Promise.all([this.voler(this.gobelets[c], v(...COTE[c], 0), 0.55, 0.16, 0, false), ...l.map((m, i) => this.voler(m, this.placeDe(c, i, l.length), 0.35, 0.01, (Math.random() - 0.5) * 0.3))]);
   }
   /** Les bons dés sautent un par un. */
   async compter(face: number, un: (n: number) => void): Promise<void> {
@@ -135,8 +135,8 @@ export class Table extends Plateau<PlanDoigts> {
     son.hacher(); choc();
     for (let i = 0; i < 12; i++) this.particule(m.o.position, new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 0.7, (Math.random() - 0.5) * 0.7), true);
     void this.voler(m, m.o.position.clone().add(v((Math.random() - 0.3) * 0.5, c === 'joueur' ? -0.5 : 0.7, -0.1)), 0.6, 0.28, 8).then(() => this.retirer(m));
-    await this.regie.attendre(0.6);
-    await this.regie.animer(0.6, k => { const s = k * k * (3 - 2 * k); h.position.lerpVectors(but, base, s); h.position.y += Math.sin(Math.PI * s) * 0.22; h.rotation.y = r - 0.35 * (1 - s); });
+    await this.regie.animer(0.6, k => { h.rotation.z = 0.05 * Math.exp(-7 * k) * Math.sin(45 * k); });      // la lame vibre dans le bois
+    await this.regie.animer(0.7, k => { const s = k * k * (3 - 2 * k); h.position.lerpVectors(but, base, s); h.position.y += Math.sin(Math.PI * s) * 0.22; h.rotation.y = r - 0.35 * (1 - s); });
     son.poser(); ombre.visible = true;
   }
   async recoudre(c: Camp): Promise<void> {

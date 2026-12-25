@@ -60,7 +60,7 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   };
   const boucle = (ms: number): void => {
     if (!tourne) return;
-    const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms;
+    const dt = Math.min(0.1, Math.max(0, ms - avant) / 1000); avant = ms;
     avancer(dt);
     if (regie.surveiller(dt)) regie.tailler(innerWidth, innerHeight);
     requestAnimationFrame(boucle);

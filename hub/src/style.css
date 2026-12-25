@@ -31,6 +31,21 @@ main.occupe #objets, main.occupe #retour { visibility: hidden; }
 main.assis #retour { left: 6px; transform: none; }          /* à table, la télé occupe le milieu */
 #retour:hover { color: #fff3cf; }
 
+/* petit menu, en haut à gauche */
+#menu { position: absolute; left: 10px; top: 10px; z-index: 2; text-shadow: 0 0 5px #000; }
+#menu .ouvrir { display: grid; place-content: center; width: 44px; height: 44px; opacity: .7; }
+#menu .ouvrir:hover, #menu .ouvrir[aria-expanded=true] { opacity: 1; }
+#menu .ouvrir i { width: 22px; height: 16px; border-block: 2px solid var(--fort); background: linear-gradient(var(--fort), var(--fort)) center / 100% 2px no-repeat; filter: drop-shadow(0 0 3px #000); }
+#reglages { width: min(310px, calc(100vw - 20px)); padding: 10px 16px; background: rgba(5, 6, 4, .92); border: 1px solid #2c2f20; font-size: 17px; }
+#reglages button, #reglages label { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 46px; text-align: left; }
+#reglages button:hover { color: #fff3cf; }
+#reglages button i { flex: none; width: 42px; height: 20px; border: 1px solid #55553c; background: linear-gradient(#55553c, #55553c) 2px center / 16px 14px no-repeat; transition: background-position .15s; }
+#reglages button[aria-checked=true] i { border-color: #86ab6c; background-image: linear-gradient(#a9d68a, #a9d68a); background-position: 22px center; }
+#reglages input { appearance: none; flex: 1; min-width: 0; height: 30px; margin: 0; background: linear-gradient(90deg, #86ab6c var(--v), #34362a var(--v)) center / 100% 3px no-repeat; cursor: pointer; }
+#reglages input::-webkit-slider-thumb { appearance: none; width: 12px; height: 22px; background: #a9d68a; }
+#reglages input::-moz-range-thumb { width: 12px; height: 22px; border: 0; border-radius: 0; background: #a9d68a; }
+@media (max-width: 720px) { #replique { width: calc(100vw - 112px); padding-inline: 6px; } }
+
 #question { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); width: min(88vw, 420px); text-align: center; font-size: 24px; color: var(--fort); text-shadow: 0 0 6px #000, 0 0 16px #000; }
 #question span { display: flex; gap: 14px; margin-top: 12px; }
 #question input { flex: 1; min-width: 0; height: 48px; padding: 6px 10px 0; text-align: center; background: rgba(3, 3, 2, .72); border: 0; border-bottom: 2px solid var(--rouge); border-radius: 0; color: #fff3cf; }

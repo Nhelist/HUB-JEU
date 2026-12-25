@@ -6,7 +6,10 @@ import { v, type P3 } from './cuisson';
 
 export interface Trajet { par: P3[]; vers: P3[]; duree: number; marche?: boolean }
 
-const doux = (t: number) => t * t * (3 - 2 * t);
+/** Part et arrive en douceur, sans à-coup. */
+export const doux = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+/** Allure de marche : on prend son élan, on garde le pas, on ralentit. */
+const allure = (t: number, r = 0.24): number => (t < r ? t * t / (2 * r * (1 - r)) : t > 1 - r ? 1 - (1 - t) ** 2 / (2 * r * (1 - r)) : (t - r / 2) / (1 - r));
 
 export class Regie {
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.03, 40);
@@ -23,6 +26,18 @@ export class Regie {
   private readonly suivi = new THREE.Vector2();
   private secousse = 0;
   private balancement = 0;
+  /** Force du balancement des pas, de 0 (arrêté) à 1. */
+  private elan = 0;
+  private pas = 0;
+  /** Ce que la caméra montre vraiment : elle suit `position` et `cible` avec un peu de retard, comme une tête. */
+  private readonly tete = new THREE.Vector3();
+  private readonly regard = new THREE.Quaternion();
+  private readonly voulu = new THREE.Quaternion();
+  private readonly viseur = new THREE.Matrix4();
+  private readonly recul = new THREE.Vector3();
+  private coupe = true;
+  private readonly ampleur = new THREE.Vector2(0.17, 0.10);
+  private retrait = 0;
   private taches: ((dt: number) => boolean)[] = [];
   private readonly toile: THREE.WebGLRenderTarget;
   private readonly ecran: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -73,7 +88,7 @@ export class Regie {
     this.camera.aspect = l / h;
   }
 
-  poser(p: P3, c: P3): void { this.position.copy(v(...p)); this.cible.copy(v(...c)); }
+  poser(p: P3, c: P3): void { this.position.copy(v(...p)); this.cible.copy(v(...c)); this.coupe = true; }
 
   /** Lance une animation : f reçoit l'avancement de 0 à 1. */
   animer(duree: number, f: (k: number) => void): Promise<void> {
@@ -90,7 +105,7 @@ export class Regie {
     const champ0 = this.champ;
     if (!reglages.secousses) {
       await this.fondu(1, 0.3);
-      this.position.copy(v(...par.at(-1)!)); this.cible.copy(v(...vers.at(-1)!)); this.champ = champ; surTrajet?.(1);
+      this.position.copy(v(...par.at(-1)!)); this.cible.copy(v(...vers.at(-1)!)); this.champ = champ; this.coupe = true; surTrajet?.(1);
       await this.fondu(0, 0.4);
       return;
     }
@@ -99,10 +114,10 @@ export class Regie {
     const longueur = a.getLength(), nbPas = Math.max(1, Math.round(longueur / 0.62));
     let dernier = 0;
     await this.animer(duree, k => {
-      const s = doux(k);
+      const s = marche ? allure(k) : doux(k);
       a.getPointAt(s, this.position); b.getPoint(s, this.cible); this.champ = champ0 + (champ - champ0) * s;
       if (marche) {
-        const q = s * nbPas; this.balancement = q * Math.PI;
+        const q = s * nbPas; this.balancement = q * Math.PI; this.pas = k < 1 ? 1 : 0;
         if (Math.floor(q) > dernier && k < 0.99) { dernier = Math.floor(q); son.pas(); }
       }
       surTrajet?.(k);
@@ -112,18 +127,25 @@ export class Regie {
   trembler(force: number): void { if (reglages.secousses) this.secousse = force; }
 
   image(scene: THREE.Scene, t: number, dt: number): void {
-    this.taches = this.taches.filter(f => !f(dt));
+    // une animation peut en lancer une autre : celle-ci s'ajoute à la liste neuve, sans se perdre
+    const encours = this.taches; this.taches = [];
+    const reste = encours.filter(f => !f(dt)); this.taches = [...reste, ...this.taches];
     this.suivi.lerp(this.pointeur, 1 - Math.exp(-dt * 5));
     this.secousse *= Math.exp(-dt * 6);
-    const c = this.camera, bouge = reglages.secousses ? 1 : 0;
+    const c = this.camera, bouge = reglages.secousses ? 1 : 0, suit = (x: number) => (this.coupe ? 1 : 1 - Math.exp(-dt * x));
     const vert = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this.champ) / 2) / c.aspect) * THREE.MathUtils.RAD2DEG;
     c.fov = THREE.MathUtils.clamp(vert, 50, 90); c.updateProjectionMatrix();
-    c.position.copy(this.position);
-    if (this.recule && vert > 90) c.position.lerp(this.cible, 1 - Math.tan(THREE.MathUtils.degToRad(vert) / 2));
-    c.position.y += bouge * (Math.abs(Math.sin(this.balancement)) * 0.035 + Math.sin(t * 1.1) * 0.006);
-    c.lookAt(this.cible);
-    c.rotateY(-this.suivi.x * (this.grosPlan ? 0.05 : c.aspect < 1 ? 0.42 : 0.17)); c.rotateX(this.suivi.y * (this.grosPlan ? 0.04 : 0.10));
-    c.rotateZ(bouge * (Math.sin(this.balancement) * 0.006 + Math.sin(t * 0.7) * 0.002));
+    this.elan += (this.pas - this.elan) * suit(4);
+    this.tete.lerp(this.position, suit(13));
+    this.regard.slerp(this.voulu.setFromRotationMatrix(this.viseur.lookAt(this.position, this.cible, c.up)), suit(9));
+    this.retrait += ((this.recule && vert > 90 ? 1 - Math.tan(THREE.MathUtils.degToRad(vert) / 2) : 0) - this.retrait) * suit(5);
+    this.ampleur.x += ((this.grosPlan ? 0.05 : c.aspect < 1 ? 0.42 : 0.17) - this.ampleur.x) * suit(3); this.ampleur.y += ((this.grosPlan ? 0.04 : 0.10) - this.ampleur.y) * suit(3);
+    this.coupe = false;
+    c.position.copy(this.tete).addScaledVector(this.recul.subVectors(this.cible, this.position), this.retrait);
+    c.position.y += bouge * ((0.5 - 0.5 * Math.cos(this.balancement * 2)) * 0.034 * this.elan + Math.sin(t * 1.1) * 0.006);
+    c.quaternion.copy(this.regard);
+    c.rotateY(-this.suivi.x * this.ampleur.x); c.rotateX(this.suivi.y * this.ampleur.y);
+    c.rotateZ(bouge * (Math.sin(this.balancement) * 0.006 * this.elan + Math.sin(t * 0.7) * 0.002));
     if (this.secousse > 0.001) { c.rotateX(Math.sin(t * 71) * this.secousse); c.rotateY(Math.sin(t * 57) * this.secousse); }
     c.updateMatrixWorld();
     const u = this.ecran.material.uniforms;

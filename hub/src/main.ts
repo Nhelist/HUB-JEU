@@ -3,7 +3,7 @@ import { v, type P3 } from './cuisson';
 import { $, Interface, type Objet } from './interface';
 import { Lieu } from './lieu';
 import { Regie } from './regie';
-import { basculer, garderNom, nomGarde, reglages, type Cle } from './reglages';
+import { basculer, garderNom, nomGarde, reglages, relire, type Cle } from './reglages';
 import { creerRoom, rejoindreRoom, type Room } from './room';
 import { ambiance, pause, reveiller, son, volume } from './son';
 
@@ -49,7 +49,7 @@ async function frapper(code: string | null): Promise<void> {
   son.frapper(); regie.trembler(0.006);
   await regie.attendre(1.5);
   son.volet();
-  await regie.animer(0.28, k => { lieu.volet = k; });
+  await regie.animer(0.30, k => { lieu.volet = 1 - (1 - k) ** 3; });
   await regie.attendre(0.5);
   question.hidden = false; champNom.value = moi;
   if (matchMedia('(pointer: fine)').matches) champNom.focus();
@@ -66,7 +66,7 @@ async function frapper(code: string | null): Promise<void> {
 async function fermerJudas(): Promise<void> {
   question.hidden = true;
   son.volet();
-  await regie.animer(0.2, k => { lieu.volet = 1 - k; });
+  await regie.animer(0.2, k => { lieu.volet = 1 - k * k; });
 }
 
 async function allerDigicode(): Promise<void> {
@@ -112,10 +112,9 @@ async function allerReglages(): Promise<void> {
     nom: `Activer ${nom}`, centre: [leviers[i][0], -0.1, leviers[i][1] - 0.04], taille: [0.15, 0.14, 0.32], style: 'muet' as const, etat: () => reglages[cle],
     action: () => {
       const oui = basculer(cle);
-      if (cle === 'son') volume(oui);
+      if (cle === 'son') volume();
       son.levier();
-      const l = lieu.leviers[i], de = l.position.y;
-      void regie.animer(0.12, k => { l.position.y = de + (hauteurLevier(cle) - de) * k; });
+      ui.menu.actualiser();
       dire(`${nom[0].toUpperCase()}${nom.slice(1)} : ${oui ? 'oui' : 'non'}.`, 2200);
     },
   })), { texte: 'Reculer', action: () => void scene(reculer) });
@@ -138,8 +137,8 @@ async function descendre(code: string | null): Promise<void> {
   son.verrou(); regie.trembler(0.003);
   await regie.attendre(0.9);
   son.grincer();
-  const ouvrir = regie.animer(1.8, k => { lieu.porte.rotation.y = 1.5 * (1 - (1 - k) ** 2); });
-  await regie.attendre(0.9);
+  const ouvrir = regie.animer(2.4, k => { lieu.porte.rotation.y = 1.5 * battant(k); });
+  await regie.attendre(1.3);
   room = code ? rejoindreRoom(code, moi) : creerRoom(moi);
   lieu.tele.eteindre(); lieu.presents = room.joueurs.length - 1; lieu.assis = false;
   ambiance(0.35, 1);
@@ -149,8 +148,9 @@ async function descendre(code: string | null): Promise<void> {
   await regie.aller({ par: marche, vers: [[px, 2, 1.2], [px, 3.2, -0.2], [px, 4.6, -1.4], [px, 6.2, zc + 1.0], [tx, ty + 1, zc + 0.9], lieu.plan.vues['cave'][1]], duree: 10 }, champTable(), k => {
     if (k < 0.5 || claque) return;
     claque = true;                                          // la porte se referme toute seule derrière nous
-    lieu.porte.rotation.y = 0; son.claquer(); ambiance(0.04, 1); regie.trembler(0.012);
-    void panne('escalier');
+    ambiance(0.04, 1);
+    const de = lieu.porte.rotation.y;
+    void regie.animer(0.35, x => { lieu.porte.rotation.y = de * (1 - x * x); }).then(() => { son.claquer(); regie.trembler(0.012); void panne('escalier'); });
   });
   await ouvrir;
   lieu.porte.rotation.y = 0; asseoirJoueur(); son.poser();
@@ -159,6 +159,9 @@ async function descendre(code: string | null): Promise<void> {
 
 /** Assez large pour que les quatre enseignes tiennent sur un téléphone debout. */
 const champTable = (): number => (innerWidth < innerHeight ? 57 : 50);
+
+/** Une porte lourde : elle résiste, cède, puis finit sa course toute seule. */
+const battant = (k: number): number => { const s = k * k * (3 - 2 * k); return 0.06 * Math.min(1, k * 5) * (1 - s) + s; };
 
 /** À table : sur un écran étroit, on recule un peu plutôt que de couper les portes. */
 function asseoirJoueur(): void { lieu.assis = true; regie.recule = true; document.querySelector('main')!.classList.add('assis'); }
@@ -252,12 +255,13 @@ async function asseoir(jeu: Jeu): Promise<void> {
 async function approcher(i: number): Promise<void> {
   const { portes, table: [tx, ty], cave: { yf, zc } } = lieu.plan, x = portes[i], cote = i < 2 ? -1 : 1, z = zc + 1.6;
   poserObjets([]); dire(''); regie.recule = false;
+  let ouverture: Promise<void> | null = null;
+  const ouvrir = (): void => { son.grincer(); ouverture = regie.animer(1.9, k => { lieu.portesJeu[i].rotation.y = 1.45 * battant(k); }); };
   await regie.aller({
     par: [[tx + cote * 0.8, ty - 1.2, z], [tx + cote * 1.6, ty - 0.2, z], [tx + cote * 1.65, ty + 1.2, z], [x + cote * 0.2, yf - 1.7, z], [x + 0.06, yf - 1.35, z]],
     vers: [[x + cote * 0.6, yf, z - 0.3], [x, yf, z - 0.1], [x, yf, z], [x, yf + 1, z - 0.25]], duree: 5.6,
-  }, 44);
-  son.grincer();
-  await regie.animer(1.7, k => { lieu.portesJeu[i].rotation.y = 1.45 * (1 - (1 - k) ** 2); });
+  }, 44, k => { if (k > 0.8 && !ouverture) ouvrir(); });     // la porte s'ouvre pendant qu'on arrive
+  await ouverture;
   void regie.aller({ par: [[x, yf + 0.5, z]], vers: [[x + 0.05, yf + 2, z - 0.1]], duree: 2.2 }, 44);
   await regie.attendre(1);
   await regie.fondu(1, 1);
@@ -265,7 +269,7 @@ async function approcher(i: number): Promise<void> {
 
 async function quitterTable(): Promise<void> {
   cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null;
-  pause(false); volume(reglages.son); relancer();
+  pause(false); relire(); volume(); ui.menu.actualiser(); relancer();
   for (const p of lieu.portesJeu) p.rotation.y = 0;
   son.claquer();
   const [p, c] = lieu.plan.vues['cave'];
@@ -301,7 +305,7 @@ function avancer(dt: number): void {
 }
 function boucle(ms: number): void {
   if (!tourne) return;
-  const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms;
+  const dt = Math.min(0.1, Math.max(0, ms - avant) / 1000); avant = ms;
   avancer(dt);
   if (regie.surveiller(dt)) regie.tailler(innerWidth, innerHeight);
   requestAnimationFrame(boucle);
@@ -325,7 +329,11 @@ async function demarrer(): Promise<void> {
     charge.textContent = 'La ruelle n’a pas pu se charger. Vérifie ta connexion et recharge la page.';
     return;
   }
-  NOMS.forEach(([cle], i) => { lieu.leviers[i].position.y = hauteurLevier(cle); });
+  const abaisser = (duree: number): void => NOMS.forEach(([cle], i) => {      // les leviers suivent aussi le petit menu
+    const l = lieu.leviers[i], de = l.position.y, a = hauteurLevier(cle);
+    if (Math.abs(de - a) > 0.001) void regie.animer(duree, k => { l.position.y = de + (a - de) * k * k * (3 - 2 * k); });
+  });
+  abaisser(0.01); addEventListener('reglages', () => abaisser(0.16));
   lieu.afficheur.chiffres('');
   regie.poser([0.05, -8.7, 1.62], [0.12, 0, 1.7]); regie.champ = 34;
   regie.tailler(innerWidth, innerHeight);

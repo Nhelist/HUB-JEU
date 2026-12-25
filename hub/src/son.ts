@@ -49,7 +49,7 @@ export function reveiller(): void {
     const v = ir.getChannelData(c);
     for (let i = 0; i < v.length; i++) v[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / v.length, 3.2);
   }
-  sortie = ctx.createGain(); sortie.gain.value = reglages.son ? 0.8 : 0;
+  sortie = ctx.createGain(); sortie.gain.value = force();
   const limite = ctx.createDynamicsCompressor();
   sortie.connect(limite).connect(ctx.destination);
   echo = ctx.createConvolver(); echo.buffer = ir;
@@ -72,8 +72,11 @@ export function reveiller(): void {
   cave.connect(sortie);
 }
 
-export function volume(actif: boolean): void {
-  if (ctx) sortie.gain.setTargetAtTime(actif ? 0.8 : 0, ctx.currentTime, 0.05);
+/** Volume voulu ; au carré, pour que le curseur paraisse régulier à l'oreille. */
+const force = (): number => (reglages.son ? 0.8 * reglages.volume ** 2 : 0);
+/** Applique le volume choisi dans les réglages. */
+export function volume(): void {
+  if (ctx) sortie.gain.setTargetAtTime(force(), ctx.currentTime, 0.05);
 }
 export function ambiance(dehors: number, dedans: number): void {
   if (!ctx) return;

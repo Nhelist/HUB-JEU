@@ -4,12 +4,13 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chargerDecor, image, LUMIERE, parMatrice, tache, v, vaciller, verre, type P3 } from './cuisson';
 import { Ecran } from './ecrans';
+import { Enseigne } from './enseignes';
 
 export interface Plan {
   porte: number[]; touches: [number, number][]; digicode: [number, number]; leviers: [number, number][]; armoire: [number, number];
   lampe: P3; ampoule: P3; lampeCave: P3; tele: number[][]; table: P3; portes: number[];
-  /** Enseigne lumineuse de chaque porte, et sa couleur. */
-  enseignes: P3[]; couleurs: P3[];
+  /** L'écran au-dessus de chaque porte : où il est, et comment son image s'y pose. */
+  enseignes: P3[]; ecrans: number[][][];
   /** Les quatre chaises (x, y, tour) : la nôtre, puis celles d'en face, de gauche à droite. */
   chaises: P3[];
   /** La porte derrière laquelle quelqu'un attend. */
@@ -39,6 +40,8 @@ export class Lieu {
   readonly courant = { rue: 1, escalier: 1, cave: 1 };
   /** Objets surlignés au survol : nom -> 0 à 1. */
   readonly survol: Record<string, number> = {};
+  /** Le même, mais qui s'allume et s'éteint en douceur. */
+  private readonly eclat: Record<string, number> = {};
   volet = 0;
   /** Force l'enseigne (0 éteinte, 1 normale), ou null pour la laisser grésiller seule. */
   enseigne: number | null = null;
@@ -51,6 +54,7 @@ export class Lieu {
   private readonly zoneCave = new THREE.Group();
   private readonly halos: { m: THREE.SpriteMaterial; b: THREE.MeshBasicMaterial | null; q: keyof Lieu['courant'] | null; f: number }[] = [];
   private readonly temps = { value: 0 };
+  private readonly enseignes = [0, 1, 2, 3].map(i => { const e = new Enseigne(i); return { e, verre: verre(e.texture, this.temps) }; });
   private voletObjet!: THREE.Mesh;
   private oeil!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private verre!: THREE.ShaderMaterial;
@@ -163,13 +167,18 @@ export class Lieu {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(0.235, 0.082), new THREE.MeshBasicMaterial({ map: this.afficheur.texture }));
     d.position.copy(v(digicode[0], -0.1175, digicode[1] + 0.185)); this.zoneRue.add(d); this.ecransRue.push(d);
 
+    this.verre = verre(this.tele.texture, this.temps);
+    this.zoneCave.add(this.vitreTele = this.creerVitre(tele, this.verre));
+    this.plan.ecrans.forEach((m, i) => this.zoneCave.add(this.creerVitre(m, this.enseignes[i].verre)));
+  }
+  /** Verre bombé, posé dans l'ouverture d'une télé. */
+  private creerVitre(tele: number[][], matiere: THREE.ShaderMaterial): THREE.Mesh {
     const g = new THREE.PlaneGeometry(1, 1, 16, 12), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {   // verre bombé, posé dans l'ouverture de la télé
+    for (let i = 0; i < p.count; i++) {
       const a = p.getX(i) * 2, b = p.getY(i) * 2, q = parMatrice(tele, -0.09 + a * 0.465, 1.68 - 0.09 * (1 - 0.5 * (a * a + b * b)), 1.33 + b * 0.375);
       p.setXYZ(i, q.x, q.y, q.z);
     }
-    this.verre = verre(this.tele.texture, this.temps);
-    this.zoneCave.add(this.vitreTele = new THREE.Mesh(g, this.verre));
+    return new THREE.Mesh(g, matiere);
   }
 
   private poserLampes(): void {
@@ -184,12 +193,12 @@ export class Lieu {
       }
       this.halos.push({ m, b, q, f });
     };
-    const { lampe, ampoule, lampeCave, enseignes, couleurs, porte } = this.plan;
+    const { lampe, ampoule, lampeCave, enseignes, porte } = this.plan;
     ajouter(v(lampe[0], lampe[1], lampe[2] + 0.01), 0xffd69a, 1.9, 'rue', 0.8, this.zoneRue);
     ajouter(v(porte[0], -0.5, 3.22), 0xff2a12, 3.4, null, 0.32, this.zoneRue, 0);
     ajouter(v(ampoule[0], ampoule[1], ampoule[2]), 0xffc67c, 1.2, 'escalier', 0.75, this.scene, 0.03);
     ajouter(v(lampeCave[0], lampeCave[1], lampeCave[2]), 0xffd08a, 1.3, 'cave', 0.75, this.zoneCave);
-    enseignes.forEach((l, i) => ajouter(v(...l), new THREE.Color(...couleurs[i]).getHex(), 1.5, null, 0.20, this.zoneCave, 0));
+    enseignes.forEach(l => ajouter(v(...l), 0x6fae4c, 1.3, null, 0.10, this.zoneCave, 0));
     // cône de lumière sale sous la lampe de la ruelle
     const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 1.25, 2.4, 40, 1, true), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { f: { value: 1 } },
@@ -251,11 +260,16 @@ export class Lieu {
     this.temps.value = t;
     const l = { rue: this.courant.rue * vaciller(t, 1, 2.35), escalier: this.courant.escalier * vaciller(t, 4, 2.5), cave: this.courant.cave * vaciller(t, 9, 2.72) };
     for (const nom of CUITS) {
-      const u = this.mats[nom].uniforms, s = 1 + 0.55 * (this.survol[nom] ?? 0);
+      this.eclat[nom] = (this.eclat[nom] ?? 0) + ((this.survol[nom] ?? 0) - (this.eclat[nom] ?? 0)) * (1 - Math.exp(-dt * 10));
+      const u = this.mats[nom].uniforms, s = 1 + 0.55 * this.eclat[nom];
       u['vive'].value = l[lampeDe(nom)] * s; u['fond'].value = s;
     }
     this.mats['enseigne'].uniforms['fond'].value = this.enseigne ?? (Math.sin(t * 1.9) + Math.sin(t * 5.3) > 1.86 ? 0.35 : 1);
-    for (let i = 0; i < 4; i++) if (Math.sin(t * 1.7 + i * 2.1) + Math.sin(t * 4.9 + i) > 1.94) this.mats[`enseigne${i}`].uniforms['fond'].value *= 0.35;
+    this.enseignes.forEach(({ e, verre: { uniforms: u } }, i) => {
+      if (this.zoneCave.visible) e.dessiner(t);
+      const saute = Math.sin(t * 1.3 + i * 2.1) + Math.sin(t * 3.7 + i) > 1.93;      // de temps en temps, l'image se perd dans la neige
+      u['marche'].value = 1.15 + 0.85 * this.eclat[`enseigne${i}`]; u['neige'].value = saute ? 0.8 : 0.10;
+    });
     this.corps.forEach((g, i) => { g.rotation.set(0.008 * Math.sin(t * 1.3 + i * 2), 0.03 * Math.sin(t * 0.23 + i * 1.7), 0.006 * Math.sin(t * 0.61 + i)); });
     for (const h of this.halos) {
       const f = h.q ? l[h.q] : 1;

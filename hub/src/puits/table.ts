@@ -62,15 +62,15 @@ export class Table extends Plateau<PlanPuits> {
     this.pendu.clear();
     if (charge && 'or' in charge) for (let i = 0; i < Math.min(9, charge.or); i++) { const d = this.copie('dent'), a = i * 2.4; d.position.set(0.03 + Math.cos(a) * 0.022, -0.10 - i * 0.008, Math.sin(a) * 0.022); d.rotation.set(a, a * 2, i); this.pendu.add(d); }
     else if (charge && 'horreur' in charge) { const h = this.copie(charge.horreur); h.position.set(0.035, -0.12, 0.02); h.rotation.x = Math.PI / 2; h.rotation.z = 0.25; h.scale.setScalar(1.35); this.pendu.add(h); }
-    son.grincer(); const r = this.manivelle.rotation.z, de = this.hauteur; let cran = 0;
+    son.grincer(); const r = this.manivelle.rotation.z, de = this.hauteur, vrille = this.crochet.rotation.y; let cran = 0;
     await this.regie.animer(lent, k => {
-      const s = k * k * (3 - 2 * k); this.hauteur = de + (SORTI - de) * s; this.manivelle.rotation.z = r - s * Math.PI * 6; this.crochet.rotation.y = Math.sin(k * 9) * 0.5; this.tendre();
+      const s = k * k * (3 - 2 * k); this.hauteur = de + (SORTI - de) * s; this.manivelle.rotation.z = r - s * Math.PI * 6; this.crochet.rotation.y = vrille * (1 - s) + Math.sin(k * 9) * 0.5 * Math.sin(Math.PI * k); this.tendre();
       if (Math.floor(s * 9) > cran) { cran = Math.floor(s * 9); son.metal(); }
     });
   }
   async redescendre(): Promise<void> {
     this.pendu.clear(); const de = this.hauteur, r = this.manivelle.rotation.z;
-    await this.regie.animer(0.55, k => { this.hauteur = de + (BAS - de) * k * k; this.manivelle.rotation.z = r + k * Math.PI * 6; this.tendre(); });
+    await this.regie.animer(0.75, k => { const s = k * k * (3 - 2 * k); this.hauteur = de + (BAS - de) * s; this.manivelle.rotation.z = r + s * Math.PI * 6; this.tendre(); });
   }
 
   // ---------- l'or

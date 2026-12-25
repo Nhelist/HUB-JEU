@@ -8,7 +8,8 @@ Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer e
 | Digicode | Rejoint la room d'un ami avec un code à 4 chiffres |
 | Armoire électrique | Réglages : son, filtre vieille vidéo, mouvements de caméra |
 | Télé de la cave | Affiche le code et les joueurs ; un clic copie le code |
-| Enseignes au-dessus des portes | Une par jeu : un clic sur l'enseigne ou sur la porte y mène |
+| Vieux écrans au-dessus des portes | Un par jeu, avec son dessin animé : un clic sur l'écran ou sur la porte y mène |
+| Bouton en haut à gauche | Petit menu, présent aussi dans les jeux : filtre, mouvements de caméra, volume |
 | Chaises d'en face | Une par joueur présent : elles se remplissent quand un ami arrive |
 
 **Encore simulé :** les rooms (`src/room.ts`). Aucun serveur : l'ami qui arrive est un exemple et n'importe quel code est accepté.
@@ -17,10 +18,10 @@ Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer e
 
 | Porte | Jeu | Fichiers |
 | --- | --- | --- |
-| 1, rouge | La Saignée : approcher 21 avec onze cartes, le perdant verse son sang | `saignee.html`, `src/saignee/`, `scene/saignee.py` |
-| 2, orange | Cinq Doigts : dés menteurs, autant de dés que de doigts | `doigts.html`, `src/doigts/`, `scene/doigts.py` |
-| 3, ambre | Chevrotine : duel au fusil, cartouches vives et blanches, neuf objets | `chevrotine.html`, `src/chevrotine/`, `scene/duel.py` |
-| 4, verte | Le Puits : on remonte de l'or en évitant de remonter deux fois la même horreur | `puits.html`, `src/puits/`, `scene/puits.py` |
+| 1 | La Saignée : approcher 21 avec onze cartes, le perdant verse son sang | `saignee.html`, `src/saignee/`, `scene/saignee.py` |
+| 2 | Cinq Doigts : dés menteurs, autant de dés que de doigts | `doigts.html`, `src/doigts/`, `scene/doigts.py` |
+| 3 | Chevrotine : duel au fusil, cartouches vives et blanches, neuf objets | `chevrotine.html`, `src/chevrotine/`, `scene/duel.py` |
+| 4 | Le Puits : on remonte de l'or en évitant de remonter deux fois la même horreur | `puits.html`, `src/puits/`, `scene/puits.py` |
 
 ### Conservés à part : les jeux solo
 
@@ -47,7 +48,7 @@ npm run build    # version à mettre en ligne, dans dist/
 
 - `src/main.ts` : le déroulé, scène par scène.
 - `src/lieu.ts` : le décor et ce qui bouge. `src/regie.ts` : la caméra et le rendu de l'image.
-- `src/son.ts` : les sons, tous fabriqués par le navigateur. `src/ecrans.ts` : télé et digicode.
+- `src/son.ts` : les sons, tous fabriqués par le navigateur. `src/ecrans.ts` : télé et digicode. `src/enseignes.ts` : les écrans des portes. `src/menu.ts` : le petit menu.
 - `scene/` : le décor en 3D (Blender piloté en Python). `public/lieu/` : ce qu'il produit.
 
 ## Refaire le décor

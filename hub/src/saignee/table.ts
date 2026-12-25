@@ -99,22 +99,22 @@ export class Table extends Plateau<PlanSaignee> {
   private async retourner(m: Carte, dos: boolean, duree = 0.35): Promise<void> {
     if (m.retournee === dos) return;
     m.retournee = dos; son.carte();
-    const de = m.o.rotation.z, y = m.o.position.y;
-    await this.regie.animer(duree, k => { m.o.rotation.z = de + ((dos ? Math.PI : 0) - de) * k; m.o.position.y = y + Math.sin(Math.PI * k) * 0.075; });
+    const de = m.o.rotation.z, y = m.o.position.y, vol = m.vol;
+    await this.regie.animer(duree, k => { const s = k * k * (3 - 2 * k); m.o.rotation.z = de + ((dos ? Math.PI : 0) - de) * s; if (m.vol === vol) m.o.position.y = y + Math.sin(Math.PI * s) * 0.075; });
   }
   async distribuer(c: Camp, valeur: number, cachee: boolean): Promise<void> {
     const o = this.creerCarte(valeur), ombre = this.creerOmbre(LC * 1.1, HC * 1.1), m: Carte = { o, ombre, retournee: true }, l = this.cartes[c];
     this.scene.add(o, ombre); this.placer(m, v(...this.plan.paquet, 0.016)); o.rotation.z = Math.PI;
     l.push(m); son.carte();
     this.epaisseur(-1);
-    await Promise.all([this.voler(m, this.place(c, l.length - 1, l.length), 0.34, 0.09, (Math.random() - 0.5) * 0.09), ...l.slice(0, -1).map((x, i) => this.voler(x, this.place(c, i, l.length), 0.3, 0))]);
+    await Promise.all([this.voler(m, this.place(c, l.length - 1, l.length), 0.34, 0.09, (Math.random() - 0.5) * 0.09, false), ...l.slice(0, -1).map((x, i) => this.voler(x, this.place(c, i, l.length), 0.3, 0))]);
     if (!cachee) await this.retourner(m, false, 0.26);
   }
   /** La dernière carte visible retourne dans le paquet. */
   async reprendre(c: Camp): Promise<void> {
     const m = this.cartes[c].pop()!;
     await this.retourner(m, true, 0.25);
-    await this.voler(m, v(...this.plan.paquet, 0.016), 0.35, 0.10); this.retirerCarte(m); this.epaisseur(1);
+    await this.voler(m, v(...this.plan.paquet, 0.016), 0.35, 0.10, 0, false); this.retirerCarte(m); this.epaisseur(1);
     await this.ranger(c);
   }
   /** Montre la carte cachée du croupier ; elle reste visible jusqu'à la fin de la donne. */
@@ -122,7 +122,7 @@ export class Table extends Plateau<PlanSaignee> {
   async ramasser(): Promise<void> {
     const l = CAMPS.flatMap(c => this.cartes[c].splice(0));
     if (l.length) son.carte();
-    await Promise.all(l.map(async m => { void this.retourner(m, true, 0.2); await this.voler(m, v(...this.plan.paquet, 0.016), 0.4, 0.06); this.retirerCarte(m); }));
+    await Promise.all(l.map(async m => { void this.retourner(m, true, 0.2); await this.voler(m, v(...this.plan.paquet, 0.016), 0.4, 0.06, 0, false); this.retirerCarte(m); }));
     this.refaire();
   }
   private retirerCarte(m: Carte): void {
@@ -143,13 +143,13 @@ export class Table extends Plateau<PlanSaignee> {
     m.o.rotation.y = c === 'joueur' ? 0 : Math.PI; m.o.position.copy(v(0, 0.45, 0.45)); l.push(m);
     await this.voler(m, this.placeInstrument(c, l.length - 1), 0.36, 0.12); son.metal();
   }
-  soulever(i: number, k: number): void { const m = this.poses.joueur[i]; if (m) m.o.position.y = 0.002 + 0.035 * k; }
+  soulever(i: number, k: number): void { const m = this.poses.joueur[i]; if (m) this.lever(m, k > 0); }
   async employer(de: Camp, rang: number, vers: P3, pendant: () => Promise<void>): Promise<void> {
     const [m] = this.poses[de].splice(rang, 1);
     son.metal();
     await this.voler(m, v(...vers), 0.5, 0.10);
     await pendant();
-    await this.regie.animer(0.2, k => { m.o.scale.setScalar(1 - k); }); this.retirer(m);
+    await this.empocher(m, de === 'croupier');
     await Promise.all(this.poses[de].map((x, i) => this.voler(x, this.placeInstrument(de, i), 0.2, 0)));
   }
   vider(): void { for (const c of CAMPS) { this.poses[c].splice(0).forEach(m => this.retirer(m)); this.cartes[c].splice(0).forEach(m => this.retirerCarte(m)); } this.refaire(); }
