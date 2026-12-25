@@ -13,7 +13,7 @@ export const ANOMALIES: Anomalie[] = [
   ...a('cave', ['tele', 'disparu'], ['teleTournee', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['porte', 'ouvert'], ['trappe', 'ouvert']),
   ...a('duel', ['fusil', 'disparu'], ['tete', 'disparu'], ['fusilTourne', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['oeil', 'regard']),
   ...a('bloc', ['tete', 'disparu'], ['mains', 'disparu'], ['tetePosee', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['oeil', 'regard']),
-  ...a('four', ['hachoir', 'disparu'], ['hachoirPlante', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['tete', 'disparu'], ['oeil', 'regard']),
+  ...a('four', ['mains', 'disparu'], ['tetePosee', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['tete', 'disparu'], ['oeil', 'regard']),
 ];
 
 /** Durée d'une nuit en secondes, de minuit à six heures. */
