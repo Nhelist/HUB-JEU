@@ -1,0 +1,5 @@
+# fichiers intermédiaires, refaits par rendre.sh
+__pycache__/
+out/
+*.npz
+*.png
