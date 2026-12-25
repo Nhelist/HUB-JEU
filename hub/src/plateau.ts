@@ -14,6 +14,9 @@ export const HAUT = new THREE.Vector3(0, 1, 0);
 export const MOBILES = ['tete', 'paupiere', 'mainD', 'mainG'];
 const OMBRE = 0.75;
 
+/** Pièces petites ou à l'ombre, qu'il faut relever pour qu'on les voie. */
+const SOMBRES: Record<string, number> = { tete: 1.7, paupiere: 1.7, doigt: 3.4, hachoir: 3.2, gobelet: 2 };
+
 export class Plateau<Plan extends PlanCommun> {
   readonly scene = new THREE.Scene();
   readonly compteur = new Ecran(384, 256);
@@ -55,7 +58,7 @@ export class Plateau<Plan extends PlanCommun> {
 
   /** Charge le décor `nom`, pose ce qui ne bouge pas et assemble le croupier. */
   protected async preparer(nom: string, groupes: string[], fixes: string[], reduit: boolean, avance: (k: number) => void): Promise<void> {
-    const [d, iris] = await Promise.all([chargerDecor<Plan>(nom, groupes, { reduit, avance, gain: g => (g === 'tete' || g === 'paupiere' ? 1.7 : 1.45) }), image(`${nom}/oeil.webp`, true)]);
+    const [d, iris] = await Promise.all([chargerDecor<Plan>(nom, groupes, { reduit, avance, gain: g => (SOMBRES[g] ?? 1.45) }), image(`${nom}/oeil.webp`, true)]);
     this.plan = d.plan; this.objets = d.objets; this.mats = d.mats; this.tachePart = tache(); this.tacheOmbre = tache(true);
     this.scene.background = new THREE.Color(0x010101);
     for (const g of fixes) this.scene.add(this.objets[g]);
