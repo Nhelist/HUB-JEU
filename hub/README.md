@@ -1,0 +1,34 @@
+# Le menu du hub
+
+Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer et on descend dans une cave. Chaque commande est un objet du décor.
+
+| Objet | Ce qu'il fait |
+| --- | --- |
+| Porte en fer | Ouvre une room, après avoir donné son nom au judas |
+| Digicode | Rejoint la room d'un ami avec un code à 4 chiffres |
+| Armoire électrique | Réglages : son, filtre vieille vidéo, mouvements de caméra |
+| Télé de la cave | Affiche le code et les joueurs ; un clic copie le code |
+| Portes du fond | Une porte par jeu. La roulette ouvre la maquette « Arrière-salle » |
+
+**Encore simulé :** les rooms (`src/room.ts`). Aucun serveur : l'ami qui arrive est un exemple et n'importe quel code est accepté.
+
+## Lancer
+
+```sh
+npm install
+npm run dev      # pour essayer
+npm run build    # version à mettre en ligne, dans dist/
+```
+
+## Fichiers
+
+- `src/main.ts` : le déroulé, scène par scène.
+- `src/lieu.ts` : le décor et ce qui bouge. `src/regie.ts` : la caméra et le rendu de l'image.
+- `src/son.ts` : les sons, tous fabriqués par le navigateur. `src/ecrans.ts` : télé et digicode.
+- `scene/` : le décor en 3D (Blender piloté en Python). `public/lieu/` : ce qu'il produit.
+
+## Refaire le décor
+
+Compter environ une heure sans carte graphique. Installer `maquettes/arriere-salle/scene/requirements.txt`, puis `scene/refaire.sh`.
+
+La lumière est calculée à l'avance et enregistrée dans deux images par morceau de décor : la lumière totale (`nom.webp`), et la part qui vient des ampoules (`nom_v.webp`), qui peut donc vaciller.

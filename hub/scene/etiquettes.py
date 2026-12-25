@@ -1,0 +1,44 @@
+# Écritures peintes : enseigne, plaques, touches, affiches.
+import numpy as np, os
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from scipy.ndimage import zoom
+D = os.path.dirname(os.path.abspath(__file__)) + '/'
+P = D + '../../maquettes/arriere-salle/scene/polices/'
+os.makedirs(D + 'out', exist_ok=True)
+
+
+def fbm(n, graine, o=6):
+    r = np.random.default_rng(graine); s = 0
+    for i in range(o):
+        k = 5 * 2**i + 3; s = s + .55**i * (zoom(r.random((k, k)).astype(np.float32), n / (k - 3) + .02, order=1)[:n, :n] - .5)
+    return (s - s.min()) / (s.max() - s.min())
+
+
+def ecrit(nom, txt, l, h, taille, police='rock-salt', fond=(190, 172, 118), encre=(18, 12, 7), graine=1, usure=.25):
+    im = Image.new('RGB', (l, h), fond); d = ImageDraw.Draw(im); f = ImageFont.truetype(P + police + '.ttf', taille)
+    d.multiline_text((l / 2, h / 2), txt, font=f, fill=encre, anchor='mm', align='center', stroke_width=max(1, taille // 34) if police == 'rock-salt' else 0, stroke_fill=encre)
+    n = max(l, h); g = fbm(n, graine)[:h, :l, None]; e = fbm(n, graine + 9)[:h, :l, None]
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(.7)), np.float32) / 255
+    a = a * (1 - np.clip((e - .62) * 7, 0, 1) * usure) * (.45 + g * .75)
+    y, x = np.mgrid[0:h, 0:l]; b = np.minimum(np.minimum(x, l - x), np.minimum(y, h - y))[..., None] / (.12 * min(l, h))
+    a *= np.clip(.35 + b + g * .3, 0, 1)
+    Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8')).save(D + 'out/' + nom + '.png')
+
+
+ecrit('enseigne', 'HUB JEU', 1024, 320, 215, 'saira-stencil-one', (18, 3, 2), (255, 46, 20), 3, .55)
+ecrit('sonner', 'FRAPPER', 512, 128, 66, graine=5)
+ecrit('code', 'code', 384, 128, 72, graine=6)
+ecrit('reglages', 'réglages', 512, 128, 74, graine=7)
+for i, t in enumerate(('son', 'filtre', 'secousses')): ecrit(f'lev{i}', t, 384, 112, (62, 62, 46)[i], graine=20 + i)
+for i, t in enumerate('123456789<0>'): ecrit(f'k{i}', {'<': '←', '>': 'OK'}.get(t, t) if t != '<' else 'C', 128, 128, 78 if t != '>' else 62, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 40 + i, .4)
+ecrit('p_roulette', 'La roulette', 640, 160, 82, graine=61)
+ecrit('p_saignee', 'La Saignée', 640, 160, 82, graine=62)
+ecrit('p_chevrotine', 'Chevrotine', 640, 160, 82, graine=63)
+ecrit('affiche0', 'PERDU\n\nil souriait\nencore', 384, 512, 60, fond=(170, 158, 120), graine=71, usure=.6)
+ecrit('affiche1', 'NE PAS\nFRAPPER\nTROIS FOIS', 512, 384, 62, fond=(150, 138, 104), encre=(110, 14, 8), graine=72, usure=.4)
+ecrit('sortie', 'ON NE\nREMONTE PAS', 640, 320, 84, 'saira-stencil-one', (46, 44, 34), (150, 22, 12), 73, .7)
+# duel
+ecrit('paquet', 'GOUDRON\n20', 256, 384, 44, 'saira-stencil-one', (168, 150, 108), (110, 16, 10), 80, .5)
+ecrit('canette', 'BIDON', 512, 256, 120, 'saira-stencil-one', (92, 74, 30), (206, 190, 140), 81, .5)
+ecrit('flacon', 'périmé', 384, 192, 78, fond=(180, 168, 130), encre=(110, 16, 10), graine=82)
+ecrit('inv', '+ / -', 256, 128, 74, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 83, .4)

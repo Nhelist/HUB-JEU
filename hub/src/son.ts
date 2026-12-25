@@ -1,0 +1,133 @@
+// Tous les sons sont fabriqués par le navigateur : aucun fichier audio.
+import { reglages } from './reglages';
+
+let ctx: AudioContext | null = null;
+let sortie: GainNode, echo: ConvolverNode, bruitBlanc: AudioBuffer;
+let pluie: GainNode, cave: GainNode;
+
+function bruit(duree: number, boucle = false): AudioBufferSourceNode {
+  const s = ctx!.createBufferSource();
+  s.buffer = bruitBlanc;
+  s.loop = boucle;
+  s.start(0, Math.random() * 1.5);
+  if (!boucle) s.stop(ctx!.currentTime + duree);
+  return s;
+}
+function filtre(type: BiquadFilterType, f: number, q = 0.7): BiquadFilterNode {
+  const n = ctx!.createBiquadFilter();
+  n.type = type; n.frequency.value = f; n.Q.value = q;
+  return n;
+}
+/** Enveloppe : attaque rapide puis chute. `mouille` est la part envoyée dans l'écho. */
+function enveloppe(volume: number, attaque: number, chute: number, mouille = 0.35, retard = 0): GainNode {
+  const g = ctx!.createGain(), t = ctx!.currentTime + retard, e = ctx!.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(volume, t + attaque);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attaque + chute);
+  e.gain.value = mouille;
+  g.connect(sortie); g.connect(e).connect(echo);
+  return g;
+}
+function note(type: OscillatorType, f0: number, f1: number, duree: number, vers: AudioNode, retard = 0): void {
+  const o = ctx!.createOscillator(), t = ctx!.currentTime + retard;
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(f1, t + duree);
+  o.connect(vers); o.start(t); o.stop(t + duree + 0.05);
+}
+
+/** À appeler depuis un clic : les navigateurs refusent le son avant. */
+export function reveiller(): void {
+  if (ctx) { void ctx.resume(); return; }
+  try { ctx = new AudioContext(); } catch { return; }
+  const n = ctx.sampleRate;
+  bruitBlanc = ctx.createBuffer(1, n * 3, n);
+  const d = bruitBlanc.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const ir = ctx.createBuffer(2, n * 1.8, n);
+  for (let c = 0; c < 2; c++) {
+    const v = ir.getChannelData(c);
+    for (let i = 0; i < v.length; i++) v[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / v.length, 3.2);
+  }
+  sortie = ctx.createGain(); sortie.gain.value = reglages.son ? 0.8 : 0;
+  const limite = ctx.createDynamicsCompressor();
+  sortie.connect(limite).connect(ctx.destination);
+  echo = ctx.createConvolver(); echo.buffer = ir;
+  const eg = ctx.createGain(); eg.gain.value = 0.5; echo.connect(eg).connect(sortie);
+
+  pluie = ctx.createGain(); pluie.gain.value = 0;
+  bruit(0, true).connect(filtre('highpass', 900)).connect(filtre('lowpass', 5200)).connect(pluie);
+  const sourd = ctx.createGain(); sourd.gain.value = 1.4;
+  bruit(0, true).connect(filtre('lowpass', 210)).connect(sourd).connect(pluie);
+  pluie.connect(sortie);
+
+  cave = ctx.createGain(); cave.gain.value = 0;
+  for (const [f, v] of [[43, 0.5], [43.6, 0.5], [86.4, 0.16], [100, 0.05], [200, 0.022]] as const) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = f > 99 ? 'sawtooth' : 'sine'; o.frequency.value = f; g.gain.value = v;
+    o.connect(g).connect(cave); o.start();
+  }
+  const souffle = ctx.createGain(); souffle.gain.value = 0.25;
+  bruit(0, true).connect(filtre('bandpass', 260, 1.2)).connect(souffle).connect(cave);
+  cave.connect(sortie);
+}
+
+export function volume(actif: boolean): void {
+  if (ctx) sortie.gain.setTargetAtTime(actif ? 0.8 : 0, ctx.currentTime, 0.05);
+}
+export function ambiance(dehors: number, dedans: number): void {
+  if (!ctx) return;
+  pluie.gain.setTargetAtTime(0.11 * dehors, ctx.currentTime, 0.7);
+  cave.gain.setTargetAtTime(0.2 * dedans, ctx.currentTime, 0.9);
+}
+/** Coupe tout pendant qu'on est assis à une table. */
+export function pause(oui: boolean): void {
+  if (ctx) void (oui ? ctx.suspend() : ctx.resume());
+}
+
+const jouer = (f: () => void) => () => { if (ctx && ctx.state === 'running') f(); };
+
+export const son = {
+  pas: jouer(() => {
+    bruit(0.2).connect(filtre('lowpass', 420 + Math.random() * 260)).connect(enveloppe(0.5, 0.004, 0.13, 0.5));
+    note('sine', 95, 48, 0.09, enveloppe(0.4, 0.003, 0.1, 0.3));
+  }),
+  frapper: jouer(() => {
+    for (let i = 0; i < 3; i++) {
+      note('sine', 150, 70, 0.2, enveloppe(0.8, 0.002, 0.24, 0.6, i * 0.26), i * 0.26);
+      note('triangle', 417, 390, 0.3, enveloppe(0.13, 0.002, 0.42, 0.7, i * 0.26), i * 0.26);
+      note('triangle', 733, 720, 0.2, enveloppe(0.07, 0.002, 0.3, 0.7, i * 0.26), i * 0.26);
+    }
+  }),
+  volet: jouer(() => {
+    bruit(0.4).connect(filtre('bandpass', 2300, 3)).connect(enveloppe(0.7, 0.05, 0.17, 0.4));
+    note('triangle', 610, 560, 0.2, enveloppe(0.3, 0.002, 0.2, 0.5, 0.17), 0.17);
+  }),
+  verrou: jouer(() => {
+    for (const [r, f] of [[0, 240], [0.22, 190], [0.5, 120]] as const) {
+      note('square', f, f * 0.6, 0.05, enveloppe(0.2, 0.001, 0.09, 0.6, r), r);
+      note('triangle', f * 5.3, f * 5, 0.2, enveloppe(0.16, 0.001, 0.22, 0.7, r), r);
+    }
+  }),
+  grincer: jouer(() => {
+    const o = ctx!.createOscillator(), m = ctx!.createOscillator(), mg = ctx!.createGain(), t = ctx!.currentTime;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(92, t);
+    for (let i = 1; i < 12; i++) o.frequency.linearRampToValueAtTime(78 + Math.random() * 90 + i * 4, t + i * 0.15);
+    m.frequency.value = 23; mg.gain.value = 26; m.connect(mg).connect(o.frequency);
+    o.connect(filtre('bandpass', 1150, 5)).connect(enveloppe(0.5, 0.3, 1.5, 0.8));
+    o.start(); m.start(); o.stop(t + 1.9); m.stop(t + 1.9);
+  }),
+  claquer: jouer(() => {
+    bruit(0.6).connect(filtre('lowpass', 520)).connect(enveloppe(1.1, 0.002, 0.4, 1));
+    note('sine', 88, 34, 0.5, enveloppe(1, 0.002, 0.6, 1));
+    note('triangle', 283, 270, 0.9, enveloppe(0.16, 0.002, 1.2, 1));
+  }),
+  touche: jouer(() => { note('square', 1180, 1180, 0.05, enveloppe(0.05, 0.002, 0.07, 0.2)); }),
+  refus: jouer(() => { note('sawtooth', 112, 104, 0.4, enveloppe(0.22, 0.01, 0.4, 0.4)); }),
+  accord: jouer(() => { note('square', 880, 880, 0.08, enveloppe(0.05, 0.002, 0.1, 0.3)); note('square', 1320, 1320, 0.12, enveloppe(0.05, 0.002, 0.18, 0.3, 0.11), 0.11); }),
+  levier: jouer(() => { note('triangle', 320, 150, 0.06, enveloppe(0.45, 0.001, 0.1, 0.4)); bruit(0.1).connect(filtre('highpass', 2200)).connect(enveloppe(0.25, 0.001, 0.05, 0.3)); }),
+  gresiller: jouer(() => {
+    for (let i = 0; i < 5; i++) bruit(0.6).connect(filtre('bandpass', 3400, 1.5)).connect(enveloppe(0.35, 0.002, 0.03 + Math.random() * 0.05, 0.3, i * 0.07 + Math.random() * 0.05));
+  }),
+  tele: jouer(() => { bruit(0.7).connect(filtre('bandpass', 2600, 0.5)).connect(enveloppe(0.2, 0.01, 0.5, 0.2)); note('sine', 60, 5200, 0.12, enveloppe(0.03, 0.01, 0.3, 0.2)); }),
+};

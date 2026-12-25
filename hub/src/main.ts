@@ -1,0 +1,370 @@
+import * as THREE from 'three';
+import { Lieu, v, type P3 } from './lieu';
+import { Regie } from './regie';
+import { basculer, garderNom, nomGarde, reglages, type Cle } from './reglages';
+import { creerRoom, rejoindreRoom, type Room } from './room';
+import { ambiance, pause, reveiller, son, volume } from './son';
+
+const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
+const jeu = $('#jeu'), zoneObjets = $('#objets'), replique = $('#replique'), question = $<HTMLFormElement>('#question'), champNom = $<HTMLInputElement>('#nom');
+const retour = $<HTMLButtonElement>('#retour'), table = $('#table'), cadre = $<HTMLIFrameElement>('#table iframe'), entree = $('#entree');
+
+const lieu = new Lieu();
+let regie: Regie;
+let room: Room | null = null;
+let moi = nomGarde();
+
+// ---------- textes et zones cliquables
+let minuteur = 0;
+function dire(texte: string, duree = 4200): void {
+  clearTimeout(minuteur);
+  replique.textContent = texte;
+  replique.classList.toggle('visible', texte !== '');
+  if (texte && duree) minuteur = window.setTimeout(() => replique.classList.remove('visible'), duree);
+}
+
+/** Un objet du décor sur lequel on peut cliquer : une boîte (centre, taille) dans la scène. */
+interface Objet { nom: string; centre: P3; taille: P3; action: () => void; style?: 'dessus' | 'dedans' | 'muet'; brille?: string; etat?: () => boolean }
+let poses: { o: Objet; b: HTMLButtonElement }[] = [];
+
+function poserObjets(liste: Objet[], quitter?: { texte: string; action: () => void }): void {
+  for (const nom of Object.keys(lieu.survol)) lieu.survol[nom] = 0;
+  zoneObjets.replaceChildren();
+  poses = liste.map(o => {
+    const b = document.createElement('button'), s = document.createElement('span');
+    b.type = 'button'; b.className = o.style ?? ''; s.textContent = o.nom; b.append(s);
+    if (o.etat) b.setAttribute('aria-pressed', String(o.etat()));
+    b.onclick = () => { o.action(); if (o.etat) b.setAttribute('aria-pressed', String(o.etat())); };
+    if (o.brille) {
+      const allumer = (x: number) => () => { lieu.survol[o.brille!] = x; };
+      b.onpointerenter = b.onfocus = allumer(1); b.onpointerleave = b.onblur = allumer(0);
+    }
+    zoneObjets.append(b);
+    return { o, b };
+  });
+  retour.hidden = !quitter;
+  if (quitter) { retour.textContent = quitter.texte; retour.onclick = quitter.action; }
+  placerObjets();
+}
+
+const coin = new THREE.Vector3();
+function placerObjets(): void {
+  const l = innerWidth, h = innerHeight;
+  for (const { o, b } of poses) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, devant = true;
+    for (let i = 0; i < 8; i++) {
+      const s = (k: number) => o.centre[k] + o.taille[k] * ((i >> k) & 1 ? 0.5 : -0.5);
+      coin.copy(v(s(0), s(1), s(2))).project(regie.camera);
+      if (coin.z > 1) devant = false;
+      const x = (coin.x + 1) / 2 * l, y = (1 - coin.y) / 2 * h;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    b.style.visibility = devant ? '' : 'hidden';
+    if (!devant) continue;
+    b.style.transform = `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px)`;
+    b.style.width = `${(x1 - x0).toFixed(1)}px`; b.style.height = `${(y1 - y0).toFixed(1)}px`;
+  }
+}
+
+/** Joue une scène : tant qu'elle dure, on ne peut rien cliquer. */
+let occupe = false;
+async function scene(f: () => Promise<void>): Promise<void> {
+  if (occupe) return;
+  occupe = true; jeu.classList.add('occupe');
+  try { await f(); } finally { occupe = false; jeu.classList.remove('occupe'); placerObjets(); }
+}
+
+// ---------- la ruelle
+const vue = (nom: string): { par: P3[]; vers: P3[] } => { const [p, c] = lieu.plan.vues[nom]; return { par: [p], vers: [c] }; };
+
+function objetsRue(): void {
+  const [px, pl, ph] = lieu.plan.porte, [dx, dz] = lieu.plan.digicode, [ax, az] = lieu.plan.armoire;
+  poserObjets([
+    { nom: 'Réglages', centre: [ax, -0.1, az], taille: [0.62, 0.2, 0.66], action: () => void scene(allerReglages), brille: 'armoire', style: 'dessus' },
+    { nom: 'Ouvrir une room', centre: [px, 0, ph / 2], taille: [pl, 0.05, ph], action: () => void scene(allerPorte), brille: 'porte', style: 'dedans' },
+    { nom: 'Rejoindre', centre: [dx, -0.1, dz + 0.04], taille: [0.4, 0.2, 0.72], action: () => void scene(allerDigicode), brille: 'digicode', style: 'dessus' },
+  ]);
+}
+
+async function reculer(): Promise<void> {
+  poserObjets([]);
+  await regie.aller({ ...vue('rue'), duree: 2.2 }, 34);
+  objetsRue();
+}
+
+async function allerPorte(): Promise<void> {
+  dire('');
+  await regie.aller({ ...vue('porte'), duree: 3.6 }, 40);
+  await frapper(null);
+}
+
+/** On frappe, le judas s'ouvre, on donne son nom. `code` : room à rejoindre, ou null pour en ouvrir une. */
+async function frapper(code: string | null): Promise<void> {
+  son.frapper(); regie.trembler(0.006);
+  await regie.attendre(1.5);
+  son.volet();
+  await regie.animer(0.28, k => { lieu.volet = k; });
+  await regie.attendre(0.5);
+  question.hidden = false; champNom.value = moi;
+  if (matchMedia('(pointer: fine)').matches) champNom.focus();
+  poserObjets([], { texte: 'Reculer', action: () => void scene(async () => { await fermerJudas(); await reculer(); }) });
+  question.onsubmit = e => {
+    e.preventDefault();
+    const nom = champNom.value.trim();
+    if (!nom) { dire('« Plus fort. »'); return; }
+    moi = nom; garderNom(nom); champNom.blur();
+    void scene(() => descendre(code));
+  };
+}
+
+async function fermerJudas(): Promise<void> {
+  question.hidden = true;
+  son.volet();
+  await regie.animer(0.2, k => { lieu.volet = 1 - k; });
+}
+
+async function allerDigicode(): Promise<void> {
+  const { touches } = lieu.plan;
+  let code = '';
+  dire('');
+  lieu.afficheur.chiffres(code);
+  await regie.aller({ ...vue('digicode'), duree: 3.4 }, 26);
+  const taper = (t: string): void => {
+    if (occupe) return;
+    if (t === 'C') { code = ''; son.touche(); }
+    else if (t === 'OK') {
+      if (code.length < 4) { son.refus(); dire('Quatre chiffres. Ton ami te les a donnés.'); return; }
+      void scene(async () => {
+        son.accord(); lieu.afficheur.chiffres(code, '#8fce62');
+        await regie.attendre(0.6);
+        poserObjets([]); clavier = null;
+        await regie.aller({ ...vue('porte'), duree: 1.6 }, 40);
+        await frapper(code);
+      });
+      return;
+    } else if (code.length < 4) { code += t; son.touche(); }
+    lieu.afficheur.chiffres(code);
+  };
+  poserObjets(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'].map((t, i) => ({
+    nom: t === 'C' ? 'Effacer' : t === 'OK' ? 'Valider' : t, centre: [touches[i][0], -0.122, touches[i][1]], taille: [0.084, 0.002, 0.071], action: () => taper(t), style: 'muet' as const,
+  })), { texte: 'Reculer', action: () => { clavier = null; void scene(reculer); } });
+  clavier = e => { if (/^\d$/.test(e.key)) taper(e.key); else if (e.key === 'Backspace') taper('C'); else if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) taper('OK'); };
+  dire(`Tape le code de ton ami. Pour l’instant, n’importe quel code ouvre.`, 6000);
+}
+let clavier: ((e: KeyboardEvent) => void) | null = null;
+
+const NOMS: [Cle, string][] = [['son', 'le son'], ['filtre', 'le filtre vieille vidéo'], ['secousses', 'les mouvements de caméra']];
+const hauteurLevier = (cle: Cle) => (reglages[cle] ? 0.045 : -0.045);
+
+async function allerReglages(): Promise<void> {
+  const { leviers } = lieu.plan;
+  dire('');
+  await regie.aller({ ...vue('armoire'), duree: 3.4 }, 36);
+  poserObjets(NOMS.map(([cle, nom], i) => ({
+    nom: `Activer ${nom}`, centre: [leviers[i][0], -0.1, leviers[i][1] - 0.04], taille: [0.15, 0.14, 0.32], style: 'muet' as const, etat: () => reglages[cle],
+    action: () => {
+      const oui = basculer(cle);
+      if (cle === 'son') volume(oui);
+      son.levier();
+      const l = lieu.leviers[i], de = l.position.y;
+      void regie.animer(0.12, k => { l.position.y = de + (hauteurLevier(cle) - de) * k; });
+      dire(`${nom[0].toUpperCase()}${nom.slice(1)} : ${oui ? 'oui' : 'non'}.`, 2200);
+    },
+  })), { texte: 'Reculer', action: () => void scene(reculer) });
+  dire('Clique sur un levier.');
+}
+
+// ---------- la descente
+const oeilMarche = (y: number): number => {
+  const { y1, yb, n, h } = lieu.plan.escalier;
+  return 1.62 - n * h * Math.min(1, Math.max(0, (y - y1) / (yb - y1)));
+};
+
+async function descendre(code: string | null): Promise<void> {
+  const { porte: [px], cave } = lieu.plan;
+  question.hidden = true; poserObjets([]);
+  dire(code ? '« On t’attend. »' : `« Entre, ${moi}. Ne touche à rien. »`, 3200);
+  await regie.attendre(1.1);
+  await fermerJudas();
+  await regie.attendre(0.3);
+  son.verrou(); regie.trembler(0.003);
+  await regie.attendre(0.9);
+  son.grincer();
+  const ouvrir = regie.animer(1.8, k => { lieu.porte.rotation.y = 1.5 * (1 - (1 - k) ** 2); });
+  await regie.attendre(0.9);
+  room = code ? rejoindreRoom(code, moi) : creerRoom(moi);
+  lieu.tele.eteindre(); lieu.inviteVisible = room.joueurs.length > 1;
+  ambiance(0.35, 1);
+  let claque = false;
+  const marche: P3[] = [-0.6, 0.3, 1.2, 2.4, 3.6, 4.9].map(y => [px + 0.04, y, oeilMarche(y)]);
+  marche.push(lieu.plan.vues['cave'][0]);
+  await regie.aller({ par: marche, vers: [[px, 2, 1.2], [px, 3.2, -0.2], [px, 4.6, -1.4], [px, 6.2, cave.zc + 1.0], lieu.plan.vues['cave'][1]], duree: 9 }, 46, k => {
+    if (k < 0.5 || claque) return;
+    claque = true;                                          // la porte se referme toute seule derrière nous
+    lieu.porte.rotation.y = 0; son.claquer(); ambiance(0.04, 1); regie.trembler(0.012);
+    void panne('escalier');
+  });
+  await ouvrir;
+  lieu.porte.rotation.y = 0;
+  await arriver();
+}
+
+/** Coupure de courant : noir, puis la lampe revient en grésillant. */
+async function panne(q: 'rue' | 'escalier' | 'cave', pendant?: () => void): Promise<void> {
+  son.gresiller();
+  lieu.courant[q] = 0.05; await regie.attendre(0.12); lieu.courant[q] = 0.8; await regie.attendre(0.08); lieu.courant[q] = 0;
+  await regie.attendre(0.55); pendant?.();
+  for (const f of [0.6, 0.1, 0.9, 0.3, 1]) { lieu.courant[q] = f; await regie.attendre(0.07); }
+}
+
+async function arriver(): Promise<void> {
+  son.tele();
+  if (room) lieu.tele.room(room, moi);
+  await regie.animer(0.5, k => { lieu.teleAllumee = Math.random() * 0.4 + 0.6 * k; });
+  lieu.teleAllumee = 1;
+  if (!room) return;
+  const { joueurs, code } = room;
+  dire(joueurs.length > 1 ? `${joueurs[0].nom} est déjà là. Il manque une carte.` : `Room ouverte. Donne le ${code} à tes amis.`, 6500);
+  room.surArrivee = j => {
+    void panne('cave', () => { if (room) lieu.tele.room(room, moi); lieu.inviteVisible = true; });
+    dire(`${j.nom} est là. Tu ne l’as pas entendu descendre.`, 5000);
+  };
+  objetsCave();
+}
+
+function objetsCave(): void {
+  const { table: t, portes, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
+  poserObjets([
+    { nom: 'Porte condamnée', ...porteDe(0), style: 'muet', action: () => { son.frapper(); dire('Des planches. Un autre jeu arrivera ici.'); } },
+    { nom: 'Porte enchaînée', ...porteDe(2), style: 'muet', action: () => { son.frapper(); dire('Quelque chose a frappé en retour. Pas encore.'); } },
+    { nom: 'Jouer', ...porteDe(1), style: 'dessus', brille: 'porteJeu', action: () => void scene(jouer) },
+    { nom: 'Copier le code', centre: [t[0] - 0.03, t[1] - 0.1, t[2] + 0.26], taille: [0.62, 0.2, 0.5], action: copier, brille: 'tele' },
+  ], { texte: 'Remonter dans la ruelle', action: () => void scene(remonter) });
+}
+
+function copier(): void {
+  if (!room) return;
+  const { code } = room;
+  son.touche();
+  navigator.clipboard?.writeText(code).then(() => dire(`Code ${code} copié. Envoie-le à tes amis.`), () => dire(`Le code est ${code}.`));
+}
+
+async function remonter(): Promise<void> {
+  const { porte: [px] } = lieu.plan;
+  poserObjets([]); dire('« Déjà ? »', 2500);
+  room?.quitter(); room = null;
+  const marche: P3[] = [4.8, 3.6, 2.4, 1.2, 0.85].map(y => [px + 0.04, y, oeilMarche(y) + 0.02]);
+  await regie.aller({ par: marche, vers: [[px + 1.9, 5.6, -1.2], [px + 0.5, 3.4, 0.3], [px, 1.2, 1.4], [px, 0, 1.6], [px, -1, 1.6]], duree: 6 }, 40);
+  await regie.fondu(1, 0.4);
+  son.claquer(); ambiance(1, 0);
+  lieu.teleAllumee = 0; lieu.inviteVisible = false; lieu.guetteurVisible = true;
+  const [p, c] = lieu.plan.vues['rue'];
+  regie.poser(p, c); regie.champ = 34;
+  await regie.attendre(0.5);
+  objetsRue();
+  await regie.fondu(0, 1);
+}
+
+// ---------- la table de roulette
+async function jouer(): Promise<void> {
+  const { portes: [, x], cave: { yf, yc, zc } } = lieu.plan, z = zc + 1.6;
+  poserObjets([]); dire('');
+  await regie.aller({ par: [[x + 1.35, yc + 1.0, z], [x + 1.95, yc + 2.5, z], [x + 1.2, yf - 1.7, z], [x + 0.08, yf - 1.35, z]], vers: [[x + 1.2, yf, z - 0.4], [x + 0.6, yf, z - 0.3], [x, yf, z - 0.3], [x, yf + 1, z - 0.25]], duree: 5.4 }, 44);
+  son.grincer();
+  await regie.animer(1.7, k => { lieu.porteJeu.rotation.y = 1.45 * (1 - (1 - k) ** 2); });
+  void regie.aller({ par: [[x, yf + 0.5, z]], vers: [[x + 0.05, yf + 2, z - 0.1]], duree: 2.2 }, 44);
+  await regie.attendre(1);
+  await regie.fondu(1, 1);
+  await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = 'roulette/index.html'; });
+  cadrer(); table.hidden = false; tourne = false; pause(true);
+  $('#table button').onclick = () => void scene(quitterTable);
+}
+
+async function quitterTable(): Promise<void> {
+  cadre.src = 'about:blank'; table.hidden = true;
+  pause(false); relancer();
+  lieu.porteJeu.rotation.y = 0; son.claquer();
+  const [p, c] = lieu.plan.vues['cave'];
+  regie.poser(p, c);
+  objetsCave();
+  await regie.fondu(0, 0.9);
+}
+
+/** La table est dessinée en 1280 × 800 : on l'agrandit ou on la réduit pour qu'elle tienne dans la fenêtre. */
+function cadrer(): void {
+  const e = Math.min(innerWidth / 1280, innerHeight / 800);
+  cadre.style.transform = `scale(${e}) translate(-50%, -50%)`;
+}
+
+// ---------- la silhouette à la fenêtre s'en va dès qu'on la regarde
+const fen = new THREE.Vector3();
+let surveillee = 0, revient = 0;
+function surveillerFenetre(dt: number): void {
+  if (regie.position.z < 4) return;
+  const [x, z] = lieu.plan.fenetre;
+  fen.copy(v(x, 0, z)).project(regie.camera);
+  const pres = Math.hypot(fen.x - regie.pointeur.x, (fen.y - regie.pointeur.y) / regie.camera.aspect) < 0.13;
+  surveillee = pres ? surveillee + dt : 0;
+  if (surveillee > 0.35 && lieu.guetteurVisible) { lieu.guetteurVisible = false; revient = 16; }
+  if (!lieu.guetteurVisible && !pres && (revient -= dt) < 0) lieu.guetteurVisible = true;
+}
+
+// ---------- boucle et démarrage
+let tourne = false, avant = 0, temps = 0;
+const JUDAS = new THREE.Vector3();
+function avancer(dt: number): void {
+  temps += dt;
+  JUDAS.copy(v(lieu.plan.porte[0], 0, lieu.plan.porte[3])).project(regie.camera);
+  lieu.regarder(regie.pointeur.x - JUDAS.x, regie.pointeur.y - JUDAS.y);
+  lieu.animer(temps, dt, -regie.position.z);
+  regie.image(lieu.scene, temps, dt);
+  if (!occupe) placerObjets();
+  surveillerFenetre(dt);
+}
+function boucle(ms: number): void {
+  if (!tourne) return;
+  const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms;
+  avancer(dt);
+  if (regie.surveiller(dt)) regie.tailler(innerWidth, innerHeight);
+  requestAnimationFrame(boucle);
+}
+function relancer(): void { tourne = true; avant = performance.now(); requestAnimationFrame(boucle); }
+
+async function demarrer(): Promise<void> {
+  const charge = $('#charge'), entrer = $<HTMLButtonElement>('#entrer');
+  try {
+    regie = new Regie(new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#vue'), antialias: false, powerPreference: 'high-performance' }));
+  } catch {
+    charge.textContent = 'Ton navigateur n’arrive pas à afficher la 3D. Essaie avec Chrome, Firefox ou Safari à jour.';
+    return;
+  }
+  const petit = Math.min(screen.width, screen.height) < 600;
+  try {
+    await Promise.all([lieu.charger(petit, k => { charge.lastElementChild!.textContent = `${Math.round(k * 100)} %`; }), document.fonts.load('40px "Special Elite"').catch(() => [])]);
+  } catch (e) {
+    console.error(e);
+    charge.textContent = 'La ruelle n’a pas pu se charger. Vérifie ta connexion et recharge la page.';
+    return;
+  }
+  NOMS.forEach(([cle], i) => { lieu.leviers[i].position.y = hauteurLevier(cle); });
+  lieu.afficheur.chiffres('');
+  regie.poser([0.05, -8.7, 1.62], [0.12, 0, 1.7]); regie.champ = 34;
+  regie.tailler(innerWidth, innerHeight);
+  addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); cadrer(); placerObjets(); });
+  const viser = (e: PointerEvent) => regie.pointeur.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+  addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !occupe && !retour.hidden) retour.click(); else clavier?.(e); });
+
+  regie.image(lieu.scene, 0, 0);
+  charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;
+  entrer.onclick = () => {
+    entrer.onclick = null;
+    reveiller(); ambiance(1, 0);
+    entree.classList.add('partie'); window.setTimeout(() => { entree.hidden = true; }, 1300);
+    relancer();
+    void scene(async () => { await regie.aller({ ...vue('rue'), duree: 3.4 }, 34); objetsRue(); });
+  };
+  if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { lieu, regie, avancer, arreter: () => { tourne = false; } } });
+}
+
+void demarrer();
