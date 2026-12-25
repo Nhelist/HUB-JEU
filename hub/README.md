@@ -21,6 +21,7 @@ Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer e
 | Droite | Chevrotine : duel au fusil, cartouches vives et blanches, neuf objets | `chevrotine.html`, `src/chevrotine/`, `scene/duel.py` |
 | Trappe de chaudière | Cinq Doigts : dés menteurs, autant de dés que de doigts | `doigts.html`, `src/doigts/`, `scene/doigts.py` |
 | Moniteur au mur | Ronde de nuit : six caméras filment les vraies pièces, on signale ce qui change | `veille.html`, `src/veille/`, `scene/veille.py` |
+| Téléphone au mur | Le Standard : on branche les appels, sauf ceux que la feuille interdit | `standard.html`, `src/standard/`, `scene/standard.py` |
 
 Pour chaque jeu, `regles.ts` contient les règles seules (testées par `npm test`), `table.ts` ce qui bouge, `main.ts` le déroulé. Ce qui est commun aux tables est dans `src/plateau.ts` et `src/partie.ts`.
 

@@ -162,5 +162,14 @@ export const son = {
     bruit(1.6).connect(filtre('bandpass', 620, 2)).connect(enveloppe(0.4, 0.25, 1, 0.4));
     for (let i = 0; i < 7; i++) { const r = i * 0.17 + Math.random() * 0.06, f = 240 + Math.random() * 160; note('sine', f, f * 1.9, 0.07, enveloppe(0.22, 0.01, 0.07, 0.4, r), r); }
   }),
+  /** Une voix dans le combiné : on entend le ton, jamais les mots. */
+  voix: (hauteur: number, lettres: number) => jouer(() => {
+    for (let i = 0, r = 0; i < Math.min(22, lettres / 2.4); i++) {
+      const f = 118 * hauteur * (0.88 + Math.random() * 0.3), d = 0.05 + Math.random() * 0.07;
+      const o = ctx!.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, ctx!.currentTime + r); o.frequency.linearRampToValueAtTime(f * 0.9, ctx!.currentTime + r + d);
+      o.connect(filtre('bandpass', 420 + Math.random() * 1300, 4)).connect(filtre('highpass', 380)).connect(enveloppe(0.34, 0.012, d, 0.12, r)); o.start(ctx!.currentTime + r); o.stop(ctx!.currentTime + r + d + 0.1);
+      r += d + 0.02 + (Math.random() < 0.18 ? 0.13 : 0);
+    }
+  })(),
   tele: jouer(() => { bruit(0.7).connect(filtre('bandpass', 2600, 0.5)).connect(enveloppe(0.2, 0.01, 0.5, 0.2)); note('sine', 60, 5200, 0.12, enveloppe(0.03, 0.01, 0.3, 0.2)); }),
 };

@@ -1,6 +1,7 @@
 // La loge du veilleur : le gros moniteur, les six touches, la fiche, et la porte vitrée. Aucune règle ici.
 import * as THREE from 'three';
 import { chargerDecor, image, parMatrice, SOMMETS, tache, v, vaciller, type P3 } from '../cuisson';
+import { presence } from '../presence';
 import type { Regie } from '../regie';
 import { son } from '../son';
 import { Films } from './films';
@@ -114,22 +115,7 @@ export class Loge {
     // derrière le carreau : le noir, puis lui
     const [cx, cy, cz, l, h] = vitre;
     yeux.colorSpace = THREE.SRGBColorSpace;
-    this.carreau = new THREE.Mesh(new THREE.PlaneGeometry(l * 1.12, h * 1.06), new THREE.ShaderMaterial({
-      uniforms: { yeux: { value: yeux }, temps: this.temps, la: { value: 0 }, pose: { value: 0 } }, vertexShader: SOMMETS,
-      fragmentShader: /* glsl */ `uniform sampler2D yeux; uniform float temps, la, pose; varying vec2 vUv;
-        float boite(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
-        void main() {
-          vec2 p = (vUv - vec2(0.5, 0.40)) * vec2(0.72, 1.0); float pres = la * la, e = mix(0.22, 1.02, pres);
-          vec2 q = (p - vec2(0.05 * sin(temps * 0.31) * (1.0 - la), mix(-0.03, 0.02, pres))) / e;
-          float flou = mix(0.09, 0.02, pres);
-          float tete = smoothstep(flou, -flou, boite(q, vec2(0.36, 0.29), 0.07)), corps = smoothstep(flou, -flou, boite(q - vec2(0.0, -0.95), vec2(0.62, 0.62), 0.25));
-          vec3 fond = vec3(0.020, 0.006, 0.004) * (0.5 + vUv.y) * (0.8 + 0.2 * sin(temps * 13.0) * sin(temps * 7.1));
-          vec3 c = mix(fond, vec3(0.0015), max(tete, corps) * smoothstep(0.0, 0.25, la));
-          vec2 o = q / vec2(0.58, 0.46) + 0.5; vec4 y = texture2D(yeux, vec2((clamp(o.x, 0.0, 1.0) + pose) / 14.0, o.y));
-          float dans = step(abs(o.x - 0.5), 0.5) * step(abs(o.y - 0.5), 0.5);
-          c = mix(c, y.rgb * vec3(0.9, 0.62, 0.5) * mix(0.10, 0.62, pres), y.a * dans * smoothstep(0.15, 0.45, la));
-          gl_FragColor = vec4(c, 1.0); }`,
-    }));
+    this.carreau = new THREE.Mesh(new THREE.PlaneGeometry(l * 1.12, h * 1.06), presence(yeux, this.temps));
     this.carreau.position.copy(v(cx, cy + 0.035, cz)); this.scene.add(this.carreau);
     this.derriere = this.films.silhouette(this.scene, [-0.20, -0.98, -0.62], Math.PI + 0.1, [0.62, -0.36, 0.43]);
     this.ecrire(null);

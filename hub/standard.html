@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Standard</title>
+<meta name="claude:search" content="Le Standard : un jeu d’horreur où tu es standardiste de nuit. Branche les appels sur la bonne ligne, suis les consignes de la feuille, et coupe ceux qu’il ne faut jamais passer.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="loge">
+<canvas id="vue" aria-hidden="true"></canvas>
+<div id="rouge"></div>
+<main id="jeu">
+  <h1 class="cache">Le Standard</h1>
+  <div id="objets"></div>
+  <p id="replique" role="status"></p>
+  <button id="retour" type="button" hidden></button>
+  <div id="choix" hidden><p></p><div></div></div>
+</main>
+<div id="entree">
+  <p id="charge">On branche les lignes… <span>0 %</span></p>
+  <button id="entrer" type="button" hidden>Mettre le casque</button>
+  <p class="petit" hidden>Branche chaque appel sur le numéro demandé. Lis bien la feuille : certains appels doivent être coupés avec le levier rouge. À la troisième erreur, il décroche.</p>
+</div>
+<script type="module" src="/src/standard/main.ts"></script>
+</body>
+</html>
