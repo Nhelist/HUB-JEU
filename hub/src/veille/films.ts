@@ -57,7 +57,6 @@ export class Films {
 
     const voir = (...o: THREE.Object3D[]) => (oui: boolean) => { for (const x of o) x.visible = !oui; };
     const tourner = (o: THREE.Object3D, f: (o: THREE.Object3D) => void) => { const p = o.position.clone(), r = o.rotation.clone(); return (oui: boolean) => { o.position.copy(p); o.rotation.copy(r); if (oui) f(o); }; };
-    const ensemble = (l: ((oui: boolean) => void)[]) => (oui: boolean) => { for (const f of l) f(oui); };
     const noir = (s: Salle, cam: Camera) => { const g = this.pieces[cam].gain; return (oui: boolean) => { s.courant.value = oui ? 0.02 : 1; this.pieces[cam].gain = oui ? g * 0.4 : g; }; };
     const eveiller = (s: Salle, cam: Camera) => (oui: boolean) => { s.paupiereFermee = oui ? 0 : 1; s.cible = oui ? v(...this.pieces[cam].vue[0]) : null; s.tete.rotation.x = oui ? 0 : 0.16; };
     const decapiter = (s: Salle) => (oui: boolean) => { s.tete.visible = !oui; };
@@ -72,7 +71,6 @@ export class Films {
 
     const tele = [lieu.objets['tele'], lieu.vitreTele], [tx, ty, tz] = plan.table;
     const pivot = new THREE.Group(); pivot.position.copy(v(tx, ty + 0.12, tz)); tele[0].parent!.add(pivot); for (const o of tele) { o.position.sub(pivot.position); pivot.add(o); }
-    const outils = Object.keys(bloc.plan.objets).map(x => bloc.objets[x]);
     this.faire = {
       'rue.digicode': voir(lieu.objets['digicode'], ...lieu.ecransRue), 'rue.armoire': voir(lieu.objets['armoire'], ...lieu.leviers),
       'rue.homme': this.homme(lieu.scene, [plan.lampe[0] - 0.55, -1.5, 0], 0.2, plan.lampe), 'rue.noir': o => { courant.rue = o ? 0 : 1; },
@@ -83,8 +81,8 @@ export class Films {
       'cave.noir': o => { courant.cave = o ? 0 : 1; }, 'cave.porte': o => { lieu.portesJeu[1].rotation.y = o ? 1.45 : 0; }, 'cave.trappe': o => { lieu.portesJeu[3].rotation.y = o ? -2.1 : 0; },
       'duel.fusil': voir(duel.arme), 'duel.tete': decapiter(duel), 'duel.fusilTourne': tourner(duel.arme, o => { o.rotation.y = 1.25; o.position.x += 0.25; }),
       'duel.homme': this.homme(duel.scene, [-1.25, 0.75, -0.8], 0.6, duel.plan.lampe), 'duel.noir': noir(duel, 'duel'), 'duel.oeil': eveiller(duel, 'duel'),
-      'bloc.tete': decapiter(bloc), 'bloc.outil': voir(...outils.slice(0, 4)), 'bloc.outils': ensemble(outils.slice(4).map((o, i) => tourner(o, q => { q.position.x += 0.42 + i * 0.03; q.position.z += 0.16; }))),
-      'bloc.homme': this.homme(bloc.scene, [-1.25, 0.75, -0.8], 0.6, bloc.plan.lampe), 'bloc.noir': noir(bloc, 'bloc'), 'bloc.oeil': eveiller(bloc, 'bloc'),
+      'bloc.tete': decapiter(bloc), 'bloc.mains': voir(...bloc.mains.map(m => m.g)), 'bloc.tetePosee': tourner(bloc.tete, o => { o.position.set(-0.46, 0.05, 0.10); }),
+      'bloc.homme': this.homme(bloc.scene, [0.42, -0.98, -0.8], 2.6, bloc.plan.lampe), 'bloc.noir': noir(bloc, 'bloc'), 'bloc.oeil': eveiller(bloc, 'bloc'),
       'four.hachoir': voir(four.hachoir), 'four.hachoirPlante': tourner(four.hachoir, o => { o.position.x -= 0.95; o.position.z += 0.3; o.rotation.y = 1.9; }),
       'four.homme': this.homme(four.scene, [-0.55, 1.15, -0.8], 0.4, four.plan.lampe), 'four.noir': noir(four, 'four'), 'four.tete': decapiter(four), 'four.oeil': eveiller(four, 'four'),
     };

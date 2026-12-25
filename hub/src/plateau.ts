@@ -41,7 +41,7 @@ export class Plateau<Plan extends PlanCommun> {
   objets!: Record<string, THREE.Mesh>;
   protected readonly temps = { value: 0 };
   readonly tete = new THREE.Group();
-  protected readonly mains: { g: THREE.Group; base: THREE.Vector3; bras: THREE.Mesh; coude: THREE.Vector3; prise: THREE.Vector3; but: THREE.Vector3 | null }[] = [];
+  readonly mains: { g: THREE.Group; base: THREE.Vector3; bras: THREE.Mesh; coude: THREE.Vector3; prise: THREE.Vector3; but: THREE.Vector3 | null }[] = [];
   protected oeil!: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   protected halo!: THREE.Sprite;
   private vitre!: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;

@@ -12,7 +12,7 @@ export const ANOMALIES: Anomalie[] = [
   ...a('escalier', ['homme', 'quelquun'], ['noir', 'lumiere'], ['porte', 'ouvert'], ['oeil', 'regard']),
   ...a('cave', ['tele', 'disparu'], ['teleTournee', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['porte', 'ouvert'], ['trappe', 'ouvert']),
   ...a('duel', ['fusil', 'disparu'], ['tete', 'disparu'], ['fusilTourne', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['oeil', 'regard']),
-  ...a('bloc', ['tete', 'disparu'], ['outil', 'disparu'], ['outils', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['oeil', 'regard']),
+  ...a('bloc', ['tete', 'disparu'], ['mains', 'disparu'], ['tetePosee', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['oeil', 'regard']),
   ...a('four', ['hachoir', 'disparu'], ['hachoirPlante', 'bouge'], ['homme', 'quelquun'], ['noir', 'lumiere'], ['tete', 'disparu'], ['oeil', 'regard']),
 ];
 

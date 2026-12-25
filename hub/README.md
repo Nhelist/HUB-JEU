@@ -8,7 +8,7 @@ Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer e
 | Digicode | Rejoint la room d'un ami avec un code à 4 chiffres |
 | Armoire électrique | Réglages : son, filtre vieille vidéo, mouvements de caméra |
 | Télé de la cave | Affiche le code et les joueurs ; un clic copie le code |
-| Portes du fond et trappe | Une par jeu |
+| Portes du fond, trappe et moniteur au mur | Une par jeu |
 
 **Encore simulé :** les rooms (`src/room.ts`). Aucun serveur : l'ami qui arrive est un exemple et n'importe quel code est accepté.
 
@@ -20,6 +20,7 @@ Le menu est un lieu : on arrive dans une ruelle, on frappe à une porte en fer e
 | Milieu | La roulette : la maquette « Arrière-salle » | `maquettes/arriere-salle/` |
 | Droite | Chevrotine : duel au fusil, cartouches vives et blanches, neuf objets | `chevrotine.html`, `src/chevrotine/`, `scene/duel.py` |
 | Trappe de chaudière | Cinq Doigts : dés menteurs, autant de dés que de doigts | `doigts.html`, `src/doigts/`, `scene/doigts.py` |
+| Moniteur au mur | Ronde de nuit : six caméras filment les vraies pièces, on signale ce qui change | `veille.html`, `src/veille/`, `scene/veille.py` |
 
 Pour chaque jeu, `regles.ts` contient les règles seules (testées par `npm test`), `table.ts` ce qui bouge, `main.ts` le déroulé. Ce qui est commun aux tables est dans `src/plateau.ts` et `src/partie.ts`.
 
