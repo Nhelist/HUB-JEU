@@ -40,7 +40,7 @@ export class Films {
 
   private ranger(yeux: THREE.Texture): void {
     const { lieu, duel, bloc, four } = this, { plan, courant } = lieu, { cave, escalier: esc } = plan;
-    lieu.guetteurVisible = false; lieu.inviteVisible = false;
+    lieu.guetteurVisible = false; 
     const lumiereLieu = (t: number, dt: number, y: number) => lieu.animer(t, dt, y);
     const vueRue: P3 = [-1.15, -5.6, 3.1], vueEsc: P3 = [0.6, esc.y1 + (esc.yb - esc.y1) * 0.98, cave.zc + 2.1], vueCave: P3 = [cave.xd - 1.0, cave.yc + 0.35, cave.zc + 1.95];
     const salle = (s: Duel | Bloc | Four, gain: number): Piece => ({ scene: s.scene, vue: [[1.02, -1.48, 1.30], [-0.10, 0.55, 0.24]], champ: 60, gain, animer: (t, dt) => s.animer(t, dt) });
@@ -70,7 +70,7 @@ export class Films {
     };
 
     const tele = [lieu.objets['tele'], lieu.vitreTele], [tx, ty, tz] = plan.table;
-    const pivot = new THREE.Group(); pivot.position.copy(v(tx, ty + 0.12, tz)); tele[0].parent!.add(pivot); for (const o of tele) { o.position.sub(pivot.position); pivot.add(o); }
+    const pivot = new THREE.Group(); pivot.position.copy(v(tx, ty - 0.02, tz)); tele[0].parent!.add(pivot); for (const o of tele) { o.position.sub(pivot.position); pivot.add(o); }
     this.faire = {
       'rue.digicode': voir(lieu.objets['digicode'], ...lieu.ecransRue), 'rue.armoire': voir(lieu.objets['armoire'], ...lieu.leviers),
       'rue.homme': this.homme(lieu.scene, [plan.lampe[0] - 0.55, -1.5, 0], 0.2, plan.lampe), 'rue.noir': o => { courant.rue = o ? 0 : 1; },
@@ -78,7 +78,7 @@ export class Films {
       'escalier.homme': this.homme(lieu.scene, [plan.porte[0] - 0.1, esc.y1 + (esc.yb - esc.y1) * 0.62, cave.zc * 0.62], 0, plan.ampoule), 'escalier.noir': o => { courant.escalier = o ? 0 : 1; },
       'escalier.porte': o => { lieu.porte.rotation.y = o ? 1.25 : 0; }, 'escalier.oeil': ouvrirOeil(0.45, 1.30, true, 0.85),
       'cave.tele': voir(pivot), 'cave.teleTournee': o => { pivot.rotation.y = o ? 2.5 : 0; }, 'cave.homme': this.homme(lieu.scene, [tx - 1.95, ty + 1.0, cave.zc], 0.9, plan.lampeCave),
-      'cave.noir': o => { courant.cave = o ? 0 : 1; }, 'cave.porte': o => { lieu.portesJeu[1].rotation.y = o ? 1.45 : 0; }, 'cave.trappe': o => { lieu.portesJeu[3].rotation.y = o ? -2.1 : 0; },
+      'cave.noir': o => { courant.cave = o ? 0 : 1; }, 'cave.porte': o => { lieu.portesJeu[1].rotation.y = o ? 1.45 : 0; }, 'cave.trappe': o => { lieu.portesJeu[2].rotation.y = o ? 1.45 : 0; },
       'duel.fusil': voir(duel.arme), 'duel.tete': decapiter(duel), 'duel.fusilTourne': tourner(duel.arme, o => { o.rotation.y = 1.25; o.position.x += 0.25; }),
       'duel.homme': this.homme(duel.scene, [-1.25, 0.75, -0.8], 0.6, duel.plan.lampe), 'duel.noir': noir(duel, 'duel'), 'duel.oeil': eveiller(duel, 'duel'),
       'bloc.tete': decapiter(bloc), 'bloc.mains': voir(...bloc.mains.map(m => m.g)), 'bloc.tetePosee': tourner(bloc.tete, o => { o.position.set(-0.46, 0.05, 0.10); }),

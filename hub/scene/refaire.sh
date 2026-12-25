@@ -6,6 +6,7 @@ PY=${PYTHON:-python3}
 mkdir -p out
 $PY etiquettes.py
 (cd out && $PY ../../../maquettes/arriere-salle/scene/sculpture.py man tv)
+$PY invites.py
 for decor in lieu duel saignee doigts veille standard puits; do
   $PY cuire.py $decor geo
   SPP=${SPP:-14} $PY cuire.py $decor tout

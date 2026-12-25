@@ -20,7 +20,7 @@ class RoomSimulee implements Room {
 
   constructor(readonly code: string, joueurs: Joueur[], attente: number) {
     this.joueurs = joueurs;
-    if (attente) this.minuteur = window.setTimeout(() => this.arriver(), attente);
+    this.minuteur = window.setTimeout(() => this.arriver(), attente);
   }
 
   private arriver(): void {
@@ -28,6 +28,7 @@ class RoomSimulee implements Room {
     const pris = new Set(this.joueurs.map(j => j.nom.toLowerCase()));
     const joueur = { nom: INVITES.find(n => !pris.has(n.toLowerCase())) ?? 'Invité', simule: true };
     this.joueurs.push(joueur);
+    this.minuteur = window.setTimeout(() => this.arriver(), 14000);
     this.surArrivee?.(joueur);
   }
 
@@ -46,5 +47,5 @@ export function creerRoom(nom: string): Room {
 
 export function rejoindreRoom(code: string, nom: string): Room {
   const hote = INVITES.find(n => n.toLowerCase() !== nom.toLowerCase())!;
-  return new RoomSimulee(code, [{ nom: hote, simule: true }, { nom }], 0);
+  return new RoomSimulee(code, [{ nom: hote, simule: true }, { nom }], 14000);
 }

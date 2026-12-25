@@ -53,16 +53,12 @@ export class Ecran {
   room(room: Room, moi: string): void {
     this.effacer();
     const { l, h } = this, m = l * 0.09;
-    this.ligne('ROOM', m, h * 0.17, h * 0.1);
-    this.ligne(room.code, l - m, h * 0.18, h * 0.21, '#d6f0b4', 'right');
-    this.c.fillStyle = '#4c6e3a'; this.c.fillRect(m, h * 0.3, l - 2 * m, 3);
-    for (let i = 0; i < places; i++) {
-      const j = room.joueurs[i], y = h * (0.41 + i * 0.145);
-      this.ligne(`${i + 1}`, m, y, h * 0.085, '#5f8a48');
-      if (!j) { this.ligne('chaise vide', m + l * 0.09, y, h * 0.085, '#48693a'); continue; }
-      const note = j.simule ? ' (exemple)' : j.nom === moi ? ' (toi)' : '';
-      this.ligne(j.nom + note, m + l * 0.09, y, h * 0.095, '#c4e6a4', 'left', l - 2 * m - l * 0.09);
-    }
+    this.ligne('ROOM', l / 2, h * 0.15, h * 0.12, '#a9d68a', 'center');
+    this.ligne(room.code, l / 2, h * 0.43, h * 0.42, '#d6f0b4', 'center');
+    this.c.fillStyle = '#4c6e3a'; this.c.fillRect(m, h * 0.65, l - 2 * m, 3);
+    const n = room.joueurs.length;
+    this.ligne(`${n} joueur${n > 1 ? 's' : ''} sur ${places}`, l / 2, h * 0.75, h * 0.115, '#c4e6a4', 'center');
+    this.ligne(room.joueurs.map(j => j.nom === moi ? 'toi' : j.nom).join(', '), l / 2, h * 0.89, h * 0.08, '#7ea566', 'center', l - 2 * m);
     this.texture.needsUpdate = true;
   }
 

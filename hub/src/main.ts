@@ -129,7 +129,7 @@ const oeilMarche = (y: number): number => {
 };
 
 async function descendre(code: string | null): Promise<void> {
-  const { porte: [px], cave } = lieu.plan;
+  const { porte: [px], cave, table: [tx, ty] } = lieu.plan, { zc, yc } = cave;
   question.hidden = true; poserObjets([]); regie.grosPlan = false;
   dire(code ? '« On t’attend. »' : `« Entre, ${moi}. Ne touche à rien. »`, 3200);
   await regie.attendre(1.1);
@@ -141,21 +141,27 @@ async function descendre(code: string | null): Promise<void> {
   const ouvrir = regie.animer(1.8, k => { lieu.porte.rotation.y = 1.5 * (1 - (1 - k) ** 2); });
   await regie.attendre(0.9);
   room = code ? rejoindreRoom(code, moi) : creerRoom(moi);
-  lieu.tele.eteindre(); lieu.inviteVisible = room.joueurs.length > 1;
+  lieu.tele.eteindre(); lieu.presents = room.joueurs.length - 1; lieu.assis = false;
   ambiance(0.35, 1);
   let claque = false;
   const marche: P3[] = [-0.6, 0.3, 1.2, 2.4, 3.6, 4.9].map(y => [px + 0.04, y, oeilMarche(y)]);
-  marche.push(lieu.plan.vues['cave'][0]);
-  await regie.aller({ par: marche, vers: [[px, 2, 1.2], [px, 3.2, -0.2], [px, 4.6, -1.4], [px, 6.2, cave.zc + 1.0], lieu.plan.vues['cave'][1]], duree: 9 }, 50, k => {
+  marche.push([tx - 0.35, yc + 0.35, zc + 1.6], [tx - 0.62, ty - 1.12, zc + 1.56], lieu.plan.vues['cave'][0]);   // on contourne sa chaise, puis on s'assoit
+  await regie.aller({ par: marche, vers: [[px, 2, 1.2], [px, 3.2, -0.2], [px, 4.6, -1.4], [px, 6.2, zc + 1.0], [tx, ty + 1, zc + 0.9], lieu.plan.vues['cave'][1]], duree: 10 }, champTable(), k => {
     if (k < 0.5 || claque) return;
     claque = true;                                          // la porte se referme toute seule derrière nous
     lieu.porte.rotation.y = 0; son.claquer(); ambiance(0.04, 1); regie.trembler(0.012);
     void panne('escalier');
   });
   await ouvrir;
-  lieu.porte.rotation.y = 0;
+  lieu.porte.rotation.y = 0; asseoirJoueur(); son.poser();
   await arriver();
 }
+
+/** Assez large pour que les quatre enseignes tiennent sur un téléphone debout. */
+const champTable = (): number => (innerWidth < innerHeight ? 57 : 50);
+
+/** À table : sur un écran étroit, on recule un peu plutôt que de couper les portes. */
+function asseoirJoueur(): void { lieu.assis = true; regie.recule = true; document.querySelector('main')!.classList.add('assis'); }
 
 /** Coupure de courant : noir, puis la lampe revient en grésillant. */
 async function panne(q: 'rue' | 'escalier' | 'cave', pendant?: () => void): Promise<void> {
@@ -172,28 +178,25 @@ async function arriver(): Promise<void> {
   lieu.teleAllumee = 1;
   if (!room) return;
   const { joueurs, code } = room;
-  dire(joueurs.length > 1 ? `${joueurs[0].nom} est déjà là. Il manque une carte.` : `Room ouverte. Donne le ${code} à tes amis.`, 6500);
+  lieu.presents = joueurs.length - 1;
+  dire(joueurs.length > 1 ? `${joueurs[0].nom} est déjà là. Il t’attendait.` : `Touche la télé pour copier le code.`, 6500);
+  void regie.attendre(7).then(() => { if (room?.code === code && !ouvert && !ui.occupe) dire('Pour jouer, touche une enseigne.', 5000); });
   room.surArrivee = j => {
-    void panne('cave', () => { if (room) lieu.tele.room(room, moi); lieu.inviteVisible = true; });
-    dire(`${j.nom} est là. Tu ne l’as pas entendu descendre.`, 5000);
+    const montrer = (): void => { if (room) lieu.tele.room(room, moi); lieu.presents = joueurs.length - 1; };
+    if (ouvert) { montrer(); return; }                     // on est dans un jeu : sa place sera prise à notre retour
+    void panne('cave', montrer);
+    dire(`${j.nom} est là. Une chaise de moins.`, 5000);
   };
   objetsCave();
 }
 
 function objetsCave(): void {
-  regie.grosPlan = true;                                    // les trois portes restent visibles, même sur téléphone
-  const { table: t, portes, trappe, loge, standard, seau, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
+  regie.grosPlan = true;                                    // les quatre portes restent visibles, même sur téléphone
+  const { table: t, enseignes, cave: { yf, zc } } = lieu.plan;
   poserObjets([
-    ...JEUX.flatMap((j, i): Objet[] => (j.solo ? [] : [{
-      nom: j.titre, ...(i < TRAPPE ? { ...porteDe(i), style: 'milieu' } : i === TRAPPE
-        ? { centre: [trappe[0], cave.yf - 0.05, cave.zc + trappe[1]], taille: [trappe[2] * 2.3, 0.1, trappe[2] * 2.3] }
-        : i === LOGE ? { centre: [loge[0], cave.yf - 0.2, cave.zc + loge[1] - 0.05], taille: [0.52, 0.1, 0.56], style: 'dessus' }
-          : i === TELEPHONE ? { centre: [standard[0], cave.yf - 0.12, cave.zc + standard[1] - 0.04], taille: [0.46, 0.1, 0.78], style: 'dessus' }
-            : { centre: [seau[0], seau[1], t[2] + seau[3] / 2], taille: [seau[2] * 2.4, seau[2] * 2, seau[3] * 1.2], style: 'dessus' }),
-      survol: briller(i < TRAPPE ? `porteJeu${i}` : i === TRAPPE ? 'trappe' : i === LOGE ? 'loge' : i === TELEPHONE ? 'standard' : 'seau'), action: () => void scene(() => jouer(i)),
-    }])),
-    { nom: 'Copier le code', centre: [t[0] - 0.03, t[1] - 0.1, t[2] + 0.26], taille: [0.62, 0.2, 0.5], style: 'dessus', action: copier, survol: briller('tele') },
-  ], { texte: 'Remonter dans la ruelle', action: () => void scene(remonter) });
+    ...JEUX.map((j, i): Objet => ({ nom: j.titre, centre: [enseignes[i][0], yf - 0.16, zc + 2.05], taille: [1.04, 0.02, 0.98], style: 'muet', survol: briller(`enseigne${i}`), action: () => void scene(() => jouer(i)) })),
+    { nom: 'Copier le code', centre: [t[0], t[1] - 0.18, t[2] + 0.17], taille: [0.42, 0.02, 0.34], style: 'muet', action: copier, survol: briller('tele') },
+  ], { texte: 'Remonter', action: () => void scene(remonter) });
 }
 
 function copier(): void {
@@ -204,15 +207,17 @@ function copier(): void {
 }
 
 async function remonter(): Promise<void> {
-  regie.grosPlan = false;
-  const { porte: [px] } = lieu.plan;
+  regie.grosPlan = false; regie.recule = false; document.querySelector('main')!.classList.remove('assis');
+  const { porte: [px], cave: { yc, zc }, table: [tx, ty] } = lieu.plan;
   poserObjets([]); dire('« Déjà ? »', 2500);
   room?.quitter(); room = null;
-  const marche: P3[] = [4.8, 3.6, 2.4, 1.2, 0.85].map(y => [px + 0.04, y, oeilMarche(y) + 0.02]);
-  await regie.aller({ par: marche, vers: [[px + 1.9, 5.6, -1.2], [px + 0.5, 3.4, 0.3], [px, 1.2, 1.4], [px, 0, 1.6], [px, -1, 1.6]], duree: 6 }, 40);
+  // on se lève, on se retourne, puis on remonte les marches
+  await regie.aller({ par: [[tx + 0.45, ty - 1.2, zc + 1.6], [tx + 0.4, yc + 0.75, zc + 1.62]], vers: [[tx + 2, ty + 0.4, zc + 1.4], [tx + 2.2, ty - 1.2, zc + 1.5], [px, 3.4, -0.7]], duree: 2.6 }, 44);
+  const marche = [4.8, 3.6, 2.4, 1.2, 0.85].map((y): P3 => [px + 0.04, y, oeilMarche(y) + 0.02]);
+  await regie.aller({ par: marche, vers: [[px, 3.0, -0.2], [px, 1.2, 1.3], [px, 0, 1.6], [px, -1, 1.6]], duree: 5 }, 40);
   await regie.fondu(1, 0.4);
   son.claquer(); ambiance(1, 0);
-  lieu.teleAllumee = 0; lieu.inviteVisible = false; lieu.guetteurVisible = true;
+  lieu.teleAllumee = 0; lieu.presents = 0; lieu.guetteurVisible = true;
   const [p, c] = lieu.plan.vues['rue'];
   regie.poser(p, c); regie.champ = 34;
   await regie.attendre(0.5);
@@ -221,66 +226,38 @@ async function remonter(): Promise<void> {
 }
 
 // ---------- les jeux, un par porte, de gauche à droite
-interface Jeu { /** Se joue seul : conservé, mais pas proposé dans le hub, qui ne garde que les jeux à plusieurs. */ solo?: boolean; page: string; titre: string; /** Dessiné en 1280 × 800 : à agrandir d'un bloc. */ fixe?: boolean }
+interface Jeu { page: string; titre: string }
 const JEUX: Jeu[] = [
   { page: 'saignee.html', titre: 'La Saignée' },
-  { page: 'roulette/index.html', titre: 'La roulette', fixe: true, solo: true },
-  { page: 'chevrotine.html', titre: 'Chevrotine' },
   { page: 'doigts.html', titre: 'Cinq Doigts' },
-  { page: 'veille.html', titre: 'Ronde de nuit', solo: true },
-  { page: 'standard.html', titre: 'Le Standard' },
+  { page: 'chevrotine.html', titre: 'Chevrotine' },
   { page: 'puits.html', titre: 'Le Puits' },
 ];
-/** Quatre jeux n'ont pas de porte : on y entre par la trappe de la chaudière, le moniteur accroché au mur, le vieux téléphone et le seau posé sur la table. */
-const TRAPPE = 3, LOGE = 4, TELEPHONE = 5;
 let ouvert: Jeu | null = null;
 
 async function jouer(i: number): Promise<void> {
-  if (i > TELEPHONE) await tomber(); else await approcher(i);
+  await approcher(i);
   await asseoir(JEUX[i]);
 }
 
 async function asseoir(jeu: Jeu): Promise<void> {
-  ouvert = jeu; cadre.title = ouvert.titre;
-  table.hidden = false; cadrer();
-  await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = ouvert!.page; });
+  ouvert = jeu; cadre.title = jeu.titre;
+  table.hidden = false;
+  await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = jeu.page; });
   tourne = false; pause(true); cadre.focus();
   $('#table button').onclick = () => void scene(quitterTable);
 }
 
-/** On se penche sur le seau, et il n'a pas de fond. */
-async function tomber(): Promise<void> {
-  const { seau: [x, y, , h], table: [, , z] } = lieu.plan;
-  poserObjets([]); dire('');
-  await regie.aller({ par: [[x + 0.1, y - 1.3, z + 0.9], [x, y - 0.22, z + h + 0.42]], vers: [[x, y, z + 0.1], [x, y + 0.02, z]], duree: 2.2 }, 44);
-  son.metal(); void regie.aller({ par: [[x, y - 0.01, z + h - 0.06]], vers: [[x, y, z - 1]], duree: 1.3, marche: false }, 44);
-  await regie.attendre(0.5); await regie.fondu(1, 0.7);
-}
-
+/** On se lève, on fait le tour de la table, et on passe la porte. */
 async function approcher(i: number): Promise<void> {
-  const { portes, trappe, loge, standard, cave: { yf, yc, zc } } = lieu.plan, bas = i === TRAPPE, mur = i === LOGE, tel = i > LOGE;
-  const x = tel ? standard[0] : mur ? loge[0] : bas ? trappe[0] : portes[i], z = zc + (tel ? standard[1] + 0.2 : mur ? loge[1] + 0.28 : bas ? 1.0 : 1.6), milieu = portes[1], cote = i === 0 || mur ? -1 : 1;
-  poserObjets([]); dire('');
+  const { portes, table: [tx, ty], cave: { yf, zc } } = lieu.plan, x = portes[i], cote = i < 2 ? -1 : 1, z = zc + 1.6;
+  poserObjets([]); dire(''); regie.recule = false;
   await regie.aller({
-    par: [[milieu + cote * 1.35, yc + 1.0, zc + 1.6], [milieu + cote * 1.95, yc + 2.5, zc + (bas ? 1.35 : 1.6)], [x + (i === 1 ? 1.2 : 0), yf - 1.8, z], [x + 0.08, yf - 1.35, z]],
-    vers: [[x + (i === 1 ? 1.2 : 0), yf, z - 0.4], [x, yf, z - 0.3], [x, yf, z - 0.3], [x, yf + 1, z - 0.25]], duree: 5.4,
+    par: [[tx + cote * 0.8, ty - 1.2, z], [tx + cote * 1.6, ty - 0.2, z], [tx + cote * 1.65, ty + 1.2, z], [x + cote * 0.2, yf - 1.7, z], [x + 0.06, yf - 1.35, z]],
+    vers: [[x + cote * 0.6, yf, z - 0.3], [x, yf, z - 0.1], [x, yf, z], [x, yf + 1, z - 0.25]], duree: 5.6,
   }, 44);
-  if (mur) {                                                  // on colle l'œil au moniteur, et la neige prend tout l'écran
-    son.gresiller();
-    void regie.aller({ par: [[x, yf - 0.36, z - 0.28]], vers: [[x, yf + 1, z - 0.28]], duree: 1.9, marche: false }, 44);
-    await regie.attendre(1.2); await regie.fondu(1, 0.8);
-  } else if (tel) {                                           // il sonne, on décroche, et tout devient noir
-    son.sonnerie(); await regie.attendre(1.3);
-    void regie.aller({ par: [[x - 0.12, yf - 0.62, z - 0.14]], vers: [[x - 0.05, yf + 1, z - 0.24]], duree: 1.6, marche: false }, 44);
-    await regie.attendre(0.7); son.clic(); await regie.fondu(1, 0.8); son.voix(0.5, 20); await regie.attendre(0.8);
-  } else await franchir(i, x, z);
-}
-
-/** Ouvre la porte ou la trappe du jeu, et passe de l'autre côté. */
-async function franchir(i: number, x: number, z: number): Promise<void> {
-  const { yf } = lieu.plan.cave, bas = i === TRAPPE;
   son.grincer();
-  await regie.animer(1.7, k => { lieu.portesJeu[i].rotation.y = (bas ? -2.1 : 1.45) * (1 - (1 - k) ** 2); });
+  await regie.animer(1.7, k => { lieu.portesJeu[i].rotation.y = 1.45 * (1 - (1 - k) ** 2); });
   void regie.aller({ par: [[x, yf + 0.5, z]], vers: [[x + 0.05, yf + 2, z - 0.1]], duree: 2.2 }, 44);
   await regie.attendre(1);
   await regie.fondu(1, 1);
@@ -292,14 +269,9 @@ async function quitterTable(): Promise<void> {
   for (const p of lieu.portesJeu) p.rotation.y = 0;
   son.claquer();
   const [p, c] = lieu.plan.vues['cave'];
-  regie.poser(p, c); regie.champ = 50;
+  regie.poser(p, c); regie.champ = champTable(); asseoirJoueur();
   objetsCave();
   await regie.fondu(0, 0.9);
-}
-
-function cadrer(): void {
-  cadre.classList.toggle('fixe', ouvert?.fixe ?? false);
-  cadre.style.transform = ouvert?.fixe ? `scale(${Math.min(innerWidth / 1280, innerHeight / 800)}) translate(-50%, -50%)` : '';
 }
 
 // ---------- la silhouette à la fenêtre s'en va dès qu'on la regarde
@@ -357,7 +329,7 @@ async function demarrer(): Promise<void> {
   lieu.afficheur.chiffres('');
   regie.poser([0.05, -8.7, 1.62], [0.12, 0, 1.7]); regie.champ = 34;
   regie.tailler(innerWidth, innerHeight);
-  addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); cadrer(); ui.placer(); });
+  addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); ui.placer(); });
   const viser = (e: PointerEvent) => regie.pointeur.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
   addEventListener('keydown', e => { if (e.key === 'Escape') ui.echap(); else clavier?.(e); });

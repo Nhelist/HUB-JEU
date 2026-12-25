@@ -31,9 +31,43 @@ ecrit('code', 'code', 384, 128, 72, graine=6)
 ecrit('reglages', 'réglages', 512, 128, 74, graine=7)
 for i, t in enumerate(('son', 'filtre', 'secousses')): ecrit(f'lev{i}', t, 384, 112, (62, 62, 46)[i], graine=20 + i)
 for i, t in enumerate('123456789<0>'): ecrit(f'k{i}', {'<': '←', '>': 'OK'}.get(t, t) if t != '<' else 'C', 128, 128, 78 if t != '>' else 62, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 40 + i, .4)
-ecrit('p_roulette', '', 640, 160, 82, graine=61)          # enseigne vierge : jeu solo, hors du hub
-ecrit('p_saignee', 'La Saignée', 640, 160, 82, graine=62)
-ecrit('p_chevrotine', 'Chevrotine', 640, 160, 82, graine=63)
+
+
+def logo(nom, txt, couleur, dessin, graine):
+    """Enseigne lumineuse d'un jeu : un dessin et son nom, découpés dans la tôle."""
+    l, h = 1128, 408; m = Image.new('L', (l, h), 0); d = ImageDraw.Draw(m); dessin(d)
+    t = 230; f = ImageFont.truetype(P + 'saira-stencil-one.ttf', t); seul = '\n' not in txt
+    while d.multiline_textbbox((0, 0), txt, font=f, spacing=6)[2] > 770 or (not seul and t > 178): t -= 2; f = ImageFont.truetype(P + 'saira-stencil-one.ttf', t)
+    d.multiline_text((700, h / 2 - (0 if seul else 12)), txt, font=f, fill=255, anchor='mm', align='center', spacing=6); d.rounded_rectangle((14, 14, l - 15, h - 15), 26, outline=150, width=7)
+    a = np.asarray(m.filter(ImageFilter.GaussianBlur(1.2)), np.float32)[..., None] / 255; halo = np.asarray(m.filter(ImageFilter.GaussianBlur(26)), np.float32)[..., None] / 255
+    e = fbm(l, graine)[:h, :, None]; use = 1 - np.clip((e - .60) * 6, 0, 1) * .55; c = np.array(couleur, np.float32) / 255
+    im = np.array([.016, .010, .008]) * (.6 + e) + c * halo * .16 + c * a * use * (.75 + .5 * e)
+    Image.fromarray((np.clip(im, 0, 1) * 255).astype('uint8')).save(D + 'out/' + nom + '.png')
+
+
+def goutte(d):
+    d.ellipse((92, 172, 262, 342), fill=255); d.polygon([(177, 52), (98, 222), (256, 222)], fill=255); d.arc((122, 206, 232, 316), 80, 175, fill=0, width=13)
+
+
+def main_coupee(d):
+    d.rounded_rectangle((98, 200, 250, 348), 46, fill=255); d.line((112, 300, 58, 224), fill=255, width=36); d.ellipse((40, 206, 76, 242), fill=255)
+    for x, y in ((118, 84), (200, 78), (236, 118)): d.rounded_rectangle((x - 16, y, x + 16, 240), 16, fill=255)
+    d.rounded_rectangle((143, 176, 175, 240), 4, fill=255); d.line((138, 160, 180, 150), fill=255, width=6)      # le doigt qui manque
+
+
+def cartouches(d):
+    for x, y in ((74, 84), (190, 60)):
+        d.rounded_rectangle((x, y, x + 88, y + 178), 12, fill=255); d.rectangle((x, y + 190, x + 88, y + 240), fill=255); d.rectangle((x - 7, y + 248, x + 95, y + 264), fill=255)
+        for i in (22, 44, 66): d.line((x + i, y + 26, x + i, y + 156), fill=0, width=5)
+
+
+def puits(d):
+    for k in range(4): d.ellipse((153, 38 + k * 42, 185, 88 + k * 42), outline=255, width=9)
+    d.arc((86, 176, 252, 330), 180, 360, fill=255, width=9); d.polygon([(78, 254), (260, 254), (236, 362), (102, 362)], fill=255); d.line((90, 290, 248, 290), fill=0, width=8)
+
+
+logo('l_saignee', 'LA\nSAIGNÉE', (255, 26, 14), goutte, 61); logo('l_doigts', 'CINQ\nDOIGTS', (255, 92, 18), main_coupee, 62)
+logo('l_chevrotine', 'CHEVROTINE', (255, 160, 30), cartouches, 63); logo('l_puits', 'LE\nPUITS', (120, 235, 90), puits, 64)
 ecrit('affiche0', 'PERDU\n\nil souriait\nencore', 384, 512, 60, fond=(170, 158, 120), graine=71, usure=.6)
 ecrit('affiche1', 'NE PAS\nFRAPPER\nTROIS FOIS', 512, 384, 62, fond=(150, 138, 104), encre=(110, 14, 8), graine=72, usure=.4)
 ecrit('sortie', 'ON NE\nREMONTE PAS', 640, 320, 84, 'saira-stencil-one', (46, 44, 34), (150, 22, 12), 73, .7)
@@ -75,10 +109,7 @@ cartes(D + '../public/saignee/cartes.webp')
 # ronde de nuit
 for i, t in enumerate(('RUE', 'ESCAL.', 'CAVE', 'DUEL', 'BLOC', 'FOUR')): ecrit(f'cam{i}', t, 256, 72, 50, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 90 + i, .4)
 ecrit('consigne', 'NE LUI\nOUVRE PAS', 512, 384, 88, fond=(160, 148, 112), encre=(110, 14, 8), graine=98, usure=.4)
-ecrit('p_ronde', '', 640, 160, 74, graine=99)              # idem
 # standard
 for i in range(20): ecrit(f'num{i + 1}', str(i + 1), 128, 98, 70, 'saira-stencil-one', (176, 160, 112), (24, 14, 8), 120 + i, .3)
 ecrit('couper', 'COUPER', 256, 72, 52, 'saira-stencil-one', (150, 138, 100), (120, 16, 8), 145, .35)
-ecrit('p_standard', 'Le standard', 640, 160, 80, graine=146)
 # puits
-ecrit('p_puits', 'Le puits', 640, 160, 80, graine=147)

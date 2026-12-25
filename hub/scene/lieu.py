@@ -11,8 +11,8 @@ YC = YB + .16                           # mur d'entrée de la cave
 YF = YC + 5.5                           # mur du fond
 RL = 1.75                               # demi-largeur de la ruelle
 XG, XD, HC = -2.75, 3.25, 2.55          # cave : gauche, droite, hauteur
-PORTES = (-1.65, .25, 2.15)             # portes des jeux
-TABLE = (.25, YC + 2.55, ZC + .78)
+PORTES = tuple(PX + 1.14 * (i - 1.5) for i in range(4))   # portes des jeux
+TABLE = (PX, YC + 2.2, ZC + .78)
 
 
 def eau(x, y):
@@ -164,82 +164,71 @@ for s in (-1, 1): bloc((PX + s * (XE + .03), YC + .0, ZC + 1.1), (.10, .22, 2.24
 bloc((PX, YC, ZC + 2.24), (2 * XE + .2, .22, .12), BOIS, K)
 for p in PORTES:
     for s in (-1, 1): bloc((p + s * (lp_ / 2 + .01), YF + .02, ZC + hp_ / 2), (.09, .22, hp_), BOIS, K)
-    bloc((p, YF + .02, ZC + hp_ + .03), (lp_ + .12, .22, .10), BOIS, K)
+    bloc((p, YF + .02, ZC + hp_ + .02), (lp_ + .12, .22, .08), BOIS, K)
 # table et chaises
 tx, ty, tz = TABLE
-for i in range(6): bloc((tx, ty - .40 + i * .16, tz - .02), (1.55 + .02 * math.sin(i * 3), .155, .04), BOIS, K, bis=.008)
+for i in range(6): bloc((tx, ty - .40 + i * .16, tz - .02), (1.90 + .02 * math.sin(i * 3), .155, .04), BOIS, K, bis=.008)
 for a in (-1, 1):
-    for b in (-1, 1): bloc((tx + a * .66, ty + b * .36, (tz + ZC) / 2 - .02), (.07, .07, tz - ZC - .04), BOIS, K)
-    bloc((tx + a * .66, ty, tz - .09), (.04, .8, .10), BOIS, K)
+    for b in (-1, 1): bloc((tx + a * .84, ty + b * .36, (tz + ZC) / 2 - .02), (.07, .07, tz - ZC - .04), BOIS, K)
+    bloc((tx + a * .84, ty, tz - .09), (.04, .8, .10), BOIS, K)
 
 
-def chaise(x, y, r):
+def chaise(x, y, r, g):
     M = Matrix.Translation((x, y, ZC)) @ Matrix.Rotation(r, 4, 'Z')
     def b(c, d, rot=(0, 0, 0)):
-        o = bloc((0, 0, 0), d, BOIS, K, bis=.006); o.matrix_world = M @ Matrix.Translation(c) @ Matrix.Rotation(rot[0], 4, 'X')
+        o = bloc((0, 0, 0), d, BOIS, g, bis=.006); o.matrix_world = M @ Matrix.Translation(c) @ Matrix.Rotation(rot[0], 4, 'X')
     b((0, 0, .45), (.42, .42, .035))
-    for s in (-1, 1): b((s * .18, .18, .22), (.038, .038, .45)); b((s * .18, -.20, .50), (.038, .038, 1.0), (.06, 0, 0)); b((s * .18, 0, .2), (.02, .36, .025))
-    for z in (.62, .75, .90): b((0, -.21 - (z - .5) * .06, z), (.36, .02, .07), (.06, 0, 0))
+    for s in (-1, 1): b((s * .18, .18, .22), (.038, .038, .45)); b((s * .18, -.21, .58), (.038, .038, 1.18), (.06, 0, 0)); b((s * .18, 0, .2), (.02, .36, .025))
+    for z in (.66, .82, .98, 1.12): b((0, -.21 - (z - .5) * .06, z), (.36, .02, .08), (.06, 0, 0))
 
 
-chaise(tx - 1.08, ty + .05, -math.pi / 2 + .2); chaise(tx + 1.12, ty - .08, math.pi / 2 - .3); chaise(tx - .55, ty - .92, .22); chaise(tx + .75, ty - .98, -.5)
+# la nôtre, dos à l'escalier, puis les trois autres en face
+CHAISES = [(tx, ty - .98, 0), *((tx + .76 * s, ty + .78 + .10 * (s == 0), math.pi + .30 * -s) for s in (-1, 0, 1))]
+chaise(*CHAISES[0], 'chaise0')
+for c_ in CHAISES[1:]: chaise(*c_, K)
+TOILE = matiere('toile', [(.20, .155, .085), (.30, .24, .14), (.10, .07, .035)], 26, (.8, .97), .9, crasse=.7, ccrasse=(.030, .014, .007), coulures=.5)
+BANDE = matiere('bande', [(.32, .28, .19), (.42, .38, .27), (.16, .05, .03)], 12, (.75, .95), .5, crasse=.65, ccrasse=(.07, .018, .009), coulures=.4)
+LAINE = matiere('laine', [(.020, .026, .022), (.040, .046, .038)], 14, (.8, .97), .6, crasse=.5); VESTE = [matiere(f'veste{i}', c, 8, (.55, .9), .5, crasse=.55) for i, c in enumerate(([(.045, .035, .022), (.075, .058, .036)], [(.020, .026, .022), (.040, .046, .038)], [(.040, .014, .011), (.070, .026, .018)]))]
+CUIR = matiere('cuir', [(.24, .18, .11), (.36, .28, .18), (.18, .08, .06)], 12, (.4, .7), .5, crasse=.6, ccrasse=(.03, .014, .008))
+for i, (x, y, a) in enumerate(CHAISES[1:]):                     # les invités : chacun son groupe, pour apparaître à son arrivée
+    g = f'invite{i}'; M = Matrix.Translation((x, y, ZC)) @ Matrix.Rotation(a - math.pi, 4, 'Z')
+    sculpture(f'invite{i}', VESTE[i], g, M, .35); sculpture(f'main{i}', CUIR, g, M, .5); sculpture(f'tete{i}', (TOILE, LAINE, BANDE)[i], g, M, .5)
+    if i == 0:
+        for s in (-1, 1): boule(M @ Vector((.043 * s + .004, -.128, 1.355)), .019, VIDE, g, (1, .7, 1.1))
+        fil([M @ Vector((.088 * math.cos(t), .088 * math.sin(t), 1.192 + .004 * math.sin(3 * t))) for t in np.linspace(0, 6.28, 14)] + [M @ Vector(p_) for p_ in ((.10, -.05, 1.15), (.09, -.10, 1.08))], .006, TOILE, g)
+    if i == 1:
+        boule(M @ Vector((0, -.01, 1.305)), .125, VIDE, g, (.80, .85, 1.05))
+        for s in (-1, 1): boule(M @ Vector((.036 * s, -.116, 1.318)), .0055, lueur('oeil', (1, .62, .25), 2.2), g, n=10)
+    if i == 2: boule(M @ Vector((0, -.055, 1.30)), .058, VIDE, g); boule(M @ Vector((-.040, -.103, 1.352)), .016, TOUCHE, g); boule(M @ Vector((-.041, -.1185, 1.351)), .0062, VIDE, g, n=10)
 # télé, lampe
-TV = Matrix.Translation((tx, ty + .12, tz + .02)) @ Matrix.Rotation(.06, 4, 'Z') @ Matrix.Scale(.52, 4) @ Matrix.Translation((0, -1.95, -.85))
+TV = Matrix.Translation((tx, ty - .02, tz + .012)) @ Matrix.Rotation(.05, 4, 'Z') @ Matrix.Scale(.31, 4) @ Matrix.Translation((0, -1.95, -.85))
 sculpture('tv', TELE, 'tele', TV, .10)
-fil([(tx + .1, ty + .30, tz + .15), (tx + .3, ty + .55, tz + .02), (tx + .5, ty + .62, ZC + .3), (tx + 1.2, ty + 1.3, ZC + .02), (tx + 2.0, ty + 2.6, ZC + .02)], .008, NOIR, K)
-ZL = ZC + 2.16; YL = ty - .42; fil([(tx, YL, ZL + .1), (tx + .02, YL, ZL + .25), (tx, YL, ZC + HC)], .008, NOIR, K)
+fil([(tx + .08, ty + .10, tz + .10), (tx + .36, ty + .35, tz + .015), (tx + .40, ty + .53, tz - .02), (tx + .42, ty + .56, ZC + .3), (tx + 1.2, ty + 1.3, ZC + .02), (tx + 2.0, ty + 2.6, ZC + .02)], .008, NOIR, K)
+ZL = ZC + 2.16; YL = ty + .12; fil([(tx, YL, ZL + .1), (tx + .02, YL, ZL + .25), (tx, YL, ZC + HC)], .008, NOIR, K)
 bpy.ops.mesh.primitive_cone_add(radius1=.24, radius2=.05, depth=.17, location=(tx, YL, ZL + .05), vertices=36, end_fill_type='NOTHING'); o = bpy.context.object; o.data.materials.append(TOLE); k = o.modifiers.new('s', 'SOLIDIFY'); k.thickness = .008; ranger(o, K)
-for x, y, h in ((tx - .52, ty - .22, .10), (tx + .56, ty - .28, .09), (tx + .60, ty + .20, .10)): tube((x, y, tz), (x, y, tz + h), .032, TOUCHE, K)
-tube((tx - .42, ty - .02, tz), (tx - .42, ty - .02, tz + .025), .07, FER, K)
-for i in range(5): t = i * 1.3; tube((tx - .42 + .05 * math.cos(t), ty - .02 + .05 * math.sin(t), tz + .03), (tx - .42 + .09 * math.cos(t), ty - .02 + .09 * math.sin(t), tz + .035), .005, PAPIER, K, 8)
-for i in range(7): bloc((tx + .30 + rg.uniform(-.12, .12), ty - .30 + rg.uniform(-.07, .07), tz + .003 + i * .0012), (.063, .088, .001), PAPIER, K, (0, 0, rg.uniform(-1.5, 1.5)), bis=.0002)
+for x, y, h in ((tx - .46, ty - .24, .10), (tx + .74, ty + .02, .09), (tx - .78, ty + .10, .10)): tube((x, y, tz), (x, y, tz + h), .032, TOUCHE, K)
+tube((tx + .46, ty - .02, tz), (tx + .46, ty - .02, tz + .025), .07, FER, K)
+for i in range(5): t = i * 1.3; tube((tx + .46 + .05 * math.cos(t), ty - .02 + .05 * math.sin(t), tz + .03), (tx + .46 + .09 * math.cos(t), ty - .02 + .09 * math.sin(t), tz + .035), .005, PAPIER, K, 8)
+for i in range(7): bloc((tx - .30 + rg.uniform(-.12, .12), ty - .30 + rg.uniform(-.07, .07), tz + .003 + i * .0012), (.063, .088, .001), PAPIER, K, (0, 0, rg.uniform(-1.5, 1.5)), bis=.0002)
 # tuyaux, chaînes, étagère, siphon
 tube((XG, YC + 1.0, ZC + 2.36), (XD, YC + 1.0, ZC + 2.36), .055, FER, K); tube((XG, YC + 1.2, ZC + 2.40), (XD, YC + 1.2, ZC + 2.40), .025, FER, K); tube((XG + .12, YC, ZC + 2.25), (XG + .12, YF, ZC + 2.25), .045, FER, K); tube((XD - .1, YF - .7, ZC), (XD - .1, YF - .7, ZC + HC), .05, FER, K)
-for x, y, n in ((-1.5, YC + 2.4, 9), (-1.25, YC + 3.3, 14), (2.3, YC + 2.9, 12), (1.25, YC + 4.3, 7)): chaine(x, y, ZC + HC, n, K)
+for x, y, n in ((-1.5, YC + 2.4, 9), (-1.25, YC + 3.3, 14), (2.75, YC + 3.1, 12), (2.9, YC + 4.3, 7)): chaine(x, y, ZC + HC, n, K)
 for z in (1.15, 1.6): bloc((XG + .16, YC + 2.6, ZC + z), (.28, 1.6, .03), BOIS, K)
 for i in range(11): y = YC + 1.9 + (i % 6) * .27; z = ZC + (1.165 if i < 6 else 1.615); h = rg.uniform(.12, .22); tube((XG + .16, y, z), (XG + .16, y, z + h), rg.uniform(.04, .065), [TOUCHE, NOIR, BENNE, PORTE][i % 4], K); tube((XG + .16, y, z + h), (XG + .16, y, z + h + .02), .045, FER, K)
 bloc((.9, YC + 1.1, ZC + .004), (.34, .34, .02), FER, K); sac(2.75, YC + .6, .36, K, ZC + .22, 12); sac(2.45, YC + 1.15, .28, K, ZC + .17, 13)
-# portes des jeux
-Q = 'portes'
-for n, p in enumerate(PORTES):
-    g = f'porteJeu{n}'
-    bloc((p, YF + .03, ZC + hp_ / 2), (lp_ - .02, .05, hp_ - .02), PORTE if n == 1 else TOLE if n == 2 else BOIS, g)
-    for z in (.45, 1.15, 1.75): bloc((p, YF - .002, ZC + z), (lp_ - .12, .025, .10), FER if n else BOIS, g)
+# portes des jeux, et au-dessus de chacune son enseigne lumineuse
+JEUX = (('saignee', BOIS, BOIS, (1, .06, .03)), ('doigts', PORTE, FER, (1, .22, .04)), ('chevrotine', TOLE, FER, (1, .46, .08)), ('puits', BENNE, FER, (.30, 1, .22)))
+ZE = 2.33                                # hauteur des enseignes
+for n, (p, (nom, m_, b_, _)) in enumerate(zip(PORTES, JEUX)):
+    g = f'porteJeu{n}'; e = f'enseigne{n}'
+    bloc((p, YF + .03, ZC + hp_ / 2), (lp_ - .02, .05, hp_ - .02), m_, g)
+    for z in (.45, 1.15, 1.75): bloc((p, YF - .002, ZC + z), (lp_ - .12, .025, .10), b_, g)
     boule((p + .37, YF - .05, ZC + 1.0), .032, FER, g); tube((p + .37, YF, ZC + 1.0), (p + .37, YF - .05, ZC + 1.0), .013, FER, g, 10)
-    bloc((p, YF - .05, ZC + 2.27), (.76, .03, .20), TOLE, Q); panneau((p, YF - .068, ZC + 2.27), .70, .165, ('p_saignee', 'p_roulette', 'p_chevrotine')[n] + '.png', Q, (math.pi / 2, (.03, -.02, .05)[n], 0))
-# trappe de chaudière entre deux portes : le jeu de la chaufferie
-TRA = (1.20, .74, .25); tx_, tz_, tr_ = TRA[0], ZC + TRA[1], TRA[2]
-bpy.ops.mesh.primitive_torus_add(major_radius=tr_ + .035, minor_radius=.036, major_segments=48, minor_segments=12, location=(tx_, YF - .035, tz_), rotation=(math.pi / 2, 0, 0)); o = bpy.context.object; bpy.ops.object.shade_smooth(); o.data.materials.append(FER); ranger(o, 'trappeF')
-for i in range(10): t = i * math.pi / 5 + .2; boule((tx_ + (tr_ + .037) * math.cos(t), YF - .068, tz_ + (tr_ + .037) * math.sin(t)), .014, FER, 'trappeF', n=10)
-tube((tx_, YF - .085, tz_), (tx_, YF - .055, tz_), tr_, FER, 'trappe', 48)
-for i in (-1, 0, 1): bloc((tx_, YF - .087, tz_ + i * .085), (.30 - .06 * abs(i), .006, .022), lueur('fente', (1, .26, .04), .9), 'trappe', bis=.002)
-tube((tx_ + .17, YF - .13, tz_ - .02), (tx_ + .17, YF - .13, tz_ + .10), .013, FER, 'trappe', 12)
-for z in (-.02, .10): tube((tx_ + .17, YF - .13, tz_ + z), (tx_ + .17, YF - .08, tz_ + z), .010, FER, 'trappe', 10)
-for z in (-.12, .12): tube((tx_ - tr_ - .012, YF - .10, tz_ + z - .035), (tx_ - tr_ - .012, YF - .10, tz_ + z + .035), .018, FER, 'trappe', 12)
-# moniteur de surveillance au mur, entre deux portes : le jeu du veilleur
-LOG = (-.72, 1.80, .34, .27); lx_, lz_ = LOG[0], ZC + LOG[1]
-bloc((lx_, YF - .13, lz_), (.46, .22, .38), TELE, 'loge', bis=.03); bloc((lx_, YF - .235, lz_), (.40, .02, .325), NOIR, 'loge', bis=.012)
-for s, d in (((0, .152), (.41, .03, .022)), ((0, -.152), (.41, .03, .022)), ((-.190, 0), (.026, .03, .32)), ((.190, 0), (.026, .03, .32))): bloc((lx_ + s[0], YF - .25, lz_ + s[1]), d, TELE, 'loge', bis=.008)
-fil([(lx_ + .12, YF - .08, lz_ + .18), (lx_ + .16, YF - .03, lz_ + .32), (lx_ + .13, YF - .02, lz_ + .75)], .010, NOIR, 'loge')
-panneau((lx_, YF - .045, lz_ - .33), .44, .11, 'p_ronde.png', 'loge', (math.pi / 2, -.03, 0))
-# téléphone mural, entre les deux autres portes : le jeu du standard
-STA = (1.20, 1.74, .30, .52); sx_, sz_ = STA[0], ZC + STA[1]
-bloc((sx_, YF - .06, sz_), (.26, .10, .44), BOIS, 'standard', bis=.012); bloc((sx_, YF - .125, sz_ - .10), (.20, .04, .17), NOIR, 'standard', bis=.01)
-tube((sx_, YF - .11, sz_ + .02), (sx_, YF - .20, sz_ + .035), .016, NOIR, 'standard'); tube((sx_, YF - .19, sz_ + .033), (sx_, YF - .235, sz_ + .042), .042, NOIR, 'standard', 24)
-for s in (-1, 1): boule((sx_ + s * .058, YF - .125, sz_ + .155), .046, FER, 'standard', (1, .6, 1), 20)
-tube((sx_ - .175, YF - .10, sz_ + .14), (sx_ - .175, YF - .10, sz_ - .08), .020, NOIR, 'standard'); tube((sx_ - .175, YF - .10, sz_ - .06), (sx_ - .175, YF - .10, sz_ - .13), .038, NOIR, 'standard', 24); fil([(sx_ - .13, YF - .07, sz_ + .10), (sx_ - .20, YF - .09, sz_ + .12)], .008, FER, 'standard')
-fil([(sx_ - .175, YF - .10, sz_ + .14), (sx_ - .24, YF - .08, sz_ - .05), (sx_ - .17, YF - .07, sz_ - .26), (sx_ - .05, YF - .07, sz_ - .24), (sx_ - .03, YF - .08, sz_ - .18)], .007, NOIR, 'standard'); fil([(sx_, YF - .05, sz_ + .2), (sx_ + .02, YF - .02, sz_ + .75)], .009, NOIR, 'standard')
-panneau((sx_ + .01, YF - .045, sz_ - .33), .40, .10, 'p_standard.png', 'standard', (math.pi / 2, .03, 0))
-# seau posé sur la table : le jeu du puits (on tombe dedans)
-SEA = (TABLE[0] - .66, TABLE[1] - .06, .115, .20); zs_ = TABLE[2] + .004
-a_ = np.linspace(0, 2 * np.pi, 33)[:-1]; pr_ = [(.0005, .006), (SEA[2] * .80, .006), (SEA[2], SEA[3]), (SEA[2] - .008, SEA[3]), (SEA[2] * .74, .05), (.0005, .05)]
-maille('seau', [(SEA[0] + r_ * math.cos(t), SEA[1] + r_ * math.sin(t), zs_ + z_) for r_, z_ in pr_ for t in a_], [(j * 32 + i, j * 32 + (i + 1) % 32, (j + 1) * 32 + (i + 1) % 32, (j + 1) * 32 + i) for j in range(len(pr_) - 1) for i in range(32)], TOLE, 'seau')
-tube((SEA[0], SEA[1], zs_ + .052), (SEA[0], SEA[1], zs_ + .058), SEA[2] * .78, VIDE, 'seau', 28); fil([(SEA[0] - SEA[2], SEA[1], zs_ + SEA[3] - .02), (SEA[0] - SEA[2] * 1.15, SEA[1] - .07, zs_ + SEA[3] - .05), (SEA[0], SEA[1] - SEA[2] * 1.25, zs_ + SEA[3] - .10), (SEA[0] + SEA[2] * 1.15, SEA[1] - .07, zs_ + SEA[3] - .05), (SEA[0] + SEA[2], SEA[1], zs_ + SEA[3] - .02)], .005, FER, 'seau')
-panneau((SEA[0] + .01, SEA[1] - SEA[2] - .10, zs_ + .004), .26, .065, 'p_puits.png', 'seau', (0, .06, 0))
-V_ = 'alcove'
-for s in (-1, 1): bloc((PX + s * 1.0, YF + 1.3, ZC + 1.3), (.1, 2.4, 2.8), BETON, V_)
-bloc((PX, YF + 1.3, ZC - .05), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 1.3, ZC + 2.6), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 2.45, ZC + 1.3), (2.1, .05, 2.8), BETON, V_)
-sculpture('man', NOIR, V_, Matrix.Translation((PX + .12, YF + 1.75, ZC)) @ Matrix.Scale(1.02, 4) @ Matrix.Translation((-1.93, -3.35, .38)), .3)
+    bloc((p, YF - .09, ZC + ZE), (1.0, .13, .39), TOLE, e, bis=.02); panneau((p, YF - .158, ZC + ZE), .94, .34, f'l_{nom}.png', e, emit=2.2)
+V_ = 'alcove'; PA = PORTES[1]            # derrière la deuxième porte, il y a quelqu'un
+for s in (-1, 1): bloc((PA + s * .55, YF + 1.3, ZC + 1.3), (.1, 2.4, 2.8), BETON, V_)
+bloc((PA, YF + 1.3, ZC - .05), (1.1, 2.4, .1), BETON, V_); bloc((PA, YF + 1.3, ZC + 2.6), (1.1, 2.4, .1), BETON, V_); bloc((PA, YF + 2.45, ZC + 1.3), (1.1, .05, 2.8), BETON, V_)
+sculpture('man', NOIR, V_, Matrix.Translation((PA + .05, YF + 1.75, ZC)) @ Matrix.Scale(1.02, 4) @ Matrix.Translation((-1.93, -3.35, .38)), .3)
 
 # ---------- lumières : « vive » = ampoules qui peuvent clignoter, « fond » = le reste
 lumiere('vive', 'SPOT', LAMPE, 210, (1, .80, .44), .05, (PX, -.75, 0), spot_size=math.radians(150), spot_blend=.6)
@@ -250,21 +239,25 @@ lumiere('fond', 'AREA', (0, -4.5, 8.5), 120, (.50, .68, .62), 3.0, (0, -4.5, 0))
 lumiere('fond', 'SPOT', (.7, -13.5, 4.6), 900, (1, .55, .20), .25, (-.3, -2.5, .9), spot_size=math.radians(50), spot_blend=.9)
 lumiere('fond', 'AREA', (fx, .7, fz), 4, (1, .6, .2), .5, (fx, -2, fz - 1))
 lumiere('fond', 'AREA', (PX, YC - .1, ZC + 1.4), 5, (1, .10, .04), .9, (PX, 2.5, -1.2))
-lumiere('fond', 'AREA', (tx - .03, ty - .22, tz + .28), 5, (.40, 1, .32), .34, (tx - .1, ty - 2, tz))
-lumiere('fond', 'AREA', (PX, YF + .35, ZC + 1.9), 42, (1, .04, .015), .7, (PX, YF + 1.9, ZC + .9)); LROUGE = [(p, YF - .20, ZC + 2.42) for p in PORTES]
-for l in LROUGE: lumiere('fond', 'POINT', l, 8, (1, .05, .02), .04)
+lumiere('fond', 'AREA', (tx - .03, ty - .24, tz + .20), 3, (.40, 1, .32), .24, (tx - .1, ty - 2, tz))
+lumiere('fond', 'AREA', (PA, YF + .35, ZC + 1.9), 34, (1, .04, .015), .7, (PA, YF + 1.9, ZC + .9)); LENS = [(p, YF - .24, ZC + ZE) for p in PORTES]
+for (x, y, z), j_ in zip(LENS, JEUX): lumiere('fond', 'POINT', (x, y - .06, z - .24), 5, j_[3], .10)
 lumiere('fond', 'AREA', (0, YC + 1.0, ZC + 2.3), 16, (.55, .75, .55), 2.5, (0, YC + 3.6, ZC + .5))
 VUES = {  # nom -> position, cible
     'rue': ((.0, -7.2, 1.62), (.12, 0, 1.95)), 'porte': ((PX - .03, -1.5, 1.60), (PX, 0, 1.55)), 'digicode': ((XK - .05, -.95, 1.46), (XK, 0, ZK + .02)), 'armoire': ((XA + .05, -.95, 1.46), (XA, 0, ZA + .04)),
-    'escalier': ((PX, .7, 1.6), (PX, 3.6, -.9)), 'cave': ((PX + .1, YC + .35, ZC + 1.62), (PX - .02, YF, ZC + 1.02)), 'fond': ((PX + .25, YF - 1.6, ZC + 1.55), (PX, YF, ZC + 1.2)),
+    'escalier': ((PX, .7, 1.6), (PX, 3.6, -.9)), 'cave': ((PX, TABLE[1] - 1.12, ZC + 1.36), (PX, YF, ZC + 1.04)), 'fond': ((PORTES[1] + .25, YF - 1.6, ZC + 1.55), (PORTES[1], YF, ZC + 1.2)),
+    'entree': ((PX + .1, YC + .35, ZC + 1.62), (PX - .02, YF, ZC + 1.02)),
 }
 
 # taille en pixels de chaque image de lumière, et vue depuis laquelle on calcule les reflets ('rue' ou 'cave' par défaut)
 TAILLES = dict(rueG=(2048, 1208), rueD=(2048, 1208), rueF=(2048, 3277), rueS=(1024, 2780), rue=(3072, 3072), enseigne=(1024, 1024), porte=(2048, 2048), volet=(256, 256), digicode=(1536, 1536), armoire=(1536, 1536), levier=(256, 256),
-               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), portes=(1664, 1664), porteJeu0=(1024, 1024), porteJeu1=(1024, 1024), porteJeu2=(1024, 1024), alcove=(768, 768), trappe=(512, 512), trappeF=(512, 512), loge=(768, 768), standard=(768, 768), seau=(512, 512))
+               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), chaise0=(640, 640), alcove=(768, 768),
+               **{f'enseigne{i}': (1024, 1024) for i in range(4)}, **{f'porteJeu{i}': (1024, 1024) for i in range(4)}, **{f'invite{i}': (1024, 1024) for i in range(3)})
 VUE = dict(digicode='digicode', armoire='armoire', levier='armoire', porte='porte', volet='porte', escG='escalier', escD='escalier', escalier='escalier', porteJeu1='fond', alcove='fond')
-for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith(('rue', 'ens')) else 'cave')
-PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), lampeRouge=LROUGE, tele=[list(r) for r in TV], table=TABLE, portes=PORTES, trappe=TRA, loge=LOG, standard=STA, seau=SEA, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
+for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith('rue') or g == 'enseigne' else 'cave')
+PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), enseignes=LENS, couleurs=[j_[3] for j_ in JEUX], tele=[list(r) for r in TV], table=TABLE, chaises=CHAISES, portes=PORTES, alcove=1, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
+
+MOBILES = ['chaise0', *[f'invite{i}' for i in range(3)]]      # ce qui apparaît ou disparaît ne laisse pas d'ombre
 
 
 def apres_export(dossier):
