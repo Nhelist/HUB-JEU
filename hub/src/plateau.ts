@@ -22,6 +22,20 @@ export class Plateau<Plan extends PlanCommun> {
   /** Où regarde le croupier : un point de la scène, ou null pour suivre le pointeur. */
   cible: THREE.Vector3 | null = null;
   paupiereFermee = 0;
+  /** Inclinaison de ses mains quand il les lève. */
+  protected pente = -0.22;
+  /** Couleur de ses manches quand il tend le bras. */
+  protected manche = 0x20221c;
+  /** Un tissu usé, plus sombre d'un côté, pour que la manche ne soit pas un tube uni. */
+  private etoffe(): THREE.CanvasTexture {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const x = c.getContext('2d')!, k = new THREE.Color(this.manche);
+    for (let i = 0; i < 128; i++) for (let j = 0; j < 64; j += 2) {
+      const l = (0.45 + 0.55 * Math.abs(Math.sin((i / 128) * Math.PI * 2 + 0.6))) * (0.75 + Math.random() * 0.35) * (0.85 + 0.15 * Math.sin(j * 0.55 + Math.sin(i * 0.2)));
+      x.fillStyle = `#${k.clone().multiplyScalar(l * 1.3).getHexString()}`; x.fillRect(i, j, 1, 2);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
 
   protected mats!: Record<string, THREE.ShaderMaterial>;
   protected objets!: Record<string, THREE.Mesh>;
@@ -70,7 +84,7 @@ export class Plateau<Plan extends PlanCommun> {
     for (const [nom, s] of [['mainD', 1], ['mainG', -1]] as const) {
       const m = new THREE.Group(); this.grouper(m, v(0.60 * s, 0.70, 0.05), this.objets[nom]);
       m.add(this.creerOmbre(0.5, 0.34, -0.05, -0.14 * s, 0.10));
-      const bras = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.070, 1, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x060505 }));
+      const bras = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.076, 1, 14, 1, true), new THREE.MeshBasicMaterial({ map: this.etoffe() }));
       bras.visible = false; this.scene.add(m, bras);
       this.mains.push({ g: m, base: m.position.clone(), bras, coude: v(0.70 * s, 0.90, 0.16), prise: v(-0.23 * s, -0.31, 0.015), but: null });
     }
@@ -155,14 +169,17 @@ export class Plateau<Plan extends PlanCommun> {
 
     // mains : elles suivent le fusil quand il le tient, au bout de bras trop longs
     for (const [i, m] of this.mains.entries()) {
-      const but = m.but ? m.but.clone().sub(m.prise) : m.base;
-      m.g.position.lerp(but, 1 - Math.exp(-dt * 7));
+      // main levée : les doigts se tendent vers l'avant et le poignet retombe dans la manche
+      const suivi = 1 - Math.exp(-dt * 7);
+      m.g.rotation.x += ((m.but ? this.pente : 0) - m.g.rotation.x) * suivi;
+      const but = m.but ? m.but.clone().sub(m.prise.clone().applyEuler(m.g.rotation)) : m.base;
+      m.g.position.lerp(but, suivi);
       const loin = m.g.position.distanceTo(m.base) > 0.02;
       m.g.position.y += m.but ? 0 : Math.max(0, Math.sin(t * 0.9 + i * 2)) * 0.0006;
       m.g.getObjectByName('ombre')!.visible = !loin; m.bras.visible = loin;
       if (loin) {
-        const poignet = m.g.position.clone().add(v(0.04 * (i ? -1 : 1), 0.02, 0.09)), d = m.coude.clone().sub(poignet), n = d.length();
-        m.bras.position.copy(poignet).addScaledVector(d, 0.5); m.bras.scale.set(1, n + 0.06, 1); m.bras.quaternion.setFromUnitVectors(HAUT, d.normalize().negate());
+        const poignet = v(0.04 * (i ? -1 : 1), 0.06, 0.05).applyEuler(m.g.rotation).add(m.g.position), d = m.coude.clone().sub(poignet), n = d.length();
+        m.bras.position.copy(poignet).addScaledVector(d, 0.5); m.bras.scale.set(1, n + 0.15, 1); m.bras.quaternion.setFromUnitVectors(HAUT, d.normalize().negate());
       }
     }
 

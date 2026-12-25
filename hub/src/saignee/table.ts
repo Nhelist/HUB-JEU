@@ -21,6 +21,7 @@ interface Carte extends Morceau { retournee: boolean }
 interface Bocal { sang: THREE.Mesh; matiere: THREE.ShaderMaterial; niveau: number }
 
 export class Table extends Plateau<PlanSaignee> {
+  protected override manche = 0x5a5844;
   private planche!: THREE.Texture;
   private readonly cartes: Record<Camp, Carte[]> = { joueur: [], croupier: [] };
   private readonly poses: Record<Camp, Morceau[]> = { joueur: [], croupier: [] };

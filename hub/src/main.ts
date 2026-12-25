@@ -186,7 +186,7 @@ function objetsCave(): void {
   poserObjets([
     ...JEUX.map((j, i): Objet => ({
       nom: j.titre, ...(i < TRAPPE ? { ...porteDe(i), style: 'milieu' } : { centre: [trappe[0], cave.yf - 0.05, cave.zc + trappe[1]], taille: [trappe[2] * 2.3, 0.1, trappe[2] * 2.3] }),
-      survol: briller(i < TRAPPE ? `porteJeu${i}` : 'trappe'), action: () => void scene(() => jouer(i)),
+      survol: briller(i < TRAPPE ? `porteJeu${i}` : 'trappe'), action: () => j.ferme ? (son.touche(), dire('Verrouillé. Quelqu’un prépare la table, derrière.')) : void scene(() => jouer(i)),
     })),
     { nom: 'Copier le code', centre: [t[0] - 0.03, t[1] - 0.1, t[2] + 0.26], taille: [0.62, 0.2, 0.5], action: copier, survol: briller('tele') },
   ], { texte: 'Remonter dans la ruelle', action: () => void scene(remonter) });
@@ -217,12 +217,12 @@ async function remonter(): Promise<void> {
 }
 
 // ---------- les jeux, un par porte, de gauche à droite
-interface Jeu { page: string; titre: string; /** Dessiné en 1280 × 800 : à agrandir d'un bloc. */ fixe?: boolean }
+interface Jeu { /** Lumière pas encore prête : la porte reste close. */ ferme?: boolean; page: string; titre: string; /** Dessiné en 1280 × 800 : à agrandir d'un bloc. */ fixe?: boolean }
 const JEUX: Jeu[] = [
-  { page: 'saignee.html', titre: 'La Saignée' },
+  { page: 'saignee.html', titre: 'La Saignée', ferme: true },
   { page: 'roulette/index.html', titre: 'La roulette', fixe: true },
   { page: 'chevrotine.html', titre: 'Chevrotine' },
-  { page: 'doigts.html', titre: 'Cinq Doigts' },
+  { page: 'doigts.html', titre: 'Cinq Doigts', ferme: true },
 ];
 /** Le quatrième jeu n'a pas de porte : on y entre par la trappe de la chaudière. */
 const TRAPPE = 3;

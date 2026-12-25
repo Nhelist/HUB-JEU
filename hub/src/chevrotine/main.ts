@@ -162,7 +162,7 @@ function monTour(): Promise<Choix> {
       dire('Sur qui ?', 0);
       ui.poser([
         { nom: 'Lui', centre: [o[0] + 0.045, o[1], o[2]], taille: [0.66, 0.1, 0.50], action: () => finir({ faire: 'tirer', sur: 'croupier' }), style: 'dedans', survol: k => { if (k) void table.bouger('viseLui', 0.3); } },
-        { nom: 'Toi', centre: [0, -0.33, 0.02], taille: [0.62, 0.16, 0.04], action: () => finir({ faire: 'tirer', sur: 'joueur' }), style: 'dedans', survol: k => { if (k) void table.bouger('viseMoi', 0.3); } },
+        { nom: 'Toi', centre: [0, -0.33, 0.02], taille: [0.62, 0.16, 0.04], action: () => finir({ faire: 'tirer', sur: 'joueur' }), style: 'dessus', survol: k => { if (k) void table.bouger('viseMoi', 0.3); } },
       ], { texte: 'Reposer le fusil', action: () => void ui.scene(async () => { ui.poser([]); dire(''); await table.bouger('repos', 0.4); principal(); }) });
     };
     const voler = (seringue: number): void => {

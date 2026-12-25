@@ -27,6 +27,7 @@ const TOUCHES: Record<Touche, [number, number]> = { moins: [60, 235], plus: [250
 interface Os extends Morceau { valeur: number }
 
 export class Table extends Plateau<PlanDoigts> {
+  protected override manche = 0x33200f;
   readonly ardoise = document.createElement('canvas').getContext('2d')!;
   private readonly craie = new THREE.CanvasTexture(this.ardoise.canvas);
   private readonly craieMat = new THREE.MeshBasicMaterial({ map: this.craie, transparent: true, depthWrite: false });

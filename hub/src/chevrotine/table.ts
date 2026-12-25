@@ -149,13 +149,13 @@ export class Table extends Plateau<PlanDuel> {
       case 'viseLui': return this.viser(v(0.09, -0.98, 0.64), oeil);
       case 'viseMoi': return this.viser(v(0.04, -0.50, 0.50), moi.clone().add(new THREE.Vector3(0, -0.05, 0)));
       case 'tenuLui': return this.viser(v(-0.05, 0.42, 0.34), v(0.8, 0.1, 0.7));
-      case 'luiVersMoi': return this.viser(v(-0.04, 0.34, 0.40), moi);
+      case 'luiVersMoi': return this.viser(v(-0.06, -0.06, 0.56), moi.clone().add(new THREE.Vector3(0.10, -0.10, 0)));
       case 'luiVersLui': return this.viser(v(0.05, 0.28, 0.16), oeil);
     }
   }
   async bouger(pose: Pose, duree = 0.6): Promise<void> {
     const de = this.arme.position.clone(), q = this.arme.quaternion.clone(), b = this.poseArme(pose), lui = pose.startsWith('lui') || pose === 'tenuLui';
-    if (lui) for (const [i, m] of this.mains.entries()) m.but = b.p.clone().add(new THREE.Vector3(i === 0 ? -0.12 : 0.16, -0.055, 0).applyQuaternion(b.q));
+    if (lui) for (const [i, m] of this.mains.entries()) m.but = b.p.clone().add(new THREE.Vector3(pose === 'luiVersMoi' ? (i === 0 ? -0.16 : -0.34) : i === 0 ? -0.12 : 0.16, pose === 'luiVersMoi' ? -0.12 : -0.06, i === 0 ? 0.05 : -0.05).applyQuaternion(b.q));
     else for (const m of this.mains) m.but = null;
     if (pose === 'repos') son.poser();
     await this.regie.animer(duree, k => {
