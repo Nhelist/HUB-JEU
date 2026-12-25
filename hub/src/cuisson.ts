@@ -1,6 +1,6 @@
 // Charge un décor calculé dans Blender : ses formes, et la lumière enregistrée en images.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 
 export type P3 = [number, number, number];
 /** Repère de la scène (z vers le haut) vers celui de three.js (y vers le haut). */
@@ -35,6 +35,11 @@ export async function image(nom: string, retourner = false, echelle = 1): Promis
 export interface Decor<Plan> { plan: Plan; objets: Record<string, THREE.Mesh>; mats: Record<string, THREE.ShaderMaterial> }
 export interface Options { reduit: boolean; gain: (groupe: string) => number; retournes?: string[]; avance: (part: number) => void }
 
+async function formes(nom: string): Promise<GLTF> {
+  const { glb } = await fetch(`${nom}/formes.json`).then(r => r.json() as Promise<{ glb: string }>);
+  return new GLTFLoader().parseAsync(Uint8Array.from(atob(glb), c => c.charCodeAt(0)).buffer, '');
+}
+
 export async function chargerDecor<Plan>(nom: string, groupes: string[], o: Options): Promise<Decor<Plan>> {
   const total = groupes.length * 2 + 2;
   let faits = 0;
@@ -42,7 +47,7 @@ export async function chargerDecor<Plan>(nom: string, groupes: string[], o: Opti
   const mats: Record<string, THREE.ShaderMaterial> = {}, objets: Record<string, THREE.Mesh> = {};
   const [plan, gltf] = await Promise.all([
     suivre(fetch(`${nom}/${nom}.json`).then(r => r.json() as Promise<Plan>)),
-    suivre(new GLTFLoader().loadAsync(`${nom}/${nom}.glb`)),
+    suivre(formes(nom)),
     ...groupes.map(async g => {
       const r = o.retournes?.includes(g) ?? false;
       const [carte, part] = await Promise.all([suivre(image(`${nom}/${g}.webp`, r, o.reduit ? 0.5 : 1)), suivre(image(`${nom}/${g}_v.webp`, r))]);

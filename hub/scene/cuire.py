@@ -1,6 +1,6 @@
 # 1) python cuire.py lieu geo          prépare le décor « lieu » (out/lieu.blend) et exporte ses formes
 # 2) python cuire.py lieu rueG porte…  calcule la lumière de chaque groupe et l'enregistre en images (« tout » : tous les groupes)
-import sys, os, time, json
+import sys, os, time, json, base64
 D = os.path.dirname(os.path.abspath(__file__)) + '/'
 sys.path.insert(0, D)
 import bpy, numpy as np
@@ -38,7 +38,8 @@ if sys.argv[2] == 'geo':
         o.hide_render = False; o.select_set(True)
         for u in [u for u in o.data.uv_layers if u.name != 'cuisson']: o.data.uv_layers.remove(u)
         for a in list(o.data.color_attributes): o.data.color_attributes.remove(a)
-    bpy.ops.export_scene.gltf(filepath=PUB + SC + '.glb', use_selection=True, export_materials='NONE', export_normals=False, export_animations=False, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=OUT + SC + '.glb', use_selection=True, export_materials='NONE', export_normals=False, export_animations=False, export_yup=True)
+    b = open(OUT + SC + '.glb', 'rb').read(); json.dump({'glb': base64.b64encode(b).decode()}, open(PUB + 'formes.json', 'w'))   # en texte : certains hébergeurs refusent les .glb
     json.dump(PLAN, open(PUB + SC + '.json', 'w'))
     if 'apres_export' in globals(): apres_export(PUB)
     sys.exit()
