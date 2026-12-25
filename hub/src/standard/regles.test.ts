@@ -19,6 +19,8 @@ test('la feuille suffit toujours pour trouver la bonne réponse', () => {
     const e = nouvelleNuit(1 + i % 7, 'Zoé', r); e.passes = Math.floor(r() * e.objectif);
     const a = inventer(e, r); assert.equal(lire(e, a.de, a.texte), cible(e, a), `${e.nuit} ${a.de} ${a.texte} ${e.morts}`);
     const c = cible(e, a); assert.ok(c === null || (c >= 1 && c <= LIGNES));
+    // même décalée, la bonne prise n'est jamais celle de l'appelant, ni une ligne interdite
+    assert.ok(c === null || (c !== a.de && c !== MAUDITE && !e.morts.includes(c)), `${e.nuit} ${a.de} -> ${c}`);
   }
 });
 test('sans faute on voit l’aube, sans rien faire on est pris', () => {

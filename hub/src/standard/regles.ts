@@ -61,7 +61,10 @@ export function inventer(e: Etat, alea: Alea): Appel {
   const vivante = (sauf: number[]): number => { for (;;) { const n = 1 + Math.floor(alea() * LIGNES); if (n !== MAUDITE && !e.morts.includes(n) && !pris.has(n) && !sauf.includes(n)) return n; } };
   const pieges: Piege[] = ['treize', ...(regles.includes('mort') ? ['mort', 'versMort'] as const : []), ...(regles.includes('soi') ? ['soi'] as const : []), ...(regles.includes('nom') ? ['nom'] as const : [])];
   const piege = alea() < 0.24 + 0.04 * Math.min(4, e.nuit) ? tirer(pieges, alea) : null, mortesLibres = e.morts.filter(n => !pris.has(n));
-  let de = vivante([]), vers = vivante([de, LIGNES]);
+  let de = vivante([]);
+  // quand les lignes glissent, la prise d'à côté doit rester permise : ni le 13, ni une ligne morte, ni l'appelant
+  const glissantes = e.decalage ? [MAUDITE, de, ...e.morts].map(n => n - 1) : [];
+  let vers = vivante([de, LIGNES, ...glissantes]);
   if (piege === 'treize') vers = MAUDITE;
   if (piege === 'mort') { if (mortesLibres.length) de = tirer(mortesLibres, alea); else vers = MAUDITE; }
   if (piege === 'versMort') vers = tirer(e.morts, alea);
