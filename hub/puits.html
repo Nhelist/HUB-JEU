@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Puits</title>
+<meta name="claude:search" content="Le Puits : un jeu de prise de risque contre un croupier à tête de télé. On remonte de l’or au bout d’une chaîne, et il faut lâcher avant que la même horreur ne remonte deux fois.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="vue" aria-hidden="true"></canvas>
+<div id="rouge"></div>
+<main id="jeu">
+  <h1 class="cache">Le Puits</h1>
+  <div id="objets"></div>
+  <p id="replique" role="status"></p>
+  <button id="retour" type="button" hidden></button>
+  <div id="choix" hidden><p></p><div></div></div>
+</main>
+<div id="entree">
+  <p id="charge">On déroule la chaîne… <span>0 %</span></p>
+  <button id="entrer" type="button" hidden>S’approcher du bord</button>
+  <p class="petit" hidden>Tourne la manivelle : l’or qui remonte se partage. La première horreur est un avertissement. Si la même remonte une deuxième fois, ceux qui tiennent encore la chaîne perdent tout. Lâche à temps pour mettre ton or à l’abri.</p>
+</div>
+<script type="module" src="/src/puits/main.ts"></script>
+</body>
+</html>

@@ -80,3 +80,5 @@ ecrit('p_ronde', 'Ronde de nuit', 640, 160, 74, graine=99)
 for i in range(20): ecrit(f'num{i + 1}', str(i + 1), 128, 98, 70, 'saira-stencil-one', (176, 160, 112), (24, 14, 8), 120 + i, .3)
 ecrit('couper', 'COUPER', 256, 72, 52, 'saira-stencil-one', (150, 138, 100), (120, 16, 8), 145, .35)
 ecrit('p_standard', 'Le standard', 640, 160, 80, graine=146)
+# puits
+ecrit('p_puits', 'Le puits', 640, 160, 80, graine=147)

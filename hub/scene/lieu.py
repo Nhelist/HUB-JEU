@@ -230,6 +230,12 @@ for s in (-1, 1): boule((sx_ + s * .058, YF - .125, sz_ + .155), .046, FER, 'sta
 tube((sx_ - .175, YF - .10, sz_ + .14), (sx_ - .175, YF - .10, sz_ - .08), .020, NOIR, 'standard'); tube((sx_ - .175, YF - .10, sz_ - .06), (sx_ - .175, YF - .10, sz_ - .13), .038, NOIR, 'standard', 24); fil([(sx_ - .13, YF - .07, sz_ + .10), (sx_ - .20, YF - .09, sz_ + .12)], .008, FER, 'standard')
 fil([(sx_ - .175, YF - .10, sz_ + .14), (sx_ - .24, YF - .08, sz_ - .05), (sx_ - .17, YF - .07, sz_ - .26), (sx_ - .05, YF - .07, sz_ - .24), (sx_ - .03, YF - .08, sz_ - .18)], .007, NOIR, 'standard'); fil([(sx_, YF - .05, sz_ + .2), (sx_ + .02, YF - .02, sz_ + .75)], .009, NOIR, 'standard')
 panneau((sx_ + .01, YF - .045, sz_ - .33), .40, .10, 'p_standard.png', 'standard', (math.pi / 2, .03, 0))
+# seau posé sur la table : le jeu du puits (on tombe dedans)
+SEA = (TABLE[0] - .66, TABLE[1] - .06, .115, .20); zs_ = TABLE[2] + .004
+a_ = np.linspace(0, 2 * np.pi, 33)[:-1]; pr_ = [(.0005, .006), (SEA[2] * .80, .006), (SEA[2], SEA[3]), (SEA[2] - .008, SEA[3]), (SEA[2] * .74, .05), (.0005, .05)]
+maille('seau', [(SEA[0] + r_ * math.cos(t), SEA[1] + r_ * math.sin(t), zs_ + z_) for r_, z_ in pr_ for t in a_], [(j * 32 + i, j * 32 + (i + 1) % 32, (j + 1) * 32 + (i + 1) % 32, (j + 1) * 32 + i) for j in range(len(pr_) - 1) for i in range(32)], TOLE, 'seau')
+tube((SEA[0], SEA[1], zs_ + .052), (SEA[0], SEA[1], zs_ + .058), SEA[2] * .78, VIDE, 'seau', 28); fil([(SEA[0] - SEA[2], SEA[1], zs_ + SEA[3] - .02), (SEA[0] - SEA[2] * 1.15, SEA[1] - .07, zs_ + SEA[3] - .05), (SEA[0], SEA[1] - SEA[2] * 1.25, zs_ + SEA[3] - .10), (SEA[0] + SEA[2] * 1.15, SEA[1] - .07, zs_ + SEA[3] - .05), (SEA[0] + SEA[2], SEA[1], zs_ + SEA[3] - .02)], .005, FER, 'seau')
+panneau((SEA[0] + .01, SEA[1] - SEA[2] - .10, zs_ + .004), .26, .065, 'p_puits.png', 'seau', (0, .06, 0))
 V_ = 'alcove'
 for s in (-1, 1): bloc((PX + s * 1.0, YF + 1.3, ZC + 1.3), (.1, 2.4, 2.8), BETON, V_)
 bloc((PX, YF + 1.3, ZC - .05), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 1.3, ZC + 2.6), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 2.45, ZC + 1.3), (2.1, .05, 2.8), BETON, V_)
@@ -255,10 +261,10 @@ VUES = {  # nom -> position, cible
 
 # taille en pixels de chaque image de lumière, et vue depuis laquelle on calcule les reflets ('rue' ou 'cave' par défaut)
 TAILLES = dict(rueG=(2048, 1208), rueD=(2048, 1208), rueF=(2048, 3277), rueS=(1024, 2780), rue=(3072, 3072), enseigne=(1024, 1024), porte=(2048, 2048), volet=(256, 256), digicode=(1536, 1536), armoire=(1536, 1536), levier=(256, 256),
-               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), portes=(1664, 1664), porteJeu0=(1024, 1024), porteJeu1=(1024, 1024), porteJeu2=(1024, 1024), alcove=(768, 768), trappe=(512, 512), trappeF=(512, 512), loge=(768, 768), standard=(768, 768))
+               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), portes=(1664, 1664), porteJeu0=(1024, 1024), porteJeu1=(1024, 1024), porteJeu2=(1024, 1024), alcove=(768, 768), trappe=(512, 512), trappeF=(512, 512), loge=(768, 768), standard=(768, 768), seau=(512, 512))
 VUE = dict(digicode='digicode', armoire='armoire', levier='armoire', porte='porte', volet='porte', escG='escalier', escD='escalier', escalier='escalier', porteJeu1='fond', alcove='fond')
 for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith(('rue', 'ens')) else 'cave')
-PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), lampeRouge=LROUGE, tele=[list(r) for r in TV], table=TABLE, portes=PORTES, trappe=TRA, loge=LOG, standard=STA, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
+PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), lampeRouge=LROUGE, tele=[list(r) for r in TV], table=TABLE, portes=PORTES, trappe=TRA, loge=LOG, standard=STA, seau=SEA, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
 
 
 def apres_export(dossier):

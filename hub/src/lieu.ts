@@ -14,13 +14,15 @@ export interface Plan {
   loge: [number, number, number, number];
   /** Téléphone au mur, pour le jeu du standard : x, hauteur, largeur, hauteur. */
   standard: [number, number, number, number];
+  /** Seau posé sur la table, pour le jeu du puits : x, y, rayon, hauteur. */
+  seau: [number, number, number, number];
   cave: { yc: number; yf: number; zc: number; xg: number; xd: number }; escalier: { y1: number; yb: number; n: number; h: number; g: number };
   fenetre: [number, number]; rl: number; lr: number; vues: Record<string, [P3, P3]>;
 }
 
 const RUE = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'digicode', 'armoire', 'levier'];
 const PASSAGE = ['porte', 'volet', 'escG', 'escD', 'escalier'];
-const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu0', 'porteJeu1', 'porteJeu2', 'alcove', 'trappe', 'trappeF', 'loge', 'standard'];
+const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu0', 'porteJeu1', 'porteJeu2', 'alcove', 'trappe', 'trappeF', 'loge', 'standard', 'seau'];
 const CUITS = [...RUE, ...PASSAGE, ...CAVE];
 const lampeDe = (n: string) => (RUE.includes(n) || n === 'porte' || n === 'volet' ? 'rue' : PASSAGE.includes(n) ? 'escalier' : 'cave');
 

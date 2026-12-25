@@ -104,6 +104,19 @@ export class Ecran {
     this.texture.needsUpdate = true;
   }
 
+  /** L'or du Puits : ce qui est à l'abri, et ce que chacun tient encore. */
+  puits(titre: string, lignes: { nom: string; sac: number; main: number | null }[]): void {
+    this.effacer();
+    const { l, h } = this, m = l * 0.07;
+    this.ligne(titre, m, h * 0.13, h * 0.12, '#5f8a48', 'left', l - 2 * m);
+    lignes.forEach(({ nom, sac, main }, i) => {
+      const y = h * (0.38 + i * 0.35);
+      this.ligne(nom, m, y, h * 0.14); this.ligne(`${sac}`, l * 0.56, y, h * 0.23, '#d6f0b4', 'right');
+      this.ligne(main === null ? 'à l’abri' : `+ ${main}`, l - m, y, h * (main === null ? 0.11 : 0.18), main ? '#e2a53a' : '#5f8a48', 'right', l * 0.36);
+    });
+    this.texture.needsUpdate = true;
+  }
+
   /** L'annonce en cours de Cinq Doigts, et ce qu'on compte quand on soulève les gobelets. */
   annonce(titre: string, nombre: number | null, face: number, bas: string): void {
     this.effacer();

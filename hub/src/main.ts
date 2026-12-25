@@ -182,14 +182,15 @@ async function arriver(): Promise<void> {
 
 function objetsCave(): void {
   regie.grosPlan = true;                                    // les trois portes restent visibles, même sur téléphone
-  const { table: t, portes, trappe, loge, standard, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
+  const { table: t, portes, trappe, loge, standard, seau, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
   poserObjets([
     ...JEUX.map((j, i): Objet => ({
       nom: j.titre, ...(i < TRAPPE ? { ...porteDe(i), style: 'milieu' } : i === TRAPPE
         ? { centre: [trappe[0], cave.yf - 0.05, cave.zc + trappe[1]], taille: [trappe[2] * 2.3, 0.1, trappe[2] * 2.3] }
         : i === LOGE ? { centre: [loge[0], cave.yf - 0.2, cave.zc + loge[1] - 0.05], taille: [0.52, 0.1, 0.56], style: 'dessus' }
-          : { centre: [standard[0], cave.yf - 0.12, cave.zc + standard[1] - 0.04], taille: [0.46, 0.1, 0.78], style: 'dessus' }),
-      survol: briller(i < TRAPPE ? `porteJeu${i}` : i === TRAPPE ? 'trappe' : i === LOGE ? 'loge' : 'standard'), action: () => j.ferme ? (son.touche(), dire('Verrouillé. Quelqu’un prépare la table, derrière.')) : void scene(() => jouer(i)),
+          : i === TELEPHONE ? { centre: [standard[0], cave.yf - 0.12, cave.zc + standard[1] - 0.04], taille: [0.46, 0.1, 0.78], style: 'dessus' }
+            : { centre: [seau[0], seau[1], t[2] + seau[3] / 2], taille: [seau[2] * 2.4, seau[2] * 2, seau[3] * 1.2], style: 'dessus' }),
+      survol: briller(i < TRAPPE ? `porteJeu${i}` : i === TRAPPE ? 'trappe' : i === LOGE ? 'loge' : i === TELEPHONE ? 'standard' : 'seau'), action: () => j.ferme ? (son.touche(), dire('Verrouillé. Quelqu’un prépare la table, derrière.')) : void scene(() => jouer(i)),
     })),
     { nom: 'Copier le code', centre: [t[0] - 0.03, t[1] - 0.1, t[2] + 0.26], taille: [0.62, 0.2, 0.5], style: 'dessus', action: copier, survol: briller('tele') },
   ], { texte: 'Remonter dans la ruelle', action: () => void scene(remonter) });
@@ -228,12 +229,31 @@ const JEUX: Jeu[] = [
   { page: 'doigts.html', titre: 'Cinq Doigts' },
   { page: 'veille.html', titre: 'Ronde de nuit', ferme: true },
   { page: 'standard.html', titre: 'Le Standard', ferme: true },
+  { page: 'puits.html', titre: 'Le Puits', ferme: true },
 ];
-/** Trois jeux n'ont pas de porte : on y entre par la trappe de la chaudière, par le moniteur accroché au mur et par le vieux téléphone. */
-const TRAPPE = 3, LOGE = 4;
+/** Quatre jeux n'ont pas de porte : on y entre par la trappe de la chaudière, le moniteur accroché au mur, le vieux téléphone et le seau posé sur la table. */
+const TRAPPE = 3, LOGE = 4, TELEPHONE = 5;
 let ouvert: Jeu | null = null;
 
 async function jouer(i: number): Promise<void> {
+  if (i > TELEPHONE) await tomber(); else await approcher(i);
+  ouvert = JEUX[i]; cadre.title = ouvert.titre;
+  table.hidden = false; cadrer();
+  await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = ouvert!.page; });
+  tourne = false; pause(true); cadre.focus();
+  $('#table button').onclick = () => void scene(quitterTable);
+}
+
+/** On se penche sur le seau, et il n'a pas de fond. */
+async function tomber(): Promise<void> {
+  const { seau: [x, y, , h], table: [, , z] } = lieu.plan;
+  poserObjets([]); dire('');
+  await regie.aller({ par: [[x + 0.1, y - 1.3, z + 0.9], [x, y - 0.22, z + h + 0.42]], vers: [[x, y, z + 0.1], [x, y + 0.02, z]], duree: 2.2 }, 44);
+  son.metal(); void regie.aller({ par: [[x, y - 0.01, z + h - 0.06]], vers: [[x, y, z - 1]], duree: 1.3, marche: false }, 44);
+  await regie.attendre(0.5); await regie.fondu(1, 0.7);
+}
+
+async function approcher(i: number): Promise<void> {
   const { portes, trappe, loge, standard, cave: { yf, yc, zc } } = lieu.plan, bas = i === TRAPPE, mur = i === LOGE, tel = i > LOGE;
   const x = tel ? standard[0] : mur ? loge[0] : bas ? trappe[0] : portes[i], z = zc + (tel ? standard[1] + 0.2 : mur ? loge[1] + 0.28 : bas ? 1.0 : 1.6), milieu = portes[1], cote = i === 0 || mur ? -1 : 1;
   poserObjets([]); dire('');
@@ -250,11 +270,6 @@ async function jouer(i: number): Promise<void> {
     void regie.aller({ par: [[x - 0.12, yf - 0.62, z - 0.14]], vers: [[x - 0.05, yf + 1, z - 0.24]], duree: 1.6, marche: false }, 44);
     await regie.attendre(0.7); son.clic(); await regie.fondu(1, 0.8); son.voix(0.5, 20); await regie.attendre(0.8);
   } else await franchir(i, x, z);
-  ouvert = JEUX[i]; cadre.title = ouvert.titre;
-  table.hidden = false; cadrer();
-  await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = ouvert!.page; });
-  tourne = false; pause(true); cadre.focus();
-  $('#table button').onclick = () => void scene(quitterTable);
 }
 
 /** Ouvre la porte ou la trappe du jeu, et passe de l'autre côté. */
