@@ -3,10 +3,10 @@ import { reglages } from './reglages';
 import { son } from './son';
 
 const IMAGES = ['cri/0.webp', 'cri/1.webp', 'cri/2.webp'];
-let pretes: Promise<HTMLImageElement[]> | null = null;
+let pretes: Promise<ImageBitmap[]> | null = null;
 /** À appeler dès que la partie commence, pour que rien ne se charge au mauvais moment. */
 export function preparerCri(): void {
-  pretes ??= Promise.all(IMAGES.map(async src => { const i = new Image(); i.src = src; await i.decode(); return i; }));
+  pretes ??= Promise.all(IMAGES.map(async src => { const r = await fetch(src); if (!r.ok) throw new Error(`${src} : ${r.status}`); return createImageBitmap(await r.blob()); }));
   pretes.catch(() => { pretes = null; });
 }
 const attendre = (ms: number): Promise<void> => new Promise(ok => { setTimeout(ok, ms); });

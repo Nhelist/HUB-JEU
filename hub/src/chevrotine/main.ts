@@ -196,7 +196,7 @@ async function manche(n: 1 | 2 | 3, double: boolean): Promise<Camp> {
 }
 
 async function partie(): Promise<void> {
-  let magot = 0, double = false; preparerCri();
+  let magot = 0, double = false, mort = false; preparerCri();
   for (;;) {
     coups = 0;
     for (const n of [1, 2, 3] as const) {
@@ -211,6 +211,7 @@ async function partie(): Promise<void> {
           magot = 0; double = false;
           return;
         }
+        if (!mort) { mort = true; regie.noir = 1; await crier(); }      // la première mort de la partie, puis la défaite
         dire('Il t’a recousu. « On reprend. »', 3200); await table.bouger('repos', 0.1); await regie.fondu(0, 1.4); await attendre(0.6);
       }
     }

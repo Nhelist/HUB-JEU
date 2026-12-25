@@ -19,8 +19,8 @@ export const reglages: Record<Cle, boolean> & { volume: number; musique: number 
   son: lire('son') !== 'non',
   filtre: lire('filtre') !== 'non',
   secousses: lire('secousses') === null ? !calme : lire('secousses') === 'oui',
-  /** Ce qui surgit quand on perd. */
-  sursauts: lire('sursauts') === null ? !calme : lire('sursauts') === 'oui',
+  /** Ce qui surgit quand on perd. L'écran d'accueil prévient ; seul ce réglage le coupe. */
+  sursauts: lire('sursauts') !== 'non',
 };
 
 export function basculer(cle: Cle): boolean {
