@@ -216,6 +216,12 @@ for i in (-1, 0, 1): bloc((tx_, YF - .087, tz_ + i * .085), (.30 - .06 * abs(i),
 tube((tx_ + .17, YF - .13, tz_ - .02), (tx_ + .17, YF - .13, tz_ + .10), .013, FER, 'trappe', 12)
 for z in (-.02, .10): tube((tx_ + .17, YF - .13, tz_ + z), (tx_ + .17, YF - .08, tz_ + z), .010, FER, 'trappe', 10)
 for z in (-.12, .12): tube((tx_ - tr_ - .012, YF - .10, tz_ + z - .035), (tx_ - tr_ - .012, YF - .10, tz_ + z + .035), .018, FER, 'trappe', 12)
+# moniteur de surveillance au mur, entre deux portes : le jeu du veilleur
+LOG = (-.72, 1.80, .34, .27); lx_, lz_ = LOG[0], ZC + LOG[1]
+bloc((lx_, YF - .13, lz_), (.46, .22, .38), TELE, 'loge', bis=.03); bloc((lx_, YF - .235, lz_), (.40, .02, .325), NOIR, 'loge', bis=.012)
+for s, d in (((0, .152), (.41, .03, .022)), ((0, -.152), (.41, .03, .022)), ((-.190, 0), (.026, .03, .32)), ((.190, 0), (.026, .03, .32))): bloc((lx_ + s[0], YF - .25, lz_ + s[1]), d, TELE, 'loge', bis=.008)
+fil([(lx_ + .12, YF - .08, lz_ + .18), (lx_ + .16, YF - .03, lz_ + .32), (lx_ + .13, YF - .02, lz_ + .75)], .010, NOIR, 'loge')
+panneau((lx_, YF - .045, lz_ - .33), .44, .11, 'p_ronde.png', 'loge', (math.pi / 2, -.03, 0))
 V_ = 'alcove'
 for s in (-1, 1): bloc((PX + s * 1.0, YF + 1.3, ZC + 1.3), (.1, 2.4, 2.8), BETON, V_)
 bloc((PX, YF + 1.3, ZC - .05), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 1.3, ZC + 2.6), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 2.45, ZC + 1.3), (2.1, .05, 2.8), BETON, V_)
@@ -241,10 +247,10 @@ VUES = {  # nom -> position, cible
 
 # taille en pixels de chaque image de lumière, et vue depuis laquelle on calcule les reflets ('rue' ou 'cave' par défaut)
 TAILLES = dict(rueG=(2048, 1208), rueD=(2048, 1208), rueF=(2048, 3277), rueS=(1024, 2780), rue=(3072, 3072), enseigne=(1024, 1024), porte=(2048, 2048), volet=(256, 256), digicode=(1536, 1536), armoire=(1536, 1536), levier=(256, 256),
-               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), portes=(1664, 1664), porteJeu0=(1024, 1024), porteJeu1=(1024, 1024), porteJeu2=(1024, 1024), alcove=(768, 768), trappe=(512, 512), trappeF=(512, 512))
+               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), portes=(1664, 1664), porteJeu0=(1024, 1024), porteJeu1=(1024, 1024), porteJeu2=(1024, 1024), alcove=(768, 768), trappe=(512, 512), trappeF=(512, 512), loge=(768, 768))
 VUE = dict(digicode='digicode', armoire='armoire', levier='armoire', porte='porte', volet='porte', escG='escalier', escD='escalier', escalier='escalier', porteJeu1='fond', alcove='fond')
 for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith(('rue', 'ens')) else 'cave')
-PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), lampeRouge=LROUGE, tele=[list(r) for r in TV], table=TABLE, portes=PORTES, trappe=TRA, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
+PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), lampeRouge=LROUGE, tele=[list(r) for r in TV], table=TABLE, portes=PORTES, trappe=TRA, loge=LOG, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
 
 
 def apres_export(dossier):

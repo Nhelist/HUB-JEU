@@ -132,8 +132,9 @@ function monTour(): Promise<Choix> {
     const non = refusTirer(e), [px, py] = table.plan.paquet;
     ui.poser([
       ...instruments,
+      { nom: verres(e.sang.joueur), centre: [...table.plan.bocaux.joueur, 0.1], taille: [0.13, 0.13, 0.2], style: 'dedans', action: () => dire('Ton sang. Quand le bocal est vide, c’est fini.', 3200) },
       { nom: 'Tirer', centre: [px, py, 0.01], taille: [0.15, 0.19, 0.03], action: () => { if (non) { son.refus(); dire(non); } else finir({ faire: 'tirer' }); } },
-      { nom: `Rester à ${total(e.mains.joueur)}`, centre: [-0.05, -0.40, 0.01], taille: [0.66, 0.17, 0.02], action: () => { son.poser(); finir({ faire: 'rester' }); } },
+      { nom: `Rester à ${total(e.mains.joueur)}`, centre: [-0.05, -0.40, 0.01], taille: [0.66, 0.17, 0.02], style: 'dessus', action: () => { son.poser(); finir({ faire: 'rester' }); } },
     ]);
   });
 }
@@ -177,7 +178,7 @@ async function serie(): Promise<void> {
 }
 
 void demarrer({
-  table: r => new Table(r), vue: 'jeu', champ: 46,
+  table: r => new Table(r), vue: 'jeu', champ: 60,
   pret: s => { ({ regie, ui, table } = s); e = nouvellePartie(0); compter(); },
   accueil: () => dire(`« Allonge-toi${moi ? `, ${moi}` : ''}. Ça ne prendra qu’une nuit. »`, 3000),
   jouer: async () => { for (;;) await serie(); },

@@ -10,13 +10,15 @@ export interface Plan {
   lampe: P3; ampoule: P3; lampeCave: P3; lampeRouge: P3[]; tele: number[][]; table: P3; portes: P3;
   /** Trappe de chaudière dans le mur du fond : x, hauteur, rayon. */
   trappe: P3;
+  /** Petit moniteur au mur, pour le jeu du veilleur : x, hauteur, largeur et hauteur du verre. */
+  loge: [number, number, number, number];
   cave: { yc: number; yf: number; zc: number; xg: number; xd: number }; escalier: { y1: number; yb: number; n: number; h: number; g: number };
   fenetre: [number, number]; rl: number; lr: number; vues: Record<string, [P3, P3]>;
 }
 
 const RUE = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'digicode', 'armoire', 'levier'];
 const PASSAGE = ['porte', 'volet', 'escG', 'escD', 'escalier'];
-const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu0', 'porteJeu1', 'porteJeu2', 'alcove', 'trappe', 'trappeF'];
+const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu0', 'porteJeu1', 'porteJeu2', 'alcove', 'trappe', 'trappeF', 'loge'];
 const CUITS = [...RUE, ...PASSAGE, ...CAVE];
 const lampeDe = (n: string) => (RUE.includes(n) || n === 'porte' || n === 'volet' ? 'rue' : PASSAGE.includes(n) ? 'escalier' : 'cave');
 
@@ -162,6 +164,9 @@ export class Lieu {
       p.setXYZ(i, q.x, q.y, q.z);
     }
     this.verre = verre(this.tele.texture, this.temps);
+    const [mx, mz, ml, mh] = this.plan.loge, neige = verre(this.tele.texture, this.temps);
+    neige.uniforms['marche'].value = 1; neige.uniforms['neige'].value = 0.9;
+    const mur = new THREE.Mesh(new THREE.PlaneGeometry(ml, mh), neige); mur.position.copy(v(mx, this.plan.cave.yf - 0.247, this.plan.cave.zc + mz)); this.zoneCave.add(mur);
     this.zoneCave.add(this.vitreTele = new THREE.Mesh(g, this.verre));
   }
 

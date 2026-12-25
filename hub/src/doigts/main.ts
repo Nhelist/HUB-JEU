@@ -28,7 +28,7 @@ async function cadrer(vue: 'jeu' | 'ardoise'): Promise<void> {
   regie.grosPlan = vue === 'ardoise';
   await regie.aller({ par: [p], vers: [c], duree: 0.55, marche: false }, CHAMP[vue]);
 }
-const CHAMP = { jeu: 46, ardoise: 58 };
+const CHAMP = { jeu: 60, ardoise: 58 };
 
 // ---------- mise en scène
 async function jouerAnnonce(ev: Extract<Evenement, { quoi: 'annonce' }>): Promise<void> {

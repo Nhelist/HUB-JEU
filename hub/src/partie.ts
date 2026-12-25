@@ -45,6 +45,7 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   let regie: Regie;
   try { regie = new Regie(new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#vue'), antialias: false, powerPreference: 'high-performance' })); }
   catch { charge.textContent = 'Ton navigateur n’arrive pas à afficher la 3D. Essaie avec Chrome, Firefox ou Safari à jour.'; return; }
+  regie.recule = true;
   const ui = new Interface(regie), table = r.table(regie);
   try {
     await Promise.all([table.charger(Math.min(screen.width, screen.height) < 600, k => { charge.lastElementChild!.textContent = `${Math.round(k * 100)} %`; }), document.fonts.load('40px "Special Elite"').catch(() => [])]);

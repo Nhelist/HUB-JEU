@@ -17,6 +17,8 @@ export class Regie {
   noir = 0;
   /** En gros plan, le regard suit moins le doigt, pour que rien ne sorte de l'écran. */
   grosPlan = false;
+  /** Sur un écran très étroit, la caméra recule plutôt que de couper les bords de la table. */
+  recule = false;
   readonly pointeur = new THREE.Vector2();
   private readonly suivi = new THREE.Vector2();
   private secousse = 0;
@@ -117,6 +119,7 @@ export class Regie {
     const vert = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this.champ) / 2) / c.aspect) * THREE.MathUtils.RAD2DEG;
     c.fov = THREE.MathUtils.clamp(vert, 50, 90); c.updateProjectionMatrix();
     c.position.copy(this.position);
+    if (this.recule && vert > 90) c.position.lerp(this.cible, 1 - Math.tan(THREE.MathUtils.degToRad(vert) / 2));
     c.position.y += bouge * (Math.abs(Math.sin(this.balancement)) * 0.035 + Math.sin(t * 1.1) * 0.006);
     c.lookAt(this.cible);
     c.rotateY(-this.suivi.x * (this.grosPlan ? 0.05 : c.aspect < 1 ? 0.42 : 0.17)); c.rotateX(this.suivi.y * (this.grosPlan ? 0.04 : 0.10));

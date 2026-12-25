@@ -39,7 +39,7 @@ async function cadrer(vue: Vue, duree = 0.7): Promise<void> {
   const [p, c] = table.plan.vues[vue];
   await regie.aller({ par: [p], vers: [c], duree, marche: false }, CHAMP[vue]);
 }
-const CHAMP: Record<Vue, number> = { assis: 52, table: 50, face: 40 };
+const CHAMP: Record<Vue, number> = { assis: 60, table: 58, face: 40 };
 
 function compter(): void {
   table.compteur.vies([{ nom: 'Lui', vies: e.vies.croupier, max: e.viesMax }, { nom: moi, vies: e.vies.joueur, max: e.viesMax }]);
