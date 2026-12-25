@@ -2,19 +2,21 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { chargerDecor, image, LUMIERE, parMatrice, tache, v, vaciller, verre, type P3 } from './cuisson';
+import { chargerDecor, SOMMETS, image, LUMIERE, parMatrice, tache, v, vaciller, verre, type P3 } from './cuisson';
 import { Ecran } from './ecrans';
 
 export interface Plan {
   porte: number[]; touches: [number, number][]; digicode: [number, number]; leviers: [number, number][]; armoire: [number, number];
   lampe: P3; ampoule: P3; lampeCave: P3; lampeRouge: P3[]; tele: number[][]; table: P3; portes: P3;
+  /** Trappe de chaudière dans le mur du fond : x, hauteur, rayon. */
+  trappe: P3;
   cave: { yc: number; yf: number; zc: number; xg: number; xd: number }; escalier: { y1: number; yb: number; n: number; h: number; g: number };
   fenetre: [number, number]; rl: number; lr: number; vues: Record<string, [P3, P3]>;
 }
 
 const RUE = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'digicode', 'armoire', 'levier'];
 const PASSAGE = ['porte', 'volet', 'escG', 'escD', 'escalier'];
-const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu0', 'porteJeu1', 'porteJeu2', 'alcove'];
+const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu0', 'porteJeu1', 'porteJeu2', 'alcove', 'trappe', 'trappeF'];
 const CUITS = [...RUE, ...PASSAGE, ...CAVE];
 const lampeDe = (n: string) => (RUE.includes(n) || n === 'porte' || n === 'volet' ? 'rue' : PASSAGE.includes(n) ? 'escalier' : 'cave');
 
@@ -23,8 +25,8 @@ export class Lieu {
   readonly tele = new Ecran(640, 512);
   readonly afficheur = new Ecran(320, 112);
   readonly porte = new THREE.Group();
-  /** Une porte par jeu, de gauche à droite. */
-  readonly portesJeu = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+  /** Une porte par jeu, de gauche à droite, puis la trappe. */
+  readonly portesJeu = [new THREE.Group(), new THREE.Group(), new THREE.Group(), new THREE.Group()];
   readonly leviers: THREE.Object3D[] = [];
   /** Intensité voulue des ampoules, avant vacillement. */
   readonly courant = { rue: 1, escalier: 1, cave: 1 };
@@ -59,7 +61,7 @@ export class Lieu {
     this.scene.add(this.zoneRue, this.zoneCave);
     for (const nom of RUE) if (nom !== 'rueS' && nom !== 'levier') this.zoneRue.add(this.objets[nom]);
     for (const nom of ['escG', 'escD', 'escalier']) this.scene.add(this.objets[nom]);
-    for (const nom of CAVE) if (!nom.startsWith('porteJeu')) this.zoneCave.add(this.objets[nom]);
+    for (const nom of CAVE) if (!nom.startsWith('porteJeu') && nom !== 'trappe') this.zoneCave.add(this.objets[nom]);
 
     this.poserPortes();
     this.poserSol(flaques);
@@ -85,7 +87,14 @@ export class Lieu {
     this.voletObjet = this.objets['volet'];
     this.charniere(this.porte, v(px - pl / 2, 0.05, 0), this.objets['porte'], this.voletObjet);
     this.scene.add(this.porte);
-    this.portesJeu.forEach((g, i) => {
+    const [tx, tz, tr] = this.plan.trappe, trappe = this.portesJeu[3];
+    this.charniere(trappe, v(tx - tr - 0.012, cave.yf - 0.10, 0), this.objets['trappe']);
+    const braise = new THREE.Mesh(new THREE.CircleGeometry(tr, 40), new THREE.ShaderMaterial({
+      vertexShader: SOMMETS, uniforms: { temps: this.temps },
+      fragmentShader: `uniform float temps; varying vec2 vUv; void main() { vec2 p = vUv * 2.0 - 1.0; float f = 0.5 + 0.5 * sin(p.x * 9.0 + sin(p.y * 7.0 - temps * 2.0) * 2.0 + temps); gl_FragColor = vec4(vec3(1.0, 0.24, 0.03) * (0.25 + 0.75 * f) * smoothstep(1.0, 0.2, length(p + vec2(0.0, 0.35))) * 0.9, 1.0); }`,
+    }));
+    braise.position.copy(v(tx, cave.yf - 0.012, cave.zc + tz)); this.zoneCave.add(trappe, braise);
+    this.portesJeu.slice(0, 3).forEach((g, i) => {
       this.charniere(g, v(portes[i] - 0.47, cave.yf + 0.03, 0), this.objets[`porteJeu${i}`]);
       this.zoneCave.add(g);
       if (i === 1) return;                                   // derrière les portes de côté : le noir
@@ -170,6 +179,7 @@ export class Lieu {
     ajouter(v(porte[0], -0.5, 3.22), 0xff2a12, 3.4, null, 0.32, this.zoneRue, 0);
     ajouter(v(ampoule[0], ampoule[1], ampoule[2]), 0xffc67c, 1.2, 'escalier', 0.75, this.scene, 0.03);
     ajouter(v(lampeCave[0], lampeCave[1], lampeCave[2]), 0xffd08a, 1.3, 'cave', 0.75, this.zoneCave);
+    const [tx, tz] = this.plan.trappe; ajouter(v(tx, this.plan.cave.yf - 0.14, this.plan.cave.zc + tz), 0xff6a1a, 0.9, null, 0.28, this.zoneCave, 0.001);
     for (const l of lampeRouge) ajouter(v(...l), 0xff2410, 0.8, null, 0.6, this.zoneCave, 0.03);
     // cône de lumière sale sous la lampe de la ruelle
     const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 1.25, 2.4, 40, 1, true), new THREE.ShaderMaterial({

@@ -4,6 +4,24 @@ import { places, type Room } from './room';
 
 const POLICE = '"Special Elite", "Courier New", monospace';
 
+const POINTS: Record<number, [number, number][]> = {
+  2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+};
+/** Points d'un dé, centrés en (x, y). Le 1 est un œil : il compte pour toutes les faces. */
+export function dessinerPoints(c: CanvasRenderingContext2D, x: number, y: number, t: number, face: number, encre: string): void {
+  c.fillStyle = encre;
+  if (face === 1) {
+    c.beginPath(); c.moveTo(x - t * 0.34, y); c.quadraticCurveTo(x, y - t * 0.34, x + t * 0.34, y); c.quadraticCurveTo(x, y + t * 0.34, x - t * 0.34, y); c.arc(x, y, t * 0.065, 0, 7, true); c.fill('evenodd');
+    return;
+  }
+  for (const [a, b] of POINTS[face]) { c.beginPath(); c.arc(x + a * t * 0.25, y + b * t * 0.25, t * 0.085, 0, 7); c.fill(); }
+}
+export function dessinerDe(c: CanvasRenderingContext2D, x: number, y: number, t: number, face: number, fond: string, encre: string): void {
+  c.fillStyle = fond; c.beginPath(); c.roundRect(x - t / 2, y - t / 2, t, t, t * 0.16); c.fill();
+  c.shadowBlur = 0; dessinerPoints(c, x, y, t, face, encre);
+}
+
 export class Ecran {
   readonly texture: CanvasTexture;
   private readonly c: CanvasRenderingContext2D;
@@ -83,6 +101,19 @@ export class Ecran {
       this.ligne(nom, m, y, h * 0.13); this.ligne(t, l - m, y, h * 0.18, '#d6f0b4', 'right');
       this.ligne(n ? `risque ${n} verre${n > 1 ? 's' : ''}` : 'ne risque rien', m, y + h * 0.13, h * 0.085, '#b0452f');
     }
+    this.texture.needsUpdate = true;
+  }
+
+  /** L'annonce en cours de Cinq Doigts, et ce qu'on compte quand on soulève les gobelets. */
+  annonce(titre: string, nombre: number | null, face: number, bas: string): void {
+    this.effacer();
+    const { l, h } = this;
+    this.ligne(titre, l * 0.07, h * 0.15, h * 0.13, '#8fc06f', 'left', l * 0.86);
+    if (nombre !== null) {
+      this.ligne(`${nombre}`, l * 0.36, h * 0.51, h * 0.42, '#d6f0b4', 'right'); this.ligne('×', l * 0.45, h * 0.51, h * 0.22, '#8fc06f', 'center');
+      dessinerDe(this.c, l * 0.68, h * 0.50, h * 0.36, face, '#d6f0b4', '#0a1608');
+    } else this.ligne('. . .', l * 0.5, h * 0.48, h * 0.3, '#5f8a48', 'center');
+    this.ligne(bas, l * 0.07, h * 0.86, h * 0.11, '#8fc06f', 'left', l * 0.86);
     this.texture.needsUpdate = true;
   }
 

@@ -207,6 +207,15 @@ for n, p in enumerate(PORTES):
     for z in (.45, 1.15, 1.75): bloc((p, YF - .002, ZC + z), (lp_ - .12, .025, .10), FER if n else BOIS, g)
     boule((p + .37, YF - .05, ZC + 1.0), .032, FER, g); tube((p + .37, YF, ZC + 1.0), (p + .37, YF - .05, ZC + 1.0), .013, FER, g, 10)
     bloc((p, YF - .05, ZC + 2.27), (.76, .03, .20), TOLE, Q); panneau((p, YF - .068, ZC + 2.27), .70, .165, ('p_saignee', 'p_roulette', 'p_chevrotine')[n] + '.png', Q, (math.pi / 2, (.03, -.02, .05)[n], 0))
+# trappe de chaudière entre deux portes : le jeu de la chaufferie
+TRA = (1.20, .74, .25); tx_, tz_, tr_ = TRA[0], ZC + TRA[1], TRA[2]
+bpy.ops.mesh.primitive_torus_add(major_radius=tr_ + .035, minor_radius=.036, major_segments=48, minor_segments=12, location=(tx_, YF - .035, tz_), rotation=(math.pi / 2, 0, 0)); o = bpy.context.object; bpy.ops.object.shade_smooth(); o.data.materials.append(FER); ranger(o, 'trappeF')
+for i in range(10): t = i * math.pi / 5 + .2; boule((tx_ + (tr_ + .037) * math.cos(t), YF - .068, tz_ + (tr_ + .037) * math.sin(t)), .014, FER, 'trappeF', n=10)
+tube((tx_, YF - .085, tz_), (tx_, YF - .055, tz_), tr_, FER, 'trappe', 48)
+for i in (-1, 0, 1): bloc((tx_, YF - .087, tz_ + i * .085), (.30 - .06 * abs(i), .006, .022), lueur('fente', (1, .26, .04), .9), 'trappe', bis=.002)
+tube((tx_ + .17, YF - .13, tz_ - .02), (tx_ + .17, YF - .13, tz_ + .10), .013, FER, 'trappe', 12)
+for z in (-.02, .10): tube((tx_ + .17, YF - .13, tz_ + z), (tx_ + .17, YF - .08, tz_ + z), .010, FER, 'trappe', 10)
+for z in (-.12, .12): tube((tx_ - tr_ - .012, YF - .10, tz_ + z - .035), (tx_ - tr_ - .012, YF - .10, tz_ + z + .035), .018, FER, 'trappe', 12)
 V_ = 'alcove'
 for s in (-1, 1): bloc((PX + s * 1.0, YF + 1.3, ZC + 1.3), (.1, 2.4, 2.8), BETON, V_)
 bloc((PX, YF + 1.3, ZC - .05), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 1.3, ZC + 2.6), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 2.45, ZC + 1.3), (2.1, .05, 2.8), BETON, V_)
@@ -232,10 +241,10 @@ VUES = {  # nom -> position, cible
 
 # taille en pixels de chaque image de lumière, et vue depuis laquelle on calcule les reflets ('rue' ou 'cave' par défaut)
 TAILLES = dict(rueG=(2048, 1208), rueD=(2048, 1208), rueF=(2048, 3277), rueS=(1024, 2780), rue=(3072, 3072), enseigne=(1024, 1024), porte=(2048, 2048), volet=(256, 256), digicode=(1536, 1536), armoire=(1536, 1536), levier=(256, 256),
-               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), portes=(1664, 1664), porteJeu0=(1024, 1024), porteJeu1=(1024, 1024), porteJeu2=(1024, 1024), alcove=(768, 768))
+               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), portes=(1664, 1664), porteJeu0=(1024, 1024), porteJeu1=(1024, 1024), porteJeu2=(1024, 1024), alcove=(768, 768), trappe=(512, 512), trappeF=(512, 512))
 VUE = dict(digicode='digicode', armoire='armoire', levier='armoire', porte='porte', volet='porte', escG='escalier', escD='escalier', escalier='escalier', porteJeu1='fond', alcove='fond')
 for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith(('rue', 'ens')) else 'cave')
-PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), lampeRouge=LROUGE, tele=[list(r) for r in TV], table=TABLE, portes=PORTES, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
+PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), lampeRouge=LROUGE, tele=[list(r) for r in TV], table=TABLE, portes=PORTES, trappe=TRA, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
 
 
 def apres_export(dossier):

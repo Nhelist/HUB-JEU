@@ -182,10 +182,11 @@ async function arriver(): Promise<void> {
 
 function objetsCave(): void {
   regie.grosPlan = true;                                    // les trois portes restent visibles, même sur téléphone
-  const { table: t, portes, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
+  const { table: t, portes, trappe, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
   poserObjets([
     ...JEUX.map((j, i): Objet => ({
-      nom: j.titre, ...porteDe(i), style: 'milieu', survol: k => { lieu.survol[`porteJeu${i}`] = k; }, action: () => void scene(() => jouer(i)),
+      nom: j.titre, ...(i < TRAPPE ? { ...porteDe(i), style: 'milieu' } : { centre: [trappe[0], cave.yf - 0.05, cave.zc + trappe[1]], taille: [trappe[2] * 2.3, 0.1, trappe[2] * 2.3] }),
+      survol: briller(i < TRAPPE ? `porteJeu${i}` : 'trappe'), action: () => void scene(() => jouer(i)),
     })),
     { nom: 'Copier le code', centre: [t[0] - 0.03, t[1] - 0.1, t[2] + 0.26], taille: [0.62, 0.2, 0.5], action: copier, survol: briller('tele') },
   ], { texte: 'Remonter dans la ruelle', action: () => void scene(remonter) });
@@ -221,18 +222,21 @@ const JEUX: Jeu[] = [
   { page: 'saignee.html', titre: 'La Saignée' },
   { page: 'roulette/index.html', titre: 'La roulette', fixe: true },
   { page: 'chevrotine.html', titre: 'Chevrotine' },
+  { page: 'doigts.html', titre: 'Cinq Doigts' },
 ];
+/** Le quatrième jeu n'a pas de porte : on y entre par la trappe de la chaudière. */
+const TRAPPE = 3;
 let ouvert: Jeu | null = null;
 
 async function jouer(i: number): Promise<void> {
-  const { portes, cave: { yf, yc, zc } } = lieu.plan, x = portes[i], z = zc + 1.6, milieu = portes[1], cote = i === 0 ? -1 : 1;
+  const { portes, trappe, cave: { yf, yc, zc } } = lieu.plan, bas = i === TRAPPE, x = bas ? trappe[0] : portes[i], z = zc + (bas ? 1.0 : 1.6), milieu = portes[1], cote = i === 0 ? -1 : 1;
   poserObjets([]); dire('');
   await regie.aller({
-    par: [[milieu + cote * 1.35, yc + 1.0, z], [milieu + cote * 1.95, yc + 2.5, z], [x + (i === 1 ? 1.2 : 0), yf - 1.8, z], [x + 0.08, yf - 1.35, z]],
+    par: [[milieu + cote * 1.35, yc + 1.0, zc + 1.6], [milieu + cote * 1.95, yc + 2.5, zc + (bas ? 1.35 : 1.6)], [x + (i === 1 ? 1.2 : 0), yf - 1.8, z], [x + 0.08, yf - 1.35, z]],
     vers: [[x + (i === 1 ? 1.2 : 0), yf, z - 0.4], [x, yf, z - 0.3], [x, yf, z - 0.3], [x, yf + 1, z - 0.25]], duree: 5.4,
   }, 44);
   son.grincer();
-  await regie.animer(1.7, k => { lieu.portesJeu[i].rotation.y = 1.45 * (1 - (1 - k) ** 2); });
+  await regie.animer(1.7, k => { lieu.portesJeu[i].rotation.y = (bas ? -2.1 : 1.45) * (1 - (1 - k) ** 2); });
   void regie.aller({ par: [[x, yf + 0.5, z]], vers: [[x + 0.05, yf + 2, z - 0.1]], duree: 2.2 }, 44);
   await regie.attendre(1);
   await regie.fondu(1, 1);
