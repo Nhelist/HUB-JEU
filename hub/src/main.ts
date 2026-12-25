@@ -24,11 +24,10 @@ const briller = (nom: string) => (x: number) => { lieu.survol[nom] = x; };
 const vue = (nom: string): { par: P3[]; vers: P3[] } => { const [p, c] = lieu.plan.vues[nom]; return { par: [p], vers: [c] }; };
 
 function objetsRue(): void {
-  const [px, pl, ph] = lieu.plan.porte, [dx, dz] = lieu.plan.digicode, [ax, az] = lieu.plan.armoire, [fx, fz] = lieu.plan.fenetre;
+  const [px, pl, ph] = lieu.plan.porte, [dx, dz] = lieu.plan.digicode, [ax, az] = lieu.plan.armoire;
   poserObjets([
     { nom: 'Réglages', centre: [ax, -0.1, az], taille: [0.62, 0.2, 0.66], action: () => void scene(allerReglages), survol: briller('armoire'), style: 'dessus' },
     { nom: 'Ouvrir une room', centre: [px, 0, ph / 2], taille: [pl, 0.05, ph], action: () => void scene(allerPorte), survol: briller('porte'), style: 'dedans' },
-    { nom: ALLEE.titre, centre: [fx, -0.05, fz], taille: [0.72, 0.1, 0.98], action: () => void scene(jouerAllee), style: 'dessus' },
     { nom: 'Rejoindre', centre: [dx, -0.1, dz + 0.04], taille: [0.4, 0.2, 0.72], action: () => void scene(allerDigicode), survol: briller('digicode'), style: 'dessus' },
   ]);
 }
@@ -185,14 +184,14 @@ function objetsCave(): void {
   regie.grosPlan = true;                                    // les trois portes restent visibles, même sur téléphone
   const { table: t, portes, trappe, loge, standard, seau, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
   poserObjets([
-    ...JEUX.map((j, i): Objet => ({
+    ...JEUX.flatMap((j, i): Objet[] => (j.solo ? [] : [{
       nom: j.titre, ...(i < TRAPPE ? { ...porteDe(i), style: 'milieu' } : i === TRAPPE
         ? { centre: [trappe[0], cave.yf - 0.05, cave.zc + trappe[1]], taille: [trappe[2] * 2.3, 0.1, trappe[2] * 2.3] }
         : i === LOGE ? { centre: [loge[0], cave.yf - 0.2, cave.zc + loge[1] - 0.05], taille: [0.52, 0.1, 0.56], style: 'dessus' }
           : i === TELEPHONE ? { centre: [standard[0], cave.yf - 0.12, cave.zc + standard[1] - 0.04], taille: [0.46, 0.1, 0.78], style: 'dessus' }
             : { centre: [seau[0], seau[1], t[2] + seau[3] / 2], taille: [seau[2] * 2.4, seau[2] * 2, seau[3] * 1.2], style: 'dessus' }),
-      survol: briller(i < TRAPPE ? `porteJeu${i}` : i === TRAPPE ? 'trappe' : i === LOGE ? 'loge' : i === TELEPHONE ? 'standard' : 'seau'), action: () => j.ferme ? (son.touche(), dire('Verrouillé. Quelqu’un prépare la table, derrière.')) : void scene(() => jouer(i)),
-    })),
+      survol: briller(i < TRAPPE ? `porteJeu${i}` : i === TRAPPE ? 'trappe' : i === LOGE ? 'loge' : i === TELEPHONE ? 'standard' : 'seau'), action: () => void scene(() => jouer(i)),
+    }])),
     { nom: 'Copier le code', centre: [t[0] - 0.03, t[1] - 0.1, t[2] + 0.26], taille: [0.62, 0.2, 0.5], style: 'dessus', action: copier, survol: briller('tele') },
   ], { texte: 'Remonter dans la ruelle', action: () => void scene(remonter) });
 }
@@ -222,13 +221,13 @@ async function remonter(): Promise<void> {
 }
 
 // ---------- les jeux, un par porte, de gauche à droite
-interface Jeu { /** Lumière pas encore prête : la porte reste close. */ ferme?: boolean; page: string; titre: string; /** Dessiné en 1280 × 800 : à agrandir d'un bloc. */ fixe?: boolean }
+interface Jeu { /** Se joue seul : conservé, mais pas proposé dans le hub, qui ne garde que les jeux à plusieurs. */ solo?: boolean; page: string; titre: string; /** Dessiné en 1280 × 800 : à agrandir d'un bloc. */ fixe?: boolean }
 const JEUX: Jeu[] = [
   { page: 'saignee.html', titre: 'La Saignée' },
-  { page: 'roulette/index.html', titre: 'La roulette', fixe: true },
+  { page: 'roulette/index.html', titre: 'La roulette', fixe: true, solo: true },
   { page: 'chevrotine.html', titre: 'Chevrotine' },
   { page: 'doigts.html', titre: 'Cinq Doigts' },
-  { page: 'veille.html', titre: 'Ronde de nuit' },
+  { page: 'veille.html', titre: 'Ronde de nuit', solo: true },
   { page: 'standard.html', titre: 'Le Standard' },
   { page: 'puits.html', titre: 'Le Puits' },
 ];
@@ -236,27 +235,12 @@ const JEUX: Jeu[] = [
 const TRAPPE = 3, LOGE = 4, TELEPHONE = 5;
 let ouvert: Jeu | null = null;
 
-/** Celui-là se joue dans la ruelle même : on y entre par la fenêtre éclairée. */
-const ALLEE: Jeu = { page: 'ruelle.html', titre: 'Ne bouge plus' };
-
 async function jouer(i: number): Promise<void> {
   if (i > TELEPHONE) await tomber(); else await approcher(i);
   await asseoir(JEUX[i]);
 }
 
-/** On lève les yeux vers la fenêtre : la silhouette s'en va, la lumière aussi. */
-async function jouerAllee(): Promise<void> {
-  const [x, z] = lieu.plan.fenetre;
-  poserObjets([]); dire(''); regie.grosPlan = true;
-  await regie.aller({ par: [[0.1, -4.4, 1.65]], vers: [[x, 0, z]], duree: 2.6 }, 30);
-  lieu.guetteurVisible = false; revient = 60; await regie.attendre(0.7);
-  dire('Il est descendu.', 2400); await regie.attendre(1.2);
-  void panne('rue'); await regie.fondu(1, 0.9);
-  await asseoir(ALLEE);
-}
-
 async function asseoir(jeu: Jeu): Promise<void> {
-  $('#table button').textContent = jeu === ALLEE ? 'Faire demi-tour' : 'Quitter la table';
   ouvert = jeu; cadre.title = ouvert.titre;
   table.hidden = false; cadrer();
   await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = ouvert!.page; });
@@ -303,14 +287,13 @@ async function franchir(i: number, x: number, z: number): Promise<void> {
 }
 
 async function quitterTable(): Promise<void> {
-  const dehors = ouvert === ALLEE;
   cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null;
   pause(false); volume(reglages.son); relancer();
   for (const p of lieu.portesJeu) p.rotation.y = 0;
   son.claquer();
-  const [p, c] = lieu.plan.vues[dehors ? 'rue' : 'cave'];
-  regie.poser(p, c); regie.champ = dehors ? 34 : 50;
-  if (dehors) { regie.grosPlan = false; lieu.courant.rue = 1; lieu.guetteurVisible = true; objetsRue(); } else objetsCave();
+  const [p, c] = lieu.plan.vues['cave'];
+  regie.poser(p, c); regie.champ = 50;
+  objetsCave();
   await regie.fondu(0, 0.9);
 }
 

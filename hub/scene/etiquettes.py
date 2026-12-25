@@ -31,7 +31,7 @@ ecrit('code', 'code', 384, 128, 72, graine=6)
 ecrit('reglages', 'réglages', 512, 128, 74, graine=7)
 for i, t in enumerate(('son', 'filtre', 'secousses')): ecrit(f'lev{i}', t, 384, 112, (62, 62, 46)[i], graine=20 + i)
 for i, t in enumerate('123456789<0>'): ecrit(f'k{i}', {'<': '←', '>': 'OK'}.get(t, t) if t != '<' else 'C', 128, 128, 78 if t != '>' else 62, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 40 + i, .4)
-ecrit('p_roulette', 'La roulette', 640, 160, 82, graine=61)
+ecrit('p_roulette', '', 640, 160, 82, graine=61)          # enseigne vierge : jeu solo, hors du hub
 ecrit('p_saignee', 'La Saignée', 640, 160, 82, graine=62)
 ecrit('p_chevrotine', 'Chevrotine', 640, 160, 82, graine=63)
 ecrit('affiche0', 'PERDU\n\nil souriait\nencore', 384, 512, 60, fond=(170, 158, 120), graine=71, usure=.6)
@@ -75,7 +75,7 @@ cartes(D + '../public/saignee/cartes.webp')
 # ronde de nuit
 for i, t in enumerate(('RUE', 'ESCAL.', 'CAVE', 'DUEL', 'BLOC', 'FOUR')): ecrit(f'cam{i}', t, 256, 72, 50, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 90 + i, .4)
 ecrit('consigne', 'NE LUI\nOUVRE PAS', 512, 384, 88, fond=(160, 148, 112), encre=(110, 14, 8), graine=98, usure=.4)
-ecrit('p_ronde', 'Ronde de nuit', 640, 160, 74, graine=99)
+ecrit('p_ronde', '', 640, 160, 74, graine=99)              # idem
 # standard
 for i in range(20): ecrit(f'num{i + 1}', str(i + 1), 128, 98, 70, 'saira-stencil-one', (176, 160, 112), (24, 14, 8), 120 + i, .3)
 ecrit('couper', 'COUPER', 256, 72, 52, 'saira-stencil-one', (150, 138, 100), (120, 16, 8), 145, .35)
