@@ -72,5 +72,19 @@ export class Ecran {
     this.texture.needsUpdate = true;
   }
 
+  /** La balance de La Saignée : la cible, ce que coûte la donne, et ce qu'on sait des deux mains. */
+  balance(cible: number, enjeu: { lui: number; moi: number }, totaux: { lui: string; moi: string }): void {
+    this.effacer();
+    const { l, h } = this, m = l * 0.07;
+    this.ligne('cible', m, h * 0.15, h * 0.12, '#5f8a48'); this.ligne(`${cible}`, l - m, h * 0.17, h * 0.25, cible === 21 ? '#d6f0b4' : '#e2573a', 'right');
+    this.c.shadowBlur = 0; this.c.fillStyle = '#4c6e3a'; this.c.fillRect(m, h * 0.32, l - 2 * m, 3);
+    for (const [i, [nom, t, n]] of ([['Lui', totaux.lui, enjeu.lui], ['Toi', totaux.moi, enjeu.moi]] as const).entries()) {
+      const y = h * (0.45 + i * 0.32);
+      this.ligne(nom, m, y, h * 0.13); this.ligne(t, l - m, y, h * 0.18, '#d6f0b4', 'right');
+      this.ligne(n ? `risque ${n} verre${n > 1 ? 's' : ''}` : 'ne risque rien', m, y + h * 0.13, h * 0.085, '#b0452f');
+    }
+    this.texture.needsUpdate = true;
+  }
+
   eteindre(): void { this.effacer(); }
 }

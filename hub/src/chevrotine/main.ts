@@ -1,9 +1,9 @@
-import * as THREE from 'three';
 import type { P3 } from '../cuisson';
-import { $, Interface, type Objet as Zone } from '../interface';
-import { Regie } from '../regie';
+import { $, type Interface, type Objet as Zone } from '../interface';
+import { demander, demarrer, record } from '../partie';
+import type { Regie } from '../regie';
 import { nomGarde, reglages } from '../reglages';
-import { ambiance, reveiller, son } from '../son';
+import { son } from '../son';
 import { autre, choisir, nouvelleManche, peutVoler, recharger, refus, tirer, utiliser, type Camp, type Cartouche, type Choix, type Etat, type Evenement, type Objet } from './regles';
 import { Table } from './table';
 
@@ -20,7 +20,7 @@ const NOMS: Record<Objet, [string, string]> = {
 };
 const GAIN = 100;
 const alea = Math.random;
-const rouge = $('#rouge'), choix = $('#choix');
+const rouge = $('#rouge');
 const moi = nomGarde() || 'Toi';
 const accord = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const tactile = matchMedia('(pointer: coarse)').matches;
@@ -45,21 +45,6 @@ function compter(): void {
   table.compteur.vies([{ nom: 'Lui', vies: e.vies.croupier, max: e.viesMax }, { nom: moi, vies: e.vies.joueur, max: e.viesMax }]);
 }
 async function dents(c: Camp): Promise<void> { compter(); await table.changerDents(c, e.vies[c], e.viesMax); }
-
-/** Une question avec deux réponses au plus. */
-function demander(texte: string, ...reponses: string[]): Promise<number> {
-  choix.hidden = false;
-  choix.querySelector('p')!.textContent = texte;
-  const zone = choix.querySelector('div')!;
-  return new Promise(ok => {
-    zone.replaceChildren(...reponses.map((r, i) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = r; b.onclick = () => { choix.hidden = true; ok(i); };
-      return b;
-    }));
-    zone.querySelector('button')!.focus({ preventScroll: true });
-  });
-}
 
 // ---------- mise en scène des événements
 async function jouerRecharge(ev: Extract<Evenement, { quoi: 'recharge' }>): Promise<void> {
@@ -209,14 +194,6 @@ async function manche(n: 1 | 2 | 3, double: boolean): Promise<Camp> {
   }
 }
 
-function record(gain: number): boolean {
-  try {
-    const avant = Number(localStorage.getItem('hub.chevrotine') ?? 0);
-    if (gain > avant) localStorage.setItem('hub.chevrotine', String(gain));
-    return gain > avant;
-  } catch { return false; }
-}
-
 async function partie(): Promise<void> {
   let magot = 0, double = false;
   for (;;) {
@@ -241,7 +218,7 @@ async function partie(): Promise<void> {
     const r = await demander(`${gain} dents en or.\nPars avec, ou remets tout en jeu.`, 'Double ou rien', 'Partir avec');
     await table.revenir();
     if (r === 1) {
-      const mieux = record(gain);
+      const mieux = record('hub.chevrotine', gain);
       await demander(`Tu repars avec ${gain} dents en or.${mieux ? '\nC’est ton record.' : ''}`, 'Rejouer');
       return;
     }
@@ -250,50 +227,10 @@ async function partie(): Promise<void> {
   }
 }
 
-// ---------- démarrage
-let avant = 0, temps = 0, tourne = false;
-function avancer(dt: number): void {
-  temps += dt;
-  table.animer(temps, dt);
-  regie.image(table.scene, temps, dt);
-  if (!ui.occupe) ui.placer();
-}
-function boucle(ms: number): void {
-  if (!tourne) return;
-  const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms;
-  avancer(dt);
-  if (regie.surveiller(dt)) regie.tailler(innerWidth, innerHeight);
-  requestAnimationFrame(boucle);
-}
-
-async function demarrer(): Promise<void> {
-  const charge = $('#charge'), entrer = $<HTMLButtonElement>('#entrer');
-  try { regie = new Regie(new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#vue'), antialias: false, powerPreference: 'high-performance' })); }
-  catch { charge.textContent = 'Ton navigateur n’arrive pas à afficher la 3D. Essaie avec Chrome, Firefox ou Safari à jour.'; return; }
-  ui = new Interface(regie); table = new Table(regie);
-  try {
-    await Promise.all([table.charger(Math.min(screen.width, screen.height) < 600, k => { charge.lastElementChild!.textContent = `${Math.round(k * 100)} %`; }), document.fonts.load('40px "Special Elite"').catch(() => [])]);
-  } catch (err) { console.error(err); charge.textContent = 'La table n’a pas pu se charger. Vérifie ta connexion et recharge la page.'; return; }
-  const [p, c] = table.plan.vues.assis;
-  regie.poser([0, p[1] - 0.5, p[2] + 0.25], c); regie.champ = CHAMP.assis;
-  regie.tailler(innerWidth, innerHeight);
-  addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); ui.placer(); });
-  const viser = (ev: PointerEvent) => regie.pointeur.set(ev.clientX / innerWidth * 2 - 1, 1 - ev.clientY / innerHeight * 2);
-  addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
-  addEventListener('keydown', ev => { if (ev.key === 'Escape') ui.echap(); });
-  e = nouvelleManche(1, false, alea); compter(); table.poserDents(e.viesMax);
-  regie.image(table.scene, 0, 0);
-  charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;
-  entrer.onclick = async () => {
-    entrer.onclick = null;
-    reveiller(); ambiance(0, 1);
-    $('#entree').classList.add('partie'); window.setTimeout(() => { $('#entree').hidden = true; }, 1300);
-    tourne = true; avant = performance.now(); requestAnimationFrame(boucle);
-    dire(`« Assieds-toi, ${moi === 'Toi' ? 'inconnu' : moi}. »`, 2600);
-    await regie.aller({ par: [p], vers: [c], duree: 1.8, marche: false }, CHAMP.assis);
-    for (;;) await partie();
-  };
-  if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { table, regie, avancer, arreter: () => { tourne = false; }, etat: () => e } });
-}
-
-void demarrer();
+void demarrer({
+  table: r => new Table(r), vue: 'assis', champ: CHAMP.assis,
+  pret: s => { ({ regie, ui, table } = s); e = nouvelleManche(1, false, alea); compter(); table.poserDents(e.viesMax); },
+  accueil: () => dire(`« Assieds-toi, ${moi === 'Toi' ? 'inconnu' : moi}. »`, 2600),
+  jouer: async () => { for (;;) await partie(); },
+  essai: () => e,
+});

@@ -182,8 +182,7 @@ function objetsCave(): void {
   const { table: t, portes, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
   poserObjets([
     ...JEUX.map((j, i): Objet => ({
-      nom: j.page ? 'Jouer' : 'Porte condamnée', ...porteDe(i), style: j.page ? 'dessus' : 'muet', survol: briller(`porteJeu${i}`),
-      action: () => { if (j.page) void scene(() => jouer(i)); else { son.frapper(); dire('Des planches. Un autre jeu arrivera ici.'); } },
+      nom: j.titre, ...porteDe(i), style: 'milieu', survol: k => { lieu.survol[`porteJeu${i}`] = k; }, action: () => void scene(() => jouer(i)),
     })),
     { nom: 'Copier le code', centre: [t[0] - 0.03, t[1] - 0.1, t[2] + 0.26], taille: [0.62, 0.2, 0.5], action: copier, survol: briller('tele') },
   ], { texte: 'Remonter dans la ruelle', action: () => void scene(remonter) });
@@ -213,9 +212,9 @@ async function remonter(): Promise<void> {
 }
 
 // ---------- les jeux, un par porte, de gauche à droite
-interface Jeu { page: string | null; titre: string; /** Dessiné en 1280 × 800 : à agrandir d'un bloc. */ fixe?: boolean }
+interface Jeu { page: string; titre: string; /** Dessiné en 1280 × 800 : à agrandir d'un bloc. */ fixe?: boolean }
 const JEUX: Jeu[] = [
-  { page: null, titre: 'La Saignée' },
+  { page: 'saignee.html', titre: 'La Saignée' },
   { page: 'roulette/index.html', titre: 'La roulette', fixe: true },
   { page: 'chevrotine.html', titre: 'Chevrotine' },
 ];
@@ -235,7 +234,7 @@ async function jouer(i: number): Promise<void> {
   await regie.fondu(1, 1);
   ouvert = JEUX[i]; cadre.title = ouvert.titre;
   table.hidden = false; cadrer();
-  await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = ouvert!.page!; });
+  await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = ouvert!.page; });
   tourne = false; pause(true); cadre.focus();
   $('#table button').onclick = () => void scene(quitterTable);
 }

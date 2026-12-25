@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Saignée</title>
+<meta name="claude:search" content="La Saignée : un duel aux cartes contre un croupier à tête de télé, sur une table d'opération. Il faut approcher 21 sans le dépasser, et celui qui perd la donne verse du sang dans son bocal. Des instruments de chirurgie changent la donne.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="vue" aria-hidden="true"></canvas>
+<div id="rouge"></div>
+<main id="jeu">
+  <h1 class="cache">La Saignée</h1>
+  <div id="objets"></div>
+  <p id="replique" role="status"></p>
+  <button id="retour" type="button" hidden></button>
+  <div id="choix" hidden><p></p><div></div></div>
+</main>
+<div id="entree">
+  <p id="charge">On nettoie la table… <span>0 %</span></p>
+  <button id="entrer" type="button" hidden>S’allonger</button>
+  <p class="petit" hidden>Approche-toi de 21 sans le dépasser. Il n’y a que onze cartes, de 1 à 11, une seule de chaque. La première de chacun reste cachée à l’autre. Le perdant donne son sang.</p>
+</div>
+<script type="module" src="/src/saignee/main.ts"></script>
+</body>
+</html>

@@ -151,5 +151,11 @@ export const son = {
   dent: jouer(() => { for (const r of [0, 0.13, 0.21]) note('triangle', 1700, 1500, 0.02, enveloppe(0.14, 0.001, 0.04, 0.5, r), r); }),
   acouphene: jouer(() => { note('sine', 3900, 3850, 3, enveloppe(0.05, 0.02, 3, 0)); }),
   rire: jouer(() => { for (let i = 0; i < 5; i++) note('sawtooth', 74 - i * 3, 52, 0.12, enveloppe(0.35, 0.02, 0.13, 0.9, i * 0.17), i * 0.17); }),
+  carte: jouer(() => { bruit(0.2).connect(filtre('bandpass', 2600 + Math.random() * 500, 0.8)).connect(enveloppe(0.4, 0.03, 0.07, 0.25)); bruit(0.1).connect(filtre('lowpass', 1100)).connect(enveloppe(0.35, 0.002, 0.04, 0.25, 0.12)); }),
+  metal: jouer(() => { for (const [f, g] of [[2380, 0.12], [3710, 0.07], [5240, 0.04]] as const) note('triangle', f, f * 0.995, 0.4, enveloppe(g, 0.001, 0.5, 0.8)); bruit(0.1).connect(filtre('highpass', 3000)).connect(enveloppe(0.2, 0.001, 0.03, 0.4)); }),
+  couler: jouer(() => {
+    bruit(1.6).connect(filtre('bandpass', 620, 2)).connect(enveloppe(0.4, 0.25, 1, 0.4));
+    for (let i = 0; i < 7; i++) { const r = i * 0.17 + Math.random() * 0.06, f = 240 + Math.random() * 160; note('sine', f, f * 1.9, 0.07, enveloppe(0.22, 0.01, 0.07, 0.4, r), r); }
+  }),
   tele: jouer(() => { bruit(0.7).connect(filtre('bandpass', 2600, 0.5)).connect(enveloppe(0.2, 0.01, 0.5, 0.2)); note('sine', 60, 5200, 0.12, enveloppe(0.03, 0.01, 0.3, 0.2)); }),
 };

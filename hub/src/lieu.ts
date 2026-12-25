@@ -14,7 +14,7 @@ export interface Plan {
 
 const RUE = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'digicode', 'armoire', 'levier'];
 const PASSAGE = ['porte', 'volet', 'escG', 'escD', 'escalier'];
-const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu0', 'porteJeu1', 'porteJeu2', 'planches', 'alcove'];
+const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu0', 'porteJeu1', 'porteJeu2', 'alcove'];
 const CUITS = [...RUE, ...PASSAGE, ...CAVE];
 const lampeDe = (n: string) => (RUE.includes(n) || n === 'porte' || n === 'volet' ? 'rue' : PASSAGE.includes(n) ? 'escalier' : 'cave');
 

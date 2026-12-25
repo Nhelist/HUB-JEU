@@ -207,7 +207,6 @@ for n, p in enumerate(PORTES):
     for z in (.45, 1.15, 1.75): bloc((p, YF - .002, ZC + z), (lp_ - .12, .025, .10), FER if n else BOIS, g)
     boule((p + .37, YF - .05, ZC + 1.0), .032, FER, g); tube((p + .37, YF, ZC + 1.0), (p + .37, YF - .05, ZC + 1.0), .013, FER, g, 10)
     bloc((p, YF - .05, ZC + 2.27), (.76, .03, .20), TOLE, Q); panneau((p, YF - .068, ZC + 2.27), .70, .165, ('p_saignee', 'p_roulette', 'p_chevrotine')[n] + '.png', Q, (math.pi / 2, (.03, -.02, .05)[n], 0))
-for i, (z, r) in enumerate(((.55, .16), (1.05, -.12), (1.55, .10))): bloc((PORTES[0], YF - .075, ZC + z), (1.22, .03, .15), BOIS, 'planches', (0, r, 0))
 V_ = 'alcove'
 for s in (-1, 1): bloc((PX + s * 1.0, YF + 1.3, ZC + 1.3), (.1, 2.4, 2.8), BETON, V_)
 bloc((PX, YF + 1.3, ZC - .05), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 1.3, ZC + 2.6), (2.1, 2.4, .1), BETON, V_); bloc((PX, YF + 2.45, ZC + 1.3), (2.1, .05, 2.8), BETON, V_)
@@ -233,7 +232,7 @@ VUES = {  # nom -> position, cible
 
 # taille en pixels de chaque image de lumière, et vue depuis laquelle on calcule les reflets ('rue' ou 'cave' par défaut)
 TAILLES = dict(rueG=(2048, 1208), rueD=(2048, 1208), rueF=(2048, 3277), rueS=(1024, 2780), rue=(3072, 3072), enseigne=(1024, 1024), porte=(2048, 2048), volet=(256, 256), digicode=(1536, 1536), armoire=(1536, 1536), levier=(256, 256),
-               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), portes=(1664, 1664), porteJeu0=(1024, 1024), porteJeu1=(1024, 1024), porteJeu2=(1024, 1024), planches=(768, 768), alcove=(768, 768))
+               escG=(1536, 1666), escD=(1536, 1666), escalier=(2048, 2048), caveE=(1536, 656), caveF=(2560, 1088), caveG=(1536, 712), caveD=(1536, 712), caveS=(2048, 1880), caveP=(640, 586), cave=(3072, 3072), tele=(1024, 1024), portes=(1664, 1664), porteJeu0=(1024, 1024), porteJeu1=(1024, 1024), porteJeu2=(1024, 1024), alcove=(768, 768))
 VUE = dict(digicode='digicode', armoire='armoire', levier='armoire', porte='porte', volet='porte', escG='escalier', escD='escalier', escalier='escalier', porteJeu1='fond', alcove='fond')
 for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith(('rue', 'ens')) else 'cave')
 PLAN = dict(porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), lampeRouge=LROUGE, tele=[list(r) for r in TV], table=TABLE, portes=PORTES, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)

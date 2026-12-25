@@ -6,7 +6,7 @@ import type { Regie } from './regie';
 /** Un objet du décor sur lequel on peut cliquer : une boîte (centre, taille) dans la scène. */
 export interface Objet {
   nom: string; centre: P3; taille: P3; action: () => void;
-  style?: 'dessus' | 'dedans' | 'muet'; etat?: () => boolean;
+  style?: 'dessus' | 'dedans' | 'milieu' | 'muet'; etat?: () => boolean;
   /** Appelé quand on passe dessus (1) ou qu'on le quitte (0). */
   survol?: (x: number) => void;
 }

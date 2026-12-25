@@ -105,9 +105,9 @@ for x, y in LAMPES: lumiere('vive', 'SPOT', (x, y, 1.35), 6.5, (.90, 1, .80), .0
 lumiere('vive', 'POINT', (0, .05, 1.28), 5, (.88, 1, .80), .10)
 lumiere('fond', 'AREA', (-1.15, YM + .9, .6), 24, (.38, 1, .45), .8, (.2, 0, .1)); lumiere('fond', 'AREA', (1.35, YM - .12, .3), 9, (1, .06, .025), .6, (1.0, 0, .3))
 lumiere('fond', 'AREA', (-.12, .05, .42), 1.4, (.62, .85, .50), .25, (-.045, .9, .58)); lumiere('fond', 'AREA', (.8, -1.3, 1.1), 1.4, (.55, .68, .60), .8, (.2, .2, 0)); lumiere('fond', 'AREA', (0, .6, 1.7), 4, (.55, .72, .52), 1.8, (0, 1.6, 0))
-VUES = {'assis': ((0, -1.32, .84), (0, .42, .23)), 'table': ((0, -.92, .74), (0, -.10, 0))}
+VUES = {'jeu': ((0, -1.25, .95), (0, 0, .30)), 'assis': ((0, -1.32, .84), (0, .42, .23)), 'table': ((0, -.92, .74), (0, -.10, 0))}
 TAILLES = dict(plateau=(2560, 1997), table=(1280, 1280), fondS=(2048, 1280), coteG=(1024, 804), coteD=(1024, 804), salle=(2560, 2560), **TAILLES_CROUPIER, **{n: (512, 512) for n in OB})
-VUE = {g: 'assis' for g in TAILLES}
+VUE = {g: 'jeu' for g in TAILLES}
 MOBILES = ['paupiere', 'mainD', 'mainG', *OB]
 PLAN = dict(slots=SLOTS, objets=OB, bocaux=BOCAUX, bocal=[RB, HB], paquet=PAQUET, lampe=LP, lampes=LAMPES, oeil=[*OEIL, ROEIL], compteur=[list(r) for r in CPT], ecran=[list(r) for r in ECH], vues=VUES)
 apres_export = peindre_oeil

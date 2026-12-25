@@ -17,6 +17,7 @@ main.occupe #objets, main.occupe #retour { visibility: hidden; }
 #objets span { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 6px); white-space: nowrap; color: var(--texte); text-shadow: 0 0 4px #000, 0 0 10px #000, 0 1px 14px #000; transition: color .15s; }
 #objets .dessus span { top: auto; bottom: 100%; transform: translate(-50%, -6px); }
 #objets .dedans span { top: auto; bottom: 14%; transform: translate(-50%, 0); }
+#objets .milieu span { top: 36%; transform: translate(-50%, 0); }
 #objets button:hover span, #objets button:focus-visible span { color: #fff3cf; }
 #objets .muet span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 

@@ -1,0 +1,88 @@
+// Ce que toutes les parties ont en commun : le démarrage, la boucle d'images, les questions et le record.
+import * as THREE from 'three';
+import { $, Interface } from './interface';
+import type { Plateau, PlanCommun } from './plateau';
+import { Regie } from './regie';
+import { ambiance, reveiller } from './son';
+
+/** Une question avec deux réponses au plus. */
+export function demander(texte: string, ...reponses: string[]): Promise<number> {
+  const choix = $('#choix'), zone = choix.querySelector('div')!;
+  choix.hidden = false;
+  choix.querySelector('p')!.textContent = texte;
+  return new Promise(ok => {
+    zone.replaceChildren(...reponses.map((r, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = r; b.onclick = () => { choix.hidden = true; ok(i); };
+      return b;
+    }));
+    zone.querySelector('button')!.focus({ preventScroll: true });
+  });
+}
+
+/** Garde le meilleur résultat dans le navigateur. Rend vrai si c'est un nouveau record. */
+export function record(cle: string, valeur: number): boolean {
+  try {
+    const avant = Number(localStorage.getItem(cle) ?? 0);
+    if (valeur > avant) localStorage.setItem(cle, String(valeur));
+    return valeur > avant;
+  } catch { return false; }
+}
+
+interface Jouable { charger(reduit: boolean, avance: (k: number) => void): Promise<void>; animer(t: number, dt: number): void }
+export interface Seance<T> { regie: Regie; ui: Interface; table: T }
+export interface Recit<T> {
+  table: (regie: Regie) => T; vue: string; champ: number;
+  /** Quand tout est chargé, avant le premier clic. */
+  pret: (s: Seance<T>) => void;
+  /** Quand le joueur s'assoit ; ne finit jamais. */
+  jouer: () => Promise<void>;
+  accueil: () => void; essai: () => object;
+}
+
+export async function demarrer<T extends Plateau<PlanCommun> & Jouable>(r: Recit<T>): Promise<void> {
+  const charge = $('#charge'), entrer = $<HTMLButtonElement>('#entrer');
+  let regie: Regie;
+  try { regie = new Regie(new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('#vue'), antialias: false, powerPreference: 'high-performance' })); }
+  catch { charge.textContent = 'Ton navigateur n’arrive pas à afficher la 3D. Essaie avec Chrome, Firefox ou Safari à jour.'; return; }
+  const ui = new Interface(regie), table = r.table(regie);
+  try {
+    await Promise.all([table.charger(Math.min(screen.width, screen.height) < 600, k => { charge.lastElementChild!.textContent = `${Math.round(k * 100)} %`; }), document.fonts.load('40px "Special Elite"').catch(() => [])]);
+  } catch (err) { console.error(err); charge.textContent = 'La table n’a pas pu se charger. Vérifie ta connexion et recharge la page.'; return; }
+
+  let avant = 0, temps = 0, tourne = false;
+  const avancer = (dt: number): void => {
+    temps += dt;
+    table.animer(temps, dt);
+    regie.image(table.scene, temps, dt);
+    if (!ui.occupe) ui.placer();
+  };
+  const boucle = (ms: number): void => {
+    if (!tourne) return;
+    const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms;
+    avancer(dt);
+    if (regie.surveiller(dt)) regie.tailler(innerWidth, innerHeight);
+    requestAnimationFrame(boucle);
+  };
+
+  const [p, c] = table.plan.vues[r.vue];
+  regie.poser([0, p[1] - 0.5, p[2] + 0.25], c); regie.champ = r.champ;
+  regie.tailler(innerWidth, innerHeight);
+  addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); ui.placer(); });
+  const viser = (ev: PointerEvent) => regie.pointeur.set(ev.clientX / innerWidth * 2 - 1, 1 - ev.clientY / innerHeight * 2);
+  addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
+  addEventListener('keydown', ev => { if (ev.key === 'Escape') ui.echap(); });
+  r.pret({ regie, ui, table });
+  regie.image(table.scene, 0, 0);
+  charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;
+  entrer.onclick = async () => {
+    entrer.onclick = null;
+    reveiller(); ambiance(0, 1);
+    $('#entree').classList.add('partie'); window.setTimeout(() => { $('#entree').hidden = true; }, 1300);
+    tourne = true; avant = performance.now(); requestAnimationFrame(boucle);
+    r.accueil();
+    await regie.aller({ par: [p], vers: [c], duree: 1.8, marche: false }, r.champ);
+    await r.jouer();
+  };
+  if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { table, regie, avancer, arreter: () => { tourne = false; }, etat: r.essai } });
+}
