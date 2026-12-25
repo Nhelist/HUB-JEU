@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { reglages } from './reglages';
 import { son } from './son';
-import { v, type P3 } from './lieu';
+import { v, type P3 } from './cuisson';
 
 export interface Trajet { par: P3[]; vers: P3[]; duree: number; marche?: boolean }
 

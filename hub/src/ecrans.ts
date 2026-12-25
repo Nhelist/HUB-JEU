@@ -56,5 +56,21 @@ export class Ecran {
     this.texture.needsUpdate = true;
   }
 
+  /** Les dents qui restent à chacun. */
+  vies(lignes: { nom: string; vies: number; max: number }[]): void {
+    this.effacer();
+    const { l, h } = this;
+    lignes.forEach(({ nom, vies, max }, i) => {
+      const y = h * (0.17 + i * 0.5);
+      this.ligne(nom, l * 0.08, y, h * 0.15, '#a9d68a', 'left', l * 0.84);
+      for (let k = 0; k < max; k++) {
+        this.c.shadowBlur = k < vies ? 14 : 0;
+        this.c.fillStyle = k < vies ? (vies === 1 ? '#e2573a' : '#d6f0b4') : '#20331a';
+        this.c.fillRect(l * (0.08 + k * 0.17), y + h * 0.12, l * 0.13, h * 0.16);
+      }
+    });
+    this.texture.needsUpdate = true;
+  }
+
   eteindre(): void { this.effacer(); }
 }

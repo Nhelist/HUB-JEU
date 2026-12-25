@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chevrotine</title>
+<meta name="claude:search" content="Chevrotine : un duel au fusil contre un croupier à tête de télé, à une table sale. Des cartouches vives et blanches, on tire sur lui ou sur soi, et des objets changent la donne. Jeu d'horreur proche de Buckshot Roulette.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="vue" aria-hidden="true"></canvas>
+<div id="rouge"></div>
+<main id="jeu">
+  <h1 class="cache">Chevrotine</h1>
+  <div id="objets"></div>
+  <p id="replique" role="status"></p>
+  <button id="retour" type="button" hidden></button>
+  <div id="choix" hidden><p></p><div></div></div>
+</main>
+<div id="entree">
+  <p id="charge">On charge le fusil… <span>0 %</span></p>
+  <button id="entrer" type="button" hidden>S’asseoir</button>
+  <p class="petit" hidden>Le fusil contient des cartouches rouges, qui tuent, et des grises, à blanc. Retiens leur nombre : l’ordre est caché. Si tu te tires dessus à blanc, tu rejoues.</p>
+</div>
+<script type="module" src="/src/chevrotine/main.ts"></script>
+</body>
+</html>

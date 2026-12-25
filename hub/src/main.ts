@@ -1,78 +1,24 @@
 import * as THREE from 'three';
-import { Lieu, v, type P3 } from './lieu';
+import { v, type P3 } from './cuisson';
+import { $, Interface, type Objet } from './interface';
+import { Lieu } from './lieu';
 import { Regie } from './regie';
 import { basculer, garderNom, nomGarde, reglages, type Cle } from './reglages';
 import { creerRoom, rejoindreRoom, type Room } from './room';
 import { ambiance, pause, reveiller, son, volume } from './son';
 
-const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
-const jeu = $('#jeu'), zoneObjets = $('#objets'), replique = $('#replique'), question = $<HTMLFormElement>('#question'), champNom = $<HTMLInputElement>('#nom');
-const retour = $<HTMLButtonElement>('#retour'), table = $('#table'), cadre = $<HTMLIFrameElement>('#table iframe'), entree = $('#entree');
+const question = $<HTMLFormElement>('#question'), champNom = $<HTMLInputElement>('#nom'), table = $('#table'), cadre = $<HTMLIFrameElement>('#table iframe'), entree = $('#entree');
 
 const lieu = new Lieu();
 let regie: Regie;
+let ui: Interface;
 let room: Room | null = null;
 let moi = nomGarde();
 
-// ---------- textes et zones cliquables
-let minuteur = 0;
-function dire(texte: string, duree = 4200): void {
-  clearTimeout(minuteur);
-  replique.textContent = texte;
-  replique.classList.toggle('visible', texte !== '');
-  if (texte && duree) minuteur = window.setTimeout(() => replique.classList.remove('visible'), duree);
-}
-
-/** Un objet du décor sur lequel on peut cliquer : une boîte (centre, taille) dans la scène. */
-interface Objet { nom: string; centre: P3; taille: P3; action: () => void; style?: 'dessus' | 'dedans' | 'muet'; brille?: string; etat?: () => boolean }
-let poses: { o: Objet; b: HTMLButtonElement }[] = [];
-
-function poserObjets(liste: Objet[], quitter?: { texte: string; action: () => void }): void {
-  for (const nom of Object.keys(lieu.survol)) lieu.survol[nom] = 0;
-  zoneObjets.replaceChildren();
-  poses = liste.map(o => {
-    const b = document.createElement('button'), s = document.createElement('span');
-    b.type = 'button'; b.className = o.style ?? ''; s.textContent = o.nom; b.append(s);
-    if (o.etat) b.setAttribute('aria-pressed', String(o.etat()));
-    b.onclick = () => { o.action(); if (o.etat) b.setAttribute('aria-pressed', String(o.etat())); };
-    if (o.brille) {
-      const allumer = (x: number) => () => { lieu.survol[o.brille!] = x; };
-      b.onpointerenter = b.onfocus = allumer(1); b.onpointerleave = b.onblur = allumer(0);
-    }
-    zoneObjets.append(b);
-    return { o, b };
-  });
-  retour.hidden = !quitter;
-  if (quitter) { retour.textContent = quitter.texte; retour.onclick = quitter.action; }
-  placerObjets();
-}
-
-const coin = new THREE.Vector3();
-function placerObjets(): void {
-  const l = innerWidth, h = innerHeight;
-  for (const { o, b } of poses) {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, devant = true;
-    for (let i = 0; i < 8; i++) {
-      const s = (k: number) => o.centre[k] + o.taille[k] * ((i >> k) & 1 ? 0.5 : -0.5);
-      coin.copy(v(s(0), s(1), s(2))).project(regie.camera);
-      if (coin.z > 1) devant = false;
-      const x = (coin.x + 1) / 2 * l, y = (1 - coin.y) / 2 * h;
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-    }
-    b.style.visibility = devant ? '' : 'hidden';
-    if (!devant) continue;
-    b.style.transform = `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px)`;
-    b.style.width = `${(x1 - x0).toFixed(1)}px`; b.style.height = `${(y1 - y0).toFixed(1)}px`;
-  }
-}
-
-/** Joue une scène : tant qu'elle dure, on ne peut rien cliquer. */
-let occupe = false;
-async function scene(f: () => Promise<void>): Promise<void> {
-  if (occupe) return;
-  occupe = true; jeu.classList.add('occupe');
-  try { await f(); } finally { occupe = false; jeu.classList.remove('occupe'); placerObjets(); }
-}
+const dire = (texte: string, duree?: number) => ui.dire(texte, duree);
+const poserObjets = (liste: Objet[], quitter?: { texte: string; action: () => void }) => ui.poser(liste, quitter);
+const scene = (f: () => Promise<void>) => ui.scene(f);
+const briller = (nom: string) => (x: number) => { lieu.survol[nom] = x; };
 
 // ---------- la ruelle
 const vue = (nom: string): { par: P3[]; vers: P3[] } => { const [p, c] = lieu.plan.vues[nom]; return { par: [p], vers: [c] }; };
@@ -80,9 +26,9 @@ const vue = (nom: string): { par: P3[]; vers: P3[] } => { const [p, c] = lieu.pl
 function objetsRue(): void {
   const [px, pl, ph] = lieu.plan.porte, [dx, dz] = lieu.plan.digicode, [ax, az] = lieu.plan.armoire;
   poserObjets([
-    { nom: 'Réglages', centre: [ax, -0.1, az], taille: [0.62, 0.2, 0.66], action: () => void scene(allerReglages), brille: 'armoire', style: 'dessus' },
-    { nom: 'Ouvrir une room', centre: [px, 0, ph / 2], taille: [pl, 0.05, ph], action: () => void scene(allerPorte), brille: 'porte', style: 'dedans' },
-    { nom: 'Rejoindre', centre: [dx, -0.1, dz + 0.04], taille: [0.4, 0.2, 0.72], action: () => void scene(allerDigicode), brille: 'digicode', style: 'dessus' },
+    { nom: 'Réglages', centre: [ax, -0.1, az], taille: [0.62, 0.2, 0.66], action: () => void scene(allerReglages), survol: briller('armoire'), style: 'dessus' },
+    { nom: 'Ouvrir une room', centre: [px, 0, ph / 2], taille: [pl, 0.05, ph], action: () => void scene(allerPorte), survol: briller('porte'), style: 'dedans' },
+    { nom: 'Rejoindre', centre: [dx, -0.1, dz + 0.04], taille: [0.4, 0.2, 0.72], action: () => void scene(allerDigicode), survol: briller('digicode'), style: 'dessus' },
   ]);
 }
 
@@ -130,7 +76,7 @@ async function allerDigicode(): Promise<void> {
   lieu.afficheur.chiffres(code);
   await regie.aller({ ...vue('digicode'), duree: 3.4 }, 26);
   const taper = (t: string): void => {
-    if (occupe) return;
+    if (ui.occupe) return;
     if (t === 'C') { code = ''; son.touche(); }
     else if (t === 'OK') {
       if (code.length < 4) { son.refus(); dire('Quatre chiffres. Ton ami te les a donnés.'); return; }
@@ -235,10 +181,11 @@ async function arriver(): Promise<void> {
 function objetsCave(): void {
   const { table: t, portes, cave } = lieu.plan, porteDe = (i: number): Pick<Objet, 'centre' | 'taille'> => ({ centre: [portes[i], cave.yf - 0.05, cave.zc + 1.2], taille: [0.98, 0.1, 2.4] });
   poserObjets([
-    { nom: 'Porte condamnée', ...porteDe(0), style: 'muet', action: () => { son.frapper(); dire('Des planches. Un autre jeu arrivera ici.'); } },
-    { nom: 'Porte enchaînée', ...porteDe(2), style: 'muet', action: () => { son.frapper(); dire('Quelque chose a frappé en retour. Pas encore.'); } },
-    { nom: 'Jouer', ...porteDe(1), style: 'dessus', brille: 'porteJeu', action: () => void scene(jouer) },
-    { nom: 'Copier le code', centre: [t[0] - 0.03, t[1] - 0.1, t[2] + 0.26], taille: [0.62, 0.2, 0.5], action: copier, brille: 'tele' },
+    ...JEUX.map((j, i): Objet => ({
+      nom: j.page ? 'Jouer' : 'Porte condamnée', ...porteDe(i), style: j.page ? 'dessus' : 'muet', survol: briller(`porteJeu${i}`),
+      action: () => { if (j.page) void scene(() => jouer(i)); else { son.frapper(); dire('Des planches. Un autre jeu arrivera ici.'); } },
+    })),
+    { nom: 'Copier le code', centre: [t[0] - 0.03, t[1] - 0.1, t[2] + 0.26], taille: [0.62, 0.2, 0.5], action: copier, survol: briller('tele') },
   ], { texte: 'Remonter dans la ruelle', action: () => void scene(remonter) });
 }
 
@@ -265,35 +212,48 @@ async function remonter(): Promise<void> {
   await regie.fondu(0, 1);
 }
 
-// ---------- la table de roulette
-async function jouer(): Promise<void> {
-  const { portes: [, x], cave: { yf, yc, zc } } = lieu.plan, z = zc + 1.6;
+// ---------- les jeux, un par porte, de gauche à droite
+interface Jeu { page: string | null; titre: string; /** Dessiné en 1280 × 800 : à agrandir d'un bloc. */ fixe?: boolean }
+const JEUX: Jeu[] = [
+  { page: null, titre: 'La Saignée' },
+  { page: 'roulette/index.html', titre: 'La roulette', fixe: true },
+  { page: 'chevrotine.html', titre: 'Chevrotine' },
+];
+let ouvert: Jeu | null = null;
+
+async function jouer(i: number): Promise<void> {
+  const { portes, cave: { yf, yc, zc } } = lieu.plan, x = portes[i], z = zc + 1.6, milieu = portes[1], cote = i === 0 ? -1 : 1;
   poserObjets([]); dire('');
-  await regie.aller({ par: [[x + 1.35, yc + 1.0, z], [x + 1.95, yc + 2.5, z], [x + 1.2, yf - 1.7, z], [x + 0.08, yf - 1.35, z]], vers: [[x + 1.2, yf, z - 0.4], [x + 0.6, yf, z - 0.3], [x, yf, z - 0.3], [x, yf + 1, z - 0.25]], duree: 5.4 }, 44);
+  await regie.aller({
+    par: [[milieu + cote * 1.35, yc + 1.0, z], [milieu + cote * 1.95, yc + 2.5, z], [x + (i === 1 ? 1.2 : 0), yf - 1.8, z], [x + 0.08, yf - 1.35, z]],
+    vers: [[x + (i === 1 ? 1.2 : 0), yf, z - 0.4], [x, yf, z - 0.3], [x, yf, z - 0.3], [x, yf + 1, z - 0.25]], duree: 5.4,
+  }, 44);
   son.grincer();
-  await regie.animer(1.7, k => { lieu.porteJeu.rotation.y = 1.45 * (1 - (1 - k) ** 2); });
+  await regie.animer(1.7, k => { lieu.portesJeu[i].rotation.y = 1.45 * (1 - (1 - k) ** 2); });
   void regie.aller({ par: [[x, yf + 0.5, z]], vers: [[x + 0.05, yf + 2, z - 0.1]], duree: 2.2 }, 44);
   await regie.attendre(1);
   await regie.fondu(1, 1);
-  await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = 'roulette/index.html'; });
-  cadrer(); table.hidden = false; tourne = false; pause(true);
+  ouvert = JEUX[i]; cadre.title = ouvert.titre;
+  table.hidden = false; cadrer();
+  await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = ouvert!.page!; });
+  tourne = false; pause(true); cadre.focus();
   $('#table button').onclick = () => void scene(quitterTable);
 }
 
 async function quitterTable(): Promise<void> {
-  cadre.src = 'about:blank'; table.hidden = true;
-  pause(false); relancer();
-  lieu.porteJeu.rotation.y = 0; son.claquer();
+  cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null;
+  pause(false); volume(reglages.son); relancer();
+  for (const p of lieu.portesJeu) p.rotation.y = 0;
+  son.claquer();
   const [p, c] = lieu.plan.vues['cave'];
   regie.poser(p, c);
   objetsCave();
   await regie.fondu(0, 0.9);
 }
 
-/** La table est dessinée en 1280 × 800 : on l'agrandit ou on la réduit pour qu'elle tienne dans la fenêtre. */
 function cadrer(): void {
-  const e = Math.min(innerWidth / 1280, innerHeight / 800);
-  cadre.style.transform = `scale(${e}) translate(-50%, -50%)`;
+  cadre.classList.toggle('fixe', ouvert?.fixe ?? false);
+  cadre.style.transform = ouvert?.fixe ? `scale(${Math.min(innerWidth / 1280, innerHeight / 800)}) translate(-50%, -50%)` : '';
 }
 
 // ---------- la silhouette à la fenêtre s'en va dès qu'on la regarde
@@ -318,7 +278,7 @@ function avancer(dt: number): void {
   lieu.regarder(regie.pointeur.x - JUDAS.x, regie.pointeur.y - JUDAS.y);
   lieu.animer(temps, dt, -regie.position.z);
   regie.image(lieu.scene, temps, dt);
-  if (!occupe) placerObjets();
+  if (!ui.occupe) ui.placer();
   surveillerFenetre(dt);
 }
 function boucle(ms: number): void {
@@ -338,6 +298,7 @@ async function demarrer(): Promise<void> {
     charge.textContent = 'Ton navigateur n’arrive pas à afficher la 3D. Essaie avec Chrome, Firefox ou Safari à jour.';
     return;
   }
+  ui = new Interface(regie);
   const petit = Math.min(screen.width, screen.height) < 600;
   try {
     await Promise.all([lieu.charger(petit, k => { charge.lastElementChild!.textContent = `${Math.round(k * 100)} %`; }), document.fonts.load('40px "Special Elite"').catch(() => [])]);
@@ -350,10 +311,10 @@ async function demarrer(): Promise<void> {
   lieu.afficheur.chiffres('');
   regie.poser([0.05, -8.7, 1.62], [0.12, 0, 1.7]); regie.champ = 34;
   regie.tailler(innerWidth, innerHeight);
-  addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); cadrer(); placerObjets(); });
+  addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); cadrer(); ui.placer(); });
   const viser = (e: PointerEvent) => regie.pointeur.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !occupe && !retour.hidden) retour.click(); else clavier?.(e); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') ui.echap(); else clavier?.(e); });
 
   regie.image(lieu.scene, 0, 0);
   charge.hidden = true; entrer.hidden = false; $('#entree .petit').hidden = false;

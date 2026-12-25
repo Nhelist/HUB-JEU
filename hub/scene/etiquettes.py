@@ -42,3 +42,33 @@ ecrit('paquet', 'GOUDRON\n20', 256, 384, 44, 'saira-stencil-one', (168, 150, 108
 ecrit('canette', 'BIDON', 512, 256, 120, 'saira-stencil-one', (92, 74, 30), (206, 190, 140), 81, .5)
 ecrit('flacon', 'périmé', 384, 192, 78, fond=(180, 168, 130), encre=(110, 16, 10), graine=82)
 ecrit('inv', '+ / -', 256, 128, 74, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 83, .4)
+# saignée : poids de la balance, bocaux, cartes
+ecrit('poids17', '17', 192, 192, 104, 'saira-stencil-one', (40, 38, 32), (190, 172, 118), 90, .4)
+ecrit('poids24', '24', 192, 192, 104, 'saira-stencil-one', (40, 38, 32), (190, 172, 118), 91, .4)
+ecrit('bocal0', 'toi', 256, 128, 66, graine=92)
+ecrit('bocal1', 'lui', 256, 128, 72, graine=93)
+
+
+def cartes(dossier):
+    """Onze faces et un dos sur une seule planche : 4 × 3 cartes de 256 × 368."""
+    l, h = 256, 368; planche = Image.new('RGB', (l * 4, h * 3)); rs = ImageFont.truetype(P + 'rock-salt.ttf', 120); pt = ImageFont.truetype(P + 'saira-stencil-one.ttf', 46)
+    for n in range(12):
+        im = Image.new('RGB', (l, h), (176, 160, 116) if n else (52, 12, 8)); d = ImageDraw.Draw(im); r = np.random.default_rng(100 + n); g = fbm(h, 200 + n)[:h, :l, None]
+        if n:
+            encre = (96, 12, 7)
+            d.text((l / 2, 118), str(n), font=rs, fill=(22, 13, 8), anchor='mm', stroke_width=4, stroke_fill=(22, 13, 8)); d.text((30, 34), str(n), font=pt, fill=encre, anchor='mm'); d.text((l - 30, h - 34), str(n), font=pt, fill=encre, anchor='mm')
+            for k in range(n):                               # autant d'entailles que la valeur, barrées par cinq
+                q, m = divmod(k, 5); x0 = l / 2 + (q - (n - 1) // 5 / 2) * 74; y0 = 258
+                if m < 4: x = x0 + (m - 1.5) * 13; d.line([x + r.uniform(-3, 3), y0 - 34, x + r.uniform(-3, 3), y0 + 34], fill=encre, width=6)
+                else: d.line([x0 - 32, y0 + 22, x0 + 32, y0 - 22], fill=encre, width=6)
+        else:
+            for k in range(-h, l + h, 26): d.line([k, 0, k + h, h], fill=(30, 6, 4), width=5); d.line([k, h, k + h, 0], fill=(30, 6, 4), width=5)
+            d.ellipse([l / 2 - 62, h / 2 - 40, l / 2 + 62, h / 2 + 40], fill=(168, 150, 108)); d.ellipse([l / 2 - 30, h / 2 - 30, l / 2 + 30, h / 2 + 30], fill=(70, 78, 34)); d.ellipse([l / 2 - 12, h / 2 - 12, l / 2 + 12, h / 2 + 12], fill=(8, 6, 4))
+        a = np.asarray(im.filter(ImageFilter.GaussianBlur(.8)), np.float32) / 255 * (.40 + .85 * g); s = np.clip((fbm(h, 300 + n)[:h, :l, None] - .70) * 9, 0, .8); a = a * (1 - s) + np.array([.20, .02, .01]) * s
+        y, x = np.mgrid[0:h, 0:l]; b = np.minimum(np.minimum(x, l - 1 - x), np.minimum(y, h - 1 - y))[..., None]; a *= np.clip(.30 + b / 16 + g * .3, 0, 1)
+        planche.paste(Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8')), (n % 4 * l, n // 4 * h))
+    planche.save(dossier, quality=88)
+
+
+os.makedirs(D + '../public/saignee', exist_ok=True)
+cartes(D + '../public/saignee/cartes.webp')

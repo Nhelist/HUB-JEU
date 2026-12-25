@@ -7,12 +7,14 @@
     "roulette": "node outils/copier-roulette.mjs",
     "dev": "npm run roulette && vite",
     "verif": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test src/*/*.test.ts",
     "build": "npm run roulette && tsc --noEmit && vite build"
   },
   "dependencies": {
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"

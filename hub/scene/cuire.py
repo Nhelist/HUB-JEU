@@ -40,7 +40,7 @@ if sys.argv[2] == 'geo':
         for a in list(o.data.color_attributes): o.data.color_attributes.remove(a)
     bpy.ops.export_scene.gltf(filepath=PUB + SC + '.glb', use_selection=True, export_materials='NONE', export_normals=False, export_animations=False, export_yup=True)
     json.dump(PLAN, open(PUB + SC + '.json', 'w'))
-    if hasattr(m, 'apres_export'): m.apres_export(PUB)
+    if 'apres_export' in globals(): apres_export(PUB)
     sys.exit()
 
 bpy.ops.wm.open_mainfile(filepath=OUT + SC + '.blend'); S = bpy.context.scene; C = S.cycles

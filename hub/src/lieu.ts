@@ -1,41 +1,30 @@
 // Le décor : charge les formes et les images de lumière calculées dans Blender, puis anime ce qui bouge.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { chargerDecor, image, LUMIERE, parMatrice, tache, v, vaciller, verre, type P3 } from './cuisson';
 import { Ecran } from './ecrans';
-
-export type P3 = [number, number, number];
-/** Repère de la scène (z vers le haut) vers celui de three.js (y vers le haut). */
-export const v = (x: number, y: number, z: number) => new THREE.Vector3(x, z, -y);
 
 export interface Plan {
   porte: number[]; touches: [number, number][]; digicode: [number, number]; leviers: [number, number][]; armoire: [number, number];
-  lampe: P3; ampoule: P3; lampeCave: P3; lampeRouge: P3; tele: number[][]; table: P3; portes: P3;
+  lampe: P3; ampoule: P3; lampeCave: P3; lampeRouge: P3[]; tele: number[][]; table: P3; portes: P3;
   cave: { yc: number; yf: number; zc: number; xg: number; xd: number }; escalier: { y1: number; yb: number; n: number; h: number; g: number };
   fenetre: [number, number]; rl: number; lr: number; vues: Record<string, [P3, P3]>;
 }
 
 const RUE = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'digicode', 'armoire', 'levier'];
 const PASSAGE = ['porte', 'volet', 'escG', 'escD', 'escalier'];
-const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu', 'alcove'];
+const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'portes', 'porteJeu0', 'porteJeu1', 'porteJeu2', 'planches', 'alcove'];
 const CUITS = [...RUE, ...PASSAGE, ...CAVE];
 const lampeDe = (n: string) => (RUE.includes(n) || n === 'porte' || n === 'volet' ? 'rue' : PASSAGE.includes(n) ? 'escalier' : 'cave');
-
-const SOMMETS = /* glsl */ `
-varying vec2 vUv; varying vec3 vPos;
-void main() { vUv = uv; vec4 p = modelMatrix * vec4(position, 1.0); vPos = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`;
-// « carte » : lumière totale (codée pour garder le détail des noirs). « part » : ce qui vient des ampoules, donc ce qui vacille.
-const LUMIERE = /* glsl */ `
-uniform sampler2D carte, part; uniform float vive, fond, gain;
-vec3 lumiere(vec2 u) { vec3 c = pow(texture2D(carte, u).rgb, vec3(3.2)); vec3 s = texture2D(part, u).rgb; return c * (s * vive + (1.0 - s) * fond) * gain; }`;
 
 export class Lieu {
   readonly scene = new THREE.Scene();
   readonly tele = new Ecran(640, 512);
   readonly afficheur = new Ecran(320, 112);
   readonly porte = new THREE.Group();
-  readonly porteJeu = new THREE.Group();
+  /** Une porte par jeu, de gauche à droite. */
+  readonly portesJeu = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
   readonly leviers: THREE.Object3D[] = [];
   /** Intensité voulue des ampoules, avant vacillement. */
   readonly courant = { rue: 1, escalier: 1, cave: 1 };
@@ -45,8 +34,8 @@ export class Lieu {
   teleAllumee = 0;
   plan!: Plan;
 
-  private readonly mats: Record<string, THREE.ShaderMaterial> = {};
-  private readonly objets: Record<string, THREE.Mesh> = {};
+  private mats: Record<string, THREE.ShaderMaterial> = {};
+  private objets: Record<string, THREE.Mesh> = {};
   private readonly zoneRue = new THREE.Group();
   private readonly zoneCave = new THREE.Group();
   private readonly halos: { m: THREE.SpriteMaterial; b: THREE.MeshBasicMaterial | null; q: keyof Lieu['courant'] | null; f: number }[] = [];
@@ -61,55 +50,26 @@ export class Lieu {
   private clin = 2;
 
   async charger(reduit: boolean, avance: (part: number) => void): Promise<void> {
-    const total = CUITS.length * 2 + 3;
-    let faits = 0;
-    const suivre = async <T>(p: Promise<T>): Promise<T> => { const r = await p; avance(++faits / total); return r; };
-    const image = async (nom: string, retourner = false, echelle = 1): Promise<THREE.Texture> => {
-      const rep = await fetch(nom);
-      if (!rep.ok) throw new Error(`image introuvable : ${nom}`);
-      const options: ImageBitmapOptions = { imageOrientation: retourner ? 'flipY' : 'none', colorSpaceConversion: 'none' };
-      let bmp = await createImageBitmap(await rep.blob(), options);
-      if (echelle < 1) {
-        const petit = await createImageBitmap(bmp, { resizeWidth: Math.round(bmp.width * echelle), resizeHeight: Math.round(bmp.height * echelle), resizeQuality: 'medium' });
-        bmp.close(); bmp = petit;
-      }
-      const t = new THREE.Texture(bmp);
-      t.flipY = false; t.anisotropy = 4; t.needsUpdate = true;
-      return t;
-    };
-
-    const [plan, gltf, flaques] = await Promise.all([
-      suivre(fetch('lieu/lieu.json').then(r => r.json() as Promise<Plan>)),
-      suivre(new GLTFLoader().loadAsync('lieu/lieu.glb')),
-      suivre(image('lieu/flaques.webp', true)),
-      ...CUITS.map(async nom => {
-        const sol = nom === 'rueS';
-        const [carte, part] = await Promise.all([suivre(image(`lieu/${nom}.webp`, sol, reduit ? 0.5 : 1)), suivre(image(`lieu/${nom}_v.webp`, sol))]);
-        this.mats[nom] = new THREE.ShaderMaterial({
-          uniforms: { carte: { value: carte }, part: { value: part }, vive: { value: 1 }, fond: { value: 1 }, gain: { value: CAVE.includes(nom) ? 1.9 : 1.25 } },
-          vertexShader: SOMMETS,
-          fragmentShader: `varying vec2 vUv; varying vec3 vPos; ${LUMIERE} void main() { gl_FragColor = vec4(lumiere(vUv), 1.0); }`,
-        });
-      }),
+    const [decor, flaques] = await Promise.all([
+      chargerDecor<Plan>('lieu', CUITS, { reduit, avance, retournes: ['rueS'], gain: g => (CAVE.includes(g) ? 1.9 : 1.25) }),
+      image('lieu/flaques.webp', true),
     ]);
-    this.plan = plan;
-    gltf.scene.traverse(o => { if (o instanceof THREE.Mesh) this.objets[o.name] = o; });
-    for (const nom of CUITS) if (nom !== 'rueS') this.objets[nom].material = this.mats[nom];
+    this.plan = decor.plan; this.objets = decor.objets; this.mats = decor.mats;
     this.scene.background = new THREE.Color(0x010202);
     this.scene.add(this.zoneRue, this.zoneCave);
     for (const nom of RUE) if (nom !== 'rueS' && nom !== 'levier') this.zoneRue.add(this.objets[nom]);
     for (const nom of ['escG', 'escD', 'escalier']) this.scene.add(this.objets[nom]);
-    for (const nom of CAVE) if (nom !== 'porteJeu') this.zoneCave.add(this.objets[nom]);
+    for (const nom of CAVE) if (!nom.startsWith('porteJeu')) this.zoneCave.add(this.objets[nom]);
 
     this.poserPortes();
     this.poserSol(flaques);
-    await this.poserOeil(image);
+    await this.poserOeil();
     this.poserEcrans();
     this.poserLampes();
     this.poserSilhouettes();
     this.poserPluie();
-    for (const [x] of plan.leviers) {
-      const l = this.objets['levier'].clone(); l.position.x = x - plan.leviers[0][0];
+    for (const [x] of this.plan.leviers) {
+      const l = this.objets['levier'].clone(); l.position.x = x - this.plan.leviers[0][0];
       this.leviers.push(l); this.zoneRue.add(l);
     }
   }
@@ -125,8 +85,13 @@ export class Lieu {
     this.voletObjet = this.objets['volet'];
     this.charniere(this.porte, v(px - pl / 2, 0.05, 0), this.objets['porte'], this.voletObjet);
     this.scene.add(this.porte);
-    this.charniere(this.porteJeu, v(portes[1] - 0.47, cave.yf + 0.03, 0), this.objets['porteJeu']);
-    this.zoneCave.add(this.porteJeu);
+    this.portesJeu.forEach((g, i) => {
+      this.charniere(g, v(portes[i] - 0.47, cave.yf + 0.03, 0), this.objets[`porteJeu${i}`]);
+      this.zoneCave.add(g);
+      if (i === 1) return;                                   // derrière les portes de côté : le noir
+      const noir = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2), new THREE.MeshBasicMaterial({ color: 0x050101 }));
+      noir.position.copy(v(portes[i], cave.yf + 1.1, cave.zc + 1.05)); noir.scale.setScalar(2); this.zoneCave.add(noir);
+    });
   }
 
   private poserSol(flaques: THREE.Texture): void {
@@ -163,7 +128,7 @@ export class Lieu {
     this.objets['rueS'].removeFromParent();
   }
 
-  private async poserOeil(image: (n: string) => Promise<THREE.Texture>): Promise<void> {
+  private async poserOeil(): Promise<void> {
     const [px, , , jz] = this.plan.porte, t = await image('images/oeil.webp');
     t.colorSpace = THREE.SRGBColorSpace;
     t.repeat.set(1 / 14, -1); t.offset.set(0, 1);
@@ -181,32 +146,15 @@ export class Lieu {
 
     const g = new THREE.PlaneGeometry(1, 1, 16, 12), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {   // verre bombé, posé dans l'ouverture de la télé
-      const a = p.getX(i) * 2, b = p.getY(i) * 2, l = [-0.09 + a * 0.465, 1.68 - 0.09 * (1 - 0.5 * (a * a + b * b)), 1.33 + b * 0.375, 1];
-      const w = tele.map(r => r.reduce((s, x, k) => s + x * l[k], 0)), q = v(w[0], w[1], w[2]);
+      const a = p.getX(i) * 2, b = p.getY(i) * 2, q = parMatrice(tele, -0.09 + a * 0.465, 1.68 - 0.09 * (1 - 0.5 * (a * a + b * b)), 1.33 + b * 0.375);
       p.setXYZ(i, q.x, q.y, q.z);
     }
-    this.verre = new THREE.ShaderMaterial({
-      uniforms: { image: { value: this.tele.texture }, temps: this.temps, marche: { value: 0 } },
-      vertexShader: SOMMETS,
-      fragmentShader: /* glsl */ `uniform sampler2D image; uniform float temps, marche; varying vec2 vUv;
-        float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-        void main() {
-          vec2 u = vUv; float saut = step(0.985, h(vec2(floor(temps * 9.0), 1.0))); u.x += saut * 0.02 * sin(u.y * 40.0 + temps * 60.0);
-          vec3 c = texture2D(image, u).rgb * (0.82 + 0.18 * sin(u.y * 512.0 * 1.57)) * 1.25;
-          c += vec3(0.003, 0.009, 0.003) * (0.6 + 0.8 * h(floor(vUv * vec2(160.0, 128.0)) + floor(temps * 14.0)));
-          c *= 1.0 + 0.25 * smoothstep(0.08, 0.0, abs(fract(temps * 0.13) - vUv.y));
-          float bord = smoothstep(0.0, 0.09, vUv.x) * smoothstep(1.0, 0.91, vUv.x) * smoothstep(0.0, 0.11, vUv.y) * smoothstep(1.0, 0.89, vUv.y);
-          gl_FragColor = vec4(mix(vec3(0.004, 0.007, 0.004), c * bord, marche), 1.0); }`,
-    });
+    this.verre = verre(this.tele.texture, this.temps);
     this.zoneCave.add(new THREE.Mesh(g, this.verre));
   }
 
   private poserLampes(): void {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const x = c.getContext('2d')!, d = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-    d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(0.12, 'rgba(255,255,255,.42)'); d.addColorStop(0.4, 'rgba(255,255,255,.1)'); d.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = d; x.fillRect(0, 0, 128, 128);
-    const map = new THREE.CanvasTexture(c);
+    const map = tache();
     const ajouter = (p: THREE.Vector3, couleur: number, taille: number, q: keyof Lieu['courant'] | null, f: number, zone: THREE.Object3D, rayon = 0.035) => {
       const m = new THREE.SpriteMaterial({ map, color: couleur, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
       const s = new THREE.Sprite(m); s.position.copy(p); s.scale.setScalar(taille); zone.add(s);
@@ -222,7 +170,7 @@ export class Lieu {
     ajouter(v(porte[0], -0.5, 3.22), 0xff2a12, 3.4, null, 0.32, this.zoneRue, 0);
     ajouter(v(ampoule[0], ampoule[1], ampoule[2]), 0xffc67c, 1.2, 'escalier', 0.75, this.scene, 0.03);
     ajouter(v(lampeCave[0], lampeCave[1], lampeCave[2]), 0xffd08a, 1.3, 'cave', 0.75, this.zoneCave);
-    ajouter(v(lampeRouge[0], lampeRouge[1], lampeRouge[2]), 0xff2410, 0.9, null, 0.7, this.zoneCave, 0.03);
+    for (const l of lampeRouge) ajouter(v(...l), 0xff2410, 0.8, null, 0.6, this.zoneCave, 0.03);
     // cône de lumière sale sous la lampe de la ruelle
     const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 1.25, 2.4, 40, 1, true), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { f: { value: 1 } },
@@ -279,11 +227,7 @@ export class Lieu {
 
   animer(t: number, dt: number, oeilZ: number): void {
     this.temps.value = t;
-    const vac = (g: number, rare: number) => {
-      const n = Math.sin(t * 13.1 + g) * Math.sin(t * 7.7 + g * 2.1) * 0.035, k = Math.sin(t * 0.61 + g) + Math.sin(t * 1.37 + g * 3.3) + Math.sin(t * 2.9 + g * 0.7);
-      return 1 + n - (k > rare ? 0.75 * (Math.sin(t * 47 + g) > -0.2 ? 1 : 0) : 0);
-    };
-    const l = { rue: this.courant.rue * vac(1, 2.35), escalier: this.courant.escalier * vac(4, 2.5), cave: this.courant.cave * vac(9, 2.72) };
+    const l = { rue: this.courant.rue * vaciller(t, 1, 2.35), escalier: this.courant.escalier * vaciller(t, 4, 2.5), cave: this.courant.cave * vaciller(t, 9, 2.72) };
     for (const nom of CUITS) {
       const u = this.mats[nom].uniforms, s = 1 + 0.55 * (this.survol[nom] ?? 0);
       u['vive'].value = l[lampeDe(nom)] * s; u['fond'].value = s;

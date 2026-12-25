@@ -129,5 +129,27 @@ export const son = {
   gresiller: jouer(() => {
     for (let i = 0; i < 5; i++) bruit(0.6).connect(filtre('bandpass', 3400, 1.5)).connect(enveloppe(0.35, 0.002, 0.03 + Math.random() * 0.05, 0.3, i * 0.07 + Math.random() * 0.05));
   }),
+  tir: jouer(() => {
+    bruit(1.2).connect(filtre('lowpass', 3800)).connect(enveloppe(2.2, 0.001, 0.32, 1.4));
+    bruit(1.6).connect(filtre('lowpass', 340)).connect(enveloppe(2.4, 0.002, 0.9, 1.6));
+    note('sine', 120, 26, 0.5, enveloppe(1.8, 0.001, 0.7, 1));
+  }),
+  clic: jouer(() => { note('triangle', 1450, 820, 0.03, enveloppe(0.5, 0.001, 0.05, 0.5)); note('square', 260, 140, 0.03, enveloppe(0.16, 0.001, 0.05, 0.4)); }),
+  pompe: jouer(() => {
+    for (const r of [0, 0.2]) { note('triangle', 520 - r * 700, 260, 0.05, enveloppe(0.35, 0.001, 0.09, 0.5, r), r); }
+    bruit(0.3).connect(filtre('bandpass', 1900, 1.4)).connect(enveloppe(0.6, 0.05, 0.12, 0.5));
+    bruit(0.6).connect(filtre('bandpass', 1300, 1.4)).connect(enveloppe(0.6, 0.02, 0.1, 0.5, 0.2));
+  }),
+  cartouche: jouer(() => { note('triangle', 2100 + Math.random() * 300, 1700, 0.05, enveloppe(0.12, 0.001, 0.12, 0.5)); note('sine', 330, 200, 0.05, enveloppe(0.25, 0.001, 0.06, 0.3)); }),
+  douille: jouer(() => { for (const [r, f] of [[0.25, 3100], [0.4, 3300], [0.5, 3000]] as const) note('triangle', f, f * 0.97, 0.08, enveloppe(0.07, 0.001, 0.14, 0.6, r), r); }),
+  poser: jouer(() => { note('sine', 170, 80, 0.07, enveloppe(0.45, 0.002, 0.09, 0.3)); bruit(0.1).connect(filtre('lowpass', 900)).connect(enveloppe(0.25, 0.002, 0.05, 0.3)); }),
+  scier: jouer(() => { for (let i = 0; i < 6; i++) bruit(1.4).connect(filtre('bandpass', i % 2 ? 2700 : 3300, 4)).connect(enveloppe(1.1, 0.06, 0.09, 0.3, i * 0.17)); }),
+  briquet: jouer(() => { bruit(0.1).connect(filtre('highpass', 3500)).connect(enveloppe(0.5, 0.001, 0.05, 0.2)); bruit(1.5).connect(filtre('bandpass', 800, 0.6)).connect(enveloppe(0.35, 0.35, 0.8, 0.3, 0.3)); }),
+  boire: jouer(() => { bruit(0.3).connect(filtre('highpass', 2500)).connect(enveloppe(0.5, 0.002, 0.18, 0.3)); for (let i = 0; i < 3; i++) note('sine', 190, 330, 0.09, enveloppe(0.3, 0.02, 0.08, 0.2, 0.35 + i * 0.2), 0.35 + i * 0.2); }),
+  sonnerie: jouer(() => { for (let i = 0; i < 2; i++) note('square', 1046, 1046, 0.09, enveloppe(0.045, 0.002, 0.1, 0.4, i * 0.14), i * 0.14); bruit(1).connect(filtre('bandpass', 1500, 2)).connect(enveloppe(0.12, 0.1, 0.7, 0.3, 0.4)); }),
+  piqure: jouer(() => { bruit(0.3).connect(filtre('highpass', 4200)).connect(enveloppe(0.5, 0.002, 0.16, 0.2)); note('sine', 60, 58, 0.12, enveloppe(0.9, 0.01, 0.14, 0.2, 0.35), 0.35); note('sine', 60, 58, 0.12, enveloppe(0.7, 0.01, 0.14, 0.2, 0.55), 0.55); }),
+  dent: jouer(() => { for (const r of [0, 0.13, 0.21]) note('triangle', 1700, 1500, 0.02, enveloppe(0.14, 0.001, 0.04, 0.5, r), r); }),
+  acouphene: jouer(() => { note('sine', 3900, 3850, 3, enveloppe(0.05, 0.02, 3, 0)); }),
+  rire: jouer(() => { for (let i = 0; i < 5; i++) note('sawtooth', 74 - i * 3, 52, 0.12, enveloppe(0.35, 0.02, 0.13, 0.9, i * 0.17), i * 0.17); }),
   tele: jouer(() => { bruit(0.7).connect(filtre('bandpass', 2600, 0.5)).connect(enveloppe(0.2, 0.01, 0.5, 0.2)); note('sine', 60, 5200, 0.12, enveloppe(0.03, 0.01, 0.3, 0.2)); }),
 };
