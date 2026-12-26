@@ -257,7 +257,7 @@ export class TableChevrotine extends Salle<Etat> {
     await this.servir(a, m, ev.objet, async () => {
       switch (ev.objet) {
         case 'loupe':
-          if (moi) { son.pompe(); this.dire(`Elle est ${type_(ev.vu)}.`, 2600); const c = this.cartouche(ev.vu!); c.o.position.copy(this.arme.position); c.o.rotation.z = 0.5; await this.voler(c, v(0, -0.82, 0.50), 0.5, 0.1, 2); await this.attendre(1.3); await this.voler(c, this.arme.position.clone(), 0.35, 0.05); this.retirer(c); }
+          if (moi) { son.pompe(); this.dire(`Elle est ${type_(ev.vu)}.`, 2600); const c = this.cartouche(ev.vu!); c.o.position.copy(this.arme.position); c.o.rotation.z = 0.5; c.o.scale.multiplyScalar(1.5); await this.voler(c, this.sousLaLoupe.clone(), 0.5, 0.1, 2); await this.attendre(1.3); await this.voler(c, this.arme.position.clone(), 0.35, 0.05); this.retirer(c); }
           else { await this.attendre(0.6); this.dire(`${voix} regarde dans la chambre, et se tait.`, 2400); await this.attendre(1.2); }
           break;
         case 'biere': son.boire(); await this.attendre(0.9); await this.ejecter(ev.vu!); this.dire(`Une ${type_(ev.vu)} roule sur le tapis.`, 2200); await this.attendre(0.6); break;

@@ -168,6 +168,8 @@ export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
   /** Où `a` pose ce dont il n'a plus besoin : un mégot, une canette vide, le reste. */
   protected coin(a: Acteur, _nom: Objet, n: number): V { const p = a.bras.reduce((s, b) => s.add(a.repos(b)), vec(0, 0, 0)).divideScalar(a.bras.length); return p.add(vec(0.2 * ((n % 3) - 1), 0, 0)).setY(0); }
   private usages = 0;
+  /** Où tenir une petite chose pour qu'on la voie à travers notre loupe. */
+  protected readonly sousLaLoupe = vec(0, 0.5, 0.82);
   /** Vrai si la main la plus proche de `p` doit servir. */
   mainPour(a: Acteur, p: V): Membre { return a.bras.reduce((x, y) => (a.repos(y).distanceToSquared(p) < a.repos(x).distanceToSquared(p) ? y : x)); }
   private cotede(a: Acteur, b: Membre): number { const { droite } = a.visage(), m = a.bras.reduce((s, x) => s.add(a.repos(x)), vec(0, 0, 0)).divideScalar(a.bras.length); return a.repos(b).sub(m).dot(droite) >= 0 ? 1 : -1; }
@@ -233,10 +235,13 @@ export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
       }
       case 'loupe': {
         const lieu = (): Lieu => {
-          const v_ = a.visage(), cible = etabli?.().corps ?? v_.oeil.clone().add(v_.avant), regard = cible.clone().sub(v_.oeil).normalize(), y = regard.clone().negate(), bas = v_.haut.clone().multiplyScalar(-0.85).addScaledVector(v_.droite, -0.45 * s); bas.addScaledVector(y, -bas.dot(y)).normalize();
+          const v_ = a.visage(), cible = etabli?.().corps ?? v_.oeil.clone().add(v_.avant), droit = cible.clone().sub(v_.oeil).normalize(), regard = a.geant ? droit.multiplyScalar(0.18).add(v_.avant).normalize() : droit, y = regard.clone().negate(), bas = v_.haut.clone().multiplyScalar(-0.85).addScaledVector(v_.droite, -0.45 * s); bas.addScaledVector(y, -bas.dot(y)).normalize();
           // le manche part en (-1, 0, 1) dans l'objet posé
           const q = orienter(bas.clone().sub(y.clone().cross(bas)).multiplyScalar(-1), y), verre = vec(0.018, 0.010, -0.018).multiplyScalar(taille).applyQuaternion(q);
-          return { q, p: v_.oeil.clone().addScaledVector(regard, a.moi ? 0.30 : a.geant ? 0.27 : 0.15).addScaledVector(v_.droite, a.moi ? 0.09 * s : 0).addScaledVector(v_.haut, a.moi ? -0.05 : 0).sub(verre) };
+          // devant un seul œil, et au-dessus du nez : les masques en ont parfois un long
+          const devant = v_.oeil.clone().addScaledVector(regard, a.moi ? 0.30 : a.geant ? 0.27 : 0.085).addScaledVector(v_.droite, a.moi ? 0.09 * s : a.geant ? 0 : 0.034 * s).addScaledVector(v_.haut, a.moi ? -0.05 : a.geant ? 0 : 0.022);
+          if (a.moi) this.sousLaLoupe.copy(v_.oeil).addScaledVector(devant.clone().sub(v_.oeil), 1.5);
+          return { q, p: devant.sub(verre) };
         };
         const v0 = a.visage(), l = lieu(), manche = vec(-1, 0, 1).normalize().applyQuaternion(l.q); await tenir(lieu, v0.avant.clone().multiplyScalar(a.moi ? 1 : -1), manche, dehors().negate(), 0.55, { libre: 0.7 });
         await pendant(); await this.escamoter(a, b, m, vers); break;

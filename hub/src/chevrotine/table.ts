@@ -108,8 +108,8 @@ export class Table extends Plateau<PlanDuel> {
   /** Montre de près la cartouche engagée, pour le joueur seulement. */
   async reveler(type: Cartouche): Promise<void> {
     const nom = type === 'vive' ? 'cartVive' : 'cartBlanche', m = this.morceau(nom, this.plan.cartouches[nom], 0.04);
-    m.o.position.copy(this.arme.position); m.o.rotation.z = 0.5;
-    await this.voler(m, v(0.0, -0.82, 0.50), 0.5, 0.1, 2);
+    m.o.position.copy(this.arme.position); m.o.rotation.z = 0.5; m.o.scale.multiplyScalar(1.5);
+    await this.voler(m, this.sousLaLoupe.clone(), 0.5, 0.1, 2);
     await this.regie.attendre(1.3);
     await this.voler(m, this.arme.position.clone(), 0.35, 0.05); this.retirer(m);
   }
