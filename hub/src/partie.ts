@@ -77,10 +77,10 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   };
   const boucle = (ms: number): void => {
     if (!tourne) return;
+    requestAnimationFrame(boucle);                         // d'abord : une image ratée ne doit pas figer le jeu
     const dt = Math.min(0.1, Math.max(0, ms - avant) / 1000); avant = ms;
     avancer(dt); couver(dt);
     if (regie.surveiller(dt)) regie.tailler(innerWidth, innerHeight);
-    requestAnimationFrame(boucle);
   };
 
   const [p, c] = table.plan.vues[r.vue];

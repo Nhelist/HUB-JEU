@@ -103,6 +103,8 @@ export class TableChevrotine extends Salle<Etat> {
   }
   /** Le fusil posé à portée de main de `s`. */
   private devant(s: number): { p: THREE.Vector3; q: THREE.Quaternion } { return { p: v(...this.pt(s, 0.02, PORTEE, REPOS[2])), q: new THREE.Quaternion().setFromAxisAngle(HAUT, -THREE.MathUtils.degToRad(this.angle(s))) }; }
+  /** À 1, il tient le fusil retourné contre lui. */
+  private retourne = 0;
   private readonly prises: [number, number] = [...PORTE];
   private saisie(k: 0 | 1): (b: Membre) => Prise {
     return b => {
@@ -111,7 +113,13 @@ export class TableChevrotine extends Salle<Etat> {
       // posé, il l'attrape par-dessus ; levé, la gauche passe dessous et la droite serre par le côté
       const bas = b.orienter(vers, dir(0, -1, 0)), haut = k ? b.orienter(axe.clone().add(new THREE.Vector3(0, -0.35, 0)), dir(0, 0, -1)) : b.orienter(axe.clone().multiplyScalar(0.55).add(dir(0, 0, 0.8)), dir(0, 1, 0));
       const p = new THREE.Vector3(this.prises[k], 0.035, 0).lerp(k ? new THREE.Vector3(this.prises[k], -0.02, 0.030) : new THREE.Vector3(this.prises[k], -0.040, 0), leve);
-      p.applyQuaternion(a.quaternion).add(a.position); const q = bas.slerp(haut, leve); return { p, q, plie: 0.9, d: this.doigtsFusil(b, { p, q }, a, k === 1, `${this.prises[k].toFixed(1)},${leve.toFixed(1)}`, Math.min(1, this.recul * 1.5)) };
+      p.applyQuaternion(a.quaternion).add(a.position); const q = bas.slerp(haut, leve), i = this.invites.get(s);
+      if (this.retourne > 0 && i) {                          // canon contre lui : les mains arrivent par-dessous, dans le prolongement des bras
+        const epaule = (x: Membre): THREE.Vector3 => i.corps.localToWorld(x.s.epaule.clone().sub(i.hanche)), moi = epaule(b), g = new THREE.Vector3(this.prises[k], -0.012, 0).applyQuaternion(a.quaternion).add(a.position);
+        const f = g.clone().sub(moi).normalize().addScaledVector(epaule(i.bras[k ? 0 : 1]).sub(moi).normalize(), 0.75), n = axe.clone().cross(f).normalize(); if (n.y < 0) n.negate();
+        f.addScaledVector(n, -f.dot(n)); q.slerp(b.orienter(f.normalize(), n), this.retourne); p.lerp(g.addScaledVector(n, -0.032), this.retourne);
+      }
+      return { p, q, plie: 0.9, d: this.doigtsFusil(b, { p, q }, a, k === 1, `${this.prises[k].toFixed(1)},${leve.toFixed(1)},${this.retourne.toFixed(1)}`, Math.min(1, this.recul * 1.5)) };
     };
   }
   async bouger(de: number | null, sur?: number, duree = 0.6): Promise<void> {
@@ -127,17 +135,19 @@ export class TableChevrotine extends Salle<Etat> {
     if (autre) { this.tourner(de, sur !== undefined && sur !== de ? 0.6 : 0.22, sur === de); this.regarder(de, sur === undefined || sur === de ? null : this.tete(sur).clone()); }
     if (de === null) this.mettreEnJoue(null);
     if (de === null && avant !== null && avant !== this.moi && this.invites.has(avant)) {   // il le repose devant lui, puis le pousse vers le milieu
+      const r0 = this.retourne; if (r0) void this.regie.animer(0.4, k => { if (n === this.geste) this.retourne = r0 * (1 - k); });
       await this.amener(n, this.devant(avant), 0.5, 0); if (n !== this.geste) return;
       son.poser(); this.lacherPrise(avant); this.tireur = null;
       await this.amener(n, this.pose(null), 0.45, 0); return;
     }
     this.mettreEnJoue(sur !== undefined && sur !== de ? sur : null);
-    const { p, q } = this.appui, dp = p.clone(), dq = q.clone(), b = this.pose(de, sur), leve = this.leve, bosse = Math.min(0.06, dp.distanceTo(b.p) * 0.12);
+    const { p, q } = this.appui, dp = p.clone(), dq = q.clone(), b = this.pose(de, sur), leve = this.leve, r0 = this.retourne, bosse = Math.min(0.06, dp.distanceTo(b.p) * 0.12);
     let pose = false;
     await this.regie.animer(duree, k => {
       if (n !== this.geste) return;
       const s = doux(k);
       p.lerpVectors(dp, b.p, s); p.y += Math.sin(Math.PI * s) * bosse; q.slerpQuaternions(dq, b.q, s);
+      this.retourne = r0 + ((sur !== undefined && sur === de ? 1 : 0) - r0) * s;
       if (autre) this.prises.forEach((_, i) => { this.prises[i] = pr[i] + (pv[i] - pr[i]) * s; });
       this.leve = leve + ((de === null ? 0 : 1) - leve) * s; ombre.visible = de === null && s > 0.9;
       if (de === null && !pose && s > 0.97) { pose = true; son.poser(); }

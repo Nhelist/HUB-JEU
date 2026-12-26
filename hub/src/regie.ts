@@ -8,7 +8,8 @@ import { v, type P3 } from './cuisson';
 export interface Trajet { par: P3[]; vers: P3[]; duree: number; marche?: boolean }
 
 /** Part et arrive en douceur, sans à-coup. */
-export const doux = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+// borné : l'arrondi dépasse parfois 1 d'un rien tout au bout, et une trajectoire n'a pas de point au-delà de sa fin
+export const doux = (t: number): number => Math.min(1, t * t * t * (t * (t * 6 - 15) + 10));
 /** Allure de marche : on prend son élan, on garde le pas, on ralentit. */
 const allure = (t: number, r = 0.24): number => (t < r ? t * t / (2 * r * (1 - r)) : t > 1 - r ? 1 - (1 - t) ** 2 / (2 * r * (1 - r)) : (t - r / 2) / (1 - r));
 
@@ -93,7 +94,8 @@ export class Regie {
     await this.animer(duree, k => {
       if (n !== this.trajet) return;                        // on a été posé ailleurs entre-temps
       const s = marche ? allure(k) : doux(k);
-      a.getPointAt(s, this.position); b.getPoint(s, this.cible); this.champ = champ0 + (champ - champ0) * s;
+      if (longueur > 1e-4) a.getPointAt(s, this.position);  // déjà sur place : la courbe n'a pas de longueur
+      b.getPoint(s, this.cible); this.champ = champ0 + (champ - champ0) * s;
       if (marche) {
         const q = s * nbPas; this.balancement = q * Math.PI; this.pas = k < 1 ? 1 : 0;
         if (Math.floor(q) > dernier && k < 0.99) { dernier = Math.floor(q); son.pas(); }

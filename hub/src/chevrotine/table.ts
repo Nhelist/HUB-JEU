@@ -182,7 +182,13 @@ export class Table extends Plateau<PlanDuel> {
     // les doigts passent en travers du fusil : vers nous quand il est de côté, l'un vers l'autre quand il est de face
     const bras = this.mains[i].bras, axe = dir(1, 0, 0), bas = dir(0, -1, 0).lerp(new THREE.Vector3(0, -1, 0), 0.5), face = THREE.MathUtils.smoothstep(Math.abs(axe.z), 0.45, 0.85);
     const tour = (vers: THREE.Vector3): THREE.Quaternion => { const f = axe.clone().cross(bas); return bras.orienter(f.dot(vers) < 0 ? f.negate() : f, bas); };
-    const q = tour(new THREE.Vector3(0, 0, 1)).slerp(tour(new THREE.Vector3(-s, 0, 0)), face), p = a.position.clone().add(dir(this.prises[i], -0.005, 0)).sub(this.creux(bras, 0.022).applyQuaternion(q));
+    // de face, les mains arrivent dans le prolongement des bras : par-dessous, ou sur le côté pour celle de la détente
+    const prise = a.position.clone().add(dir(this.prises[i], -0.005, 0)), dedans = new THREE.Vector3(-s, 0, 0), deFace = (): THREE.Quaternion => {
+      if (i === 1 && axe.z > 0) return bras.orienter(axe.clone().addScaledVector(dedans, 0.25).add(new THREE.Vector3(0, -0.30, 0)), dedans);
+      const f = prise.clone().sub(bras.s.epaule).normalize().addScaledVector(dedans, 0.75), n = axe.clone().cross(f).normalize(); if (n.y < 0) n.negate(); return bras.orienter(f.addScaledVector(n, -f.dot(n)), n);
+    };
+    const q = tour(new THREE.Vector3(0, 0, 1)); if (face > 0) q.slerp(deFace(), face);
+    const p = prise.sub(this.creux(bras, 0.022).applyQuaternion(q));
     return { p, q, plie: 0.45, d: this.doigtsFusil(bras, { p, q }, a, i === 1, `${this.prises[i].toFixed(1)},${this.epaule.toFixed(1)},${this.leve.toFixed(1)}`, Math.min(1, this.recul * 1.5)) };
   }
   /** 1 quand il met en joue. */

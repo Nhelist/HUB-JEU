@@ -113,9 +113,9 @@ export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
     const { regie } = this, b = this.mainPour(a, m.o.position), v0 = a.visage(), s = this.cotede(a, b), e = m.o.scale.x, chez: Lieu = { p: m.o.position.clone(), q: m.o.quaternion.clone() };
     const crosse = (l: Lieu): Baton => ({ a: vec(-0.050, centre, 0.012).multiplyScalar(e).applyQuaternion(l.q).add(l.p), b: vec(-0.098, centre, 0.106).multiplyScalar(e).applyQuaternion(l.q).add(l.p), r: 0.0175 * e });
     const lieu = (): Lieu => {
-      const v_ = a.visage(), cote = v_.droite.clone().multiplyScalar(s), canon = a.moi ? v_.avant.clone().negate().addScaledVector(cote, -0.34).addScaledVector(v_.haut, 0.16).normalize() : cote.clone().negate().addScaledVector(v_.avant, -0.10).normalize();
+      const v_ = a.visage(), cote = v_.droite.clone().multiplyScalar(s), canon = a.moi ? v_.avant.clone().negate().addScaledVector(cote, -0.34).addScaledVector(v_.haut, 0.36).normalize() : cote.clone().negate().addScaledVector(v_.avant, -0.30).addScaledVector(v_.haut, 0.65).normalize(); // d'un peu plus bas, dans le prolongement de l'avant-bras
       const haut = v_.haut.clone().addScaledVector(canon, -v_.haut.dot(canon)).normalize(), z = haut.clone().negate(), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(canon, z.clone().cross(canon), z));
-      const bouche = v_.oeil.clone().addScaledVector(cote, a.moi ? 0.055 : v_.oreille + 0.012).addScaledVector(v_.avant, a.moi ? 0.36 : a.geant ? -0.02 : -0.09).addScaledVector(v_.haut, a.moi ? -0.10 : 0.01);
+      const bouche = v_.oeil.clone().addScaledVector(cote, a.moi ? 0.055 : v_.oreille + 0.012).addScaledVector(v_.avant, a.moi ? 0.36 : a.geant ? -0.02 : -0.09).addScaledVector(v_.haut, a.moi ? -0.045 : 0.01);
       return { q, p: bouche.sub(vec(0.172, centre, -0.014).multiplyScalar(e).applyQuaternion(q)) };
     };
     // la prise est choisie canon en place : la paume contre la crosse, l'index sur la détente

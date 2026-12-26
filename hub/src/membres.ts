@@ -18,6 +18,9 @@ const repere = (doigts: THREE.Vector3, dedans: THREE.Vector3): THREE.Matrix4 => 
 };
 const borne = THREE.MathUtils.smoothstep;
 
+const vise_ = new THREE.Quaternion();
+/** À quelle vitesse un poignet peut tourner, en radians par seconde. */
+const VITE = 13;
 export class Membre {
   /** Déplacements des os, lus par la carte graphique : avant-bras, main, puis les phalanges. */
   readonly os = Array.from({ length: OS_MAIN }, () => new THREE.Matrix4());
@@ -28,6 +31,8 @@ export class Membre {
   private de: Prise & { d: Position };
   private but: (() => Prise) | null = null;
   private k = 1; private duree = 0.4; private bosse = 0;
+  /** De quel côté le coude ressortait à la dernière image. */
+  private coude: THREE.Vector3 | null = null;
   private readonly l1: number; private readonly l2: number;
   private readonly base: THREE.Matrix4;
 
@@ -60,8 +65,8 @@ export class Membre {
   avancer(dt: number, repos = this.repos): void {
     this.k = Math.min(1, this.k + dt / this.duree);
     const b = this.but?.() ?? repos, s = doux(this.k);
-    this.ici.p.lerpVectors(this.de.p, b.p, s); this.ici.p.y += Math.sin(Math.PI * s) * this.bosse; this.ici.q.slerpQuaternions(this.de.q, b.q, s);
-    this.ici.plie = this.de.plie + (b.plie - this.de.plie) * s; this.ici.d = melanger(this.ici.d, melanger(this.de.d, this.position(b), s), this.k < 1 ? 1 : 1 - Math.exp(-dt * 16));
+    this.ici.p.lerpVectors(this.de.p, b.p, s); this.ici.p.y += Math.sin(Math.PI * s) * this.bosse; this.ici.q.rotateTowards(vise_.slerpQuaternions(this.de.q, b.q, s), dt * VITE);     // un poignet ne se retourne jamais d'un coup
+    this.ici.plie = this.de.plie + (b.plie - this.de.plie) * s; this.ici.d = melanger(this.ici.d, melanger(this.de.d, this.position(b), s), 1 - Math.exp(-dt * (this.k < 1 ? 34 : 16)));
   }
 
   /** Plie le bras pour que la main soit à `x`, dans le repère où l'épaule ne bouge pas. */
@@ -72,6 +77,11 @@ export class Membre {
     const n = bout.distanceTo(e), t = (a * a - b * b + n * n) / (2 * n), h = Math.sqrt(Math.max(0, a * a - t * t));
     // au repos, le coude tombe exactement où il a été modelé
     const cote = this.pole.clone().addScaledVector(d, -this.pole.dot(d)).normalize(), pivot = e.clone().addScaledVector(d, t).addScaledVector(cote, h);
+    // si le poignet se casse, le coude tourne pour venir derrière la main
+    const main = this.s.doigts.clone().applyQuaternion(x.q).normalize(), casse = (this.souple > 1.3 ? 0 : 0.7) * THREE.MathUtils.smoothstep(main.angleTo(bout.clone().sub(pivot)), 0.9, 2.0);
+    if (casse > 0) { const v = main.addScaledVector(d, -main.dot(d)); if (v.lengthSq() > 1e-4) { cote.multiplyScalar(1 - casse).addScaledVector(v.normalize(), -casse); } }
+    if (this.coude) cote.lerp(this.coude, 0.6); cote.addScaledVector(d, -cote.dot(d));        // et il y va en douceur
+    if (cote.lengthSq() > 1e-3) { pivot.copy(e).addScaledVector(d, t).addScaledVector(cote.normalize(), h); this.coude = cote; }
     this.haut.copy(this.os_(e, c, e, pivot, null));
     const torsion = this.torsion(x.q, c, w, pivot, bout);
     this.os[0].copy(this.os_(c, w, pivot, bout, torsion));

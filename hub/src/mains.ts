@@ -20,7 +20,7 @@ float bz(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 // 0 : peau nue, 1 : gants de cuir, 2 : brûlées, 3 : bandées
 vec3 soigner(vec3 c, out float brille) { float g = dot(c, vec3(0.45, 0.35, 0.2)); brille = 1.0; if (soin < 0.5) return c;
   float a = bz(vR * 90.0), b = bz(vR * 260.0); if (soin < 1.5) { brille = 2.2; return vec3(0.050, 0.034, 0.024) * (0.45 + 2.6 * g) * (0.7 + 0.6 * a) + vec3(0.05, 0.035, 0.02) * smoothstep(0.62, 0.9, b); }
-  if (soin < 2.5) { float cr = smoothstep(0.38, 0.62, a * 0.7 + b * 0.3); brille = 2.6 - 1.8 * cr; return mix(vec3(0.20, 0.045, 0.030) * (0.5 + 1.8 * g), vec3(0.030, 0.018, 0.014), cr); }
+  if (soin < 2.5) { float cr = smoothstep(0.38, 0.62, a * 0.7 + b * 0.3); brille = 2.6 - 1.8 * cr; return mix(vec3(0.115, 0.034, 0.024) * (0.5 + 1.8 * g), vec3(0.030, 0.018, 0.014), cr); }
   float t = abs(sin((vR.x + vR.z * 0.6 + vR.y * 0.9) * 330.0 + 2.0 * a)); brille = 0.1; vec3 r = vec3(0.40, 0.34, 0.24) * (0.45 + 1.5 * g) * (0.45 + 0.55 * smoothstep(0.05, 0.45, t)) * (0.75 + 0.5 * a);
   return mix(r, vec3(0.13, 0.014, 0.009), smoothstep(0.60, 0.80, bz(vR * 45.0 + 7.0)) * 0.9); }
 void main() { vec3 n = normalize(vN), l = lampe - vP; float d = dot(l, l); l /= sqrt(d); vec3 c = pow(vCoul, vec3(2.2)) * peau, o; float brille; c = soigner(c, brille); o = normalize(cameraPosition - vP);

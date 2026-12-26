@@ -76,6 +76,7 @@ export function tenirEventail(h: Hote, s: number, tient: boolean): void {
   if (s === h.moi) return;
   const a = h.acteur(s), bas = v(...h.pt(s, h.flanc(s) * EVENTAIL[0], EVENTAIL[1] + 0.022, EVENTAIL[2] - 0.052)), b = h.mainPour(a, bas);
   if (!tient) { if (b.occupee) b.vers(null, 0.5); return; }
-  const vers = v(...h.pt(s, 0, 0)).sub(v(...h.pt(s, 0, 1))).normalize(), cote = v(...h.pt(s, 1, 0)).normalize(), prise = h.empoigner(b, bas, vers.clone().addScaledVector(Y, 0.35), cote, Y.clone(), [{ a: bas, b: bas, r: 0.006 }], { pince: true });
+  // les doigts passent derrière les cartes, le pouce reste devant lui
+  const vers = v(...h.pt(s, 0, 0)).sub(v(...h.pt(s, 0, 1))).normalize(), cote = v(...h.pt(s, 1, 0)).normalize(), prise = h.empoigner(b, bas, vers.clone().negate().addScaledVector(Y, 0.15), Y.clone(), cote.multiplyScalar(-h.flanc(s)).addScaledVector(vers, 0.55).addScaledVector(Y, 0.25), [{ a: bas, b: bas, r: 0.006 }], { pince: true });
   b.vers(() => prise, 0.5, 0.04);
 }

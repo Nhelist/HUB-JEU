@@ -504,10 +504,10 @@ function avancer(dt: number): void {
 }
 function boucle(ms: number): void {
   if (!tourne) return;
+  requestAnimationFrame(boucle);                         // d'abord : une image ratée ne doit pas figer le jeu
   const dt = Math.min(0.1, Math.max(0, ms - avant) / 1000); avant = ms;
   avancer(dt);
   if (regie.surveiller(dt)) regie.tailler(innerWidth, innerHeight);
-  requestAnimationFrame(boucle);
 }
 function relancer(): void { tourne = true; avant = performance.now(); requestAnimationFrame(boucle); }
 
