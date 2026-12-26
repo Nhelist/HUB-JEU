@@ -1,7 +1,16 @@
-// Réglages gardés dans le navigateur du joueur.
-export type Cle = 'son' | 'filtre' | 'secousses' | 'sursauts';
+// Les réglages du joueur, gardés dans son navigateur. Une seule liste : le petit menu et la boîte à leviers de la rue la lisent tous les deux.
+export type Bascule = 'filtre' | 'secousses' | 'sursauts';
+export type Glissiere = 'volume' | 'musique';
+export type Cle = Glissiere | Bascule;
 
-const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Dans l'ordre où on les voit, dans le menu comme sur les leviers. */
+export const COMMANDES: { cle: Cle; nom: string; glisse: boolean }[] = [
+  { cle: 'volume', nom: 'Volume', glisse: true },
+  { cle: 'musique', nom: 'Musique', glisse: true },
+  { cle: 'filtre', nom: 'Filtre vieille vidéo', glisse: false },
+  { cle: 'secousses', nom: 'Mouvements de caméra', glisse: false },
+  { cle: 'sursauts', nom: 'Sursauts', glisse: false },
+];
 
 function lire(cle: string): string | null {
   try { return localStorage.getItem('hub.' + cle); } catch { return null; }
@@ -10,37 +19,47 @@ function ecrire(cle: string, valeur: string): void {
   try { localStorage.setItem('hub.' + cle, valeur); } catch { /* navigation privée : on s'en passe */ }
 }
 
-const part = (cle: string, defaut: number): number => { const x = Number(lire(cle) ?? defaut); return x >= 0 && x <= 1 ? x : defaut; };
-export const reglages: Record<Cle, boolean> & { volume: number; musique: number } = {
-  /** De 0 à 1. */
-  volume: part('volume', 1),
+const part = (cle: string, defaut: number): number => { const t = lire(cle), x = t === null || t === '' ? defaut : Number(t); return x >= 0 && x <= 1 ? x : defaut; };
+export const reglages: Record<Glissiere, number> & Record<Bascule, boolean> = {
+  /** De 0 à 1. À zéro, le son est coupé. (« son » : ancien réglage, remplacé par le volume.) */
+  volume: lire('son') === 'non' ? 0 : part('volume', 1),
   /** Volume de la musique seule, de 0 à 1. */
   musique: part('musique', 0.6),
-  son: lire('son') !== 'non',
   filtre: lire('filtre') !== 'non',
-  secousses: lire('secousses') === null ? !calme : lire('secousses') === 'oui',
-  /** Ce qui surgit quand on perd. L'écran d'accueil prévient ; seul ce réglage le coupe. */
+  secousses: lire('secousses') === null ? !matchMedia('(prefers-reduced-motion: reduce)').matches : lire('secousses') === 'oui',
+  /** Ce qui surgit quand on perd. Seul ce réglage le coupe. */
   sursauts: lire('sursauts') !== 'non',
 };
 
-export function basculer(cle: Cle): boolean {
-  reglages[cle] = !reglages[cle];
-  ecrire(cle, reglages[cle] ? 'oui' : 'non');
-  return reglages[cle];
+/** La valeur d'une commande, de 0 à 1. */
+export const valeur = (cle: Cle): number => Number(reglages[cle]);
+
+function appliquer(cle: Cle, x: number): boolean {
+  if (!(x >= 0 && x <= 1) || valeur(cle) === x) return false;
+  if (cle === 'volume' || cle === 'musique') reglages[cle] = x; else reglages[cle] = x >= 0.5;
+  return true;
+}
+const prevenir = (): void => { dispatchEvent(new Event('reglages')); };
+
+/** Change un réglage, d'où que vienne la main : tout ce qui écoute « reglages » suit aussitôt, sur la page du menu comme dans le jeu ouvert. */
+export function changer(cle: Cle, x: number): void {
+  if (!appliquer(cle, x)) return;
+  if (cle === 'volume') ecrire('son', 'oui');
+  ecrire(cle, cle === 'volume' || cle === 'musique' ? String(x) : x >= 0.5 ? 'oui' : 'non');
+  prevenir(); for (const w of voisines()) envoyer(w);
 }
 
-/** Règle le volume, de 0 à 1. À zéro, le son est coupé. */
-export function regler(v: number): void {
-  if (v) reglages.volume = v;
-  reglages.son = v > 0;
-  ecrire('volume', String(reglages.volume)); ecrire('son', reglages.son ? 'oui' : 'non');
-}
-export function reglerMusique(v: number): void { reglages.musique = v; ecrire('musique', String(v)); }
-/** Reprend ce qui a été changé sur une autre page du hub. */
-export function relire(): void {
-  for (const cle of ['son', 'filtre', 'secousses', 'sursauts'] as const) { const x = lire(cle); if (x !== null) reglages[cle] = x === 'oui'; }
-  reglages.volume = part('volume', reglages.volume); reglages.musique = part('musique', reglages.musique);
-}
+// ---------- le hub et le jeu ouvert dedans sont deux pages : elles se tiennent au courant
+const voisines = (): Window[] => [...(parent !== window ? [parent as Window] : []), ...Array.from({ length: frames.length }, (_, i) => frames[i] as Window)];
+const envoyer = (w: Window): void => w.postMessage({ reglages: Object.fromEntries(COMMANDES.map(({ cle }) => [cle, valeur(cle)])) }, '*');
+addEventListener('message', e => {
+  const r = (e.data as { reglages?: unknown } | null)?.reglages;
+  if (!r || !voisines().includes(e.source as Window)) return;
+  if (r === 'demande') { envoyer(e.source as Window); return; }
+  const recu = r as Record<string, unknown>;
+  if (COMMANDES.map(({ cle }) => typeof recu[cle] === 'number' && appliquer(cle, recu[cle])).some(Boolean)) prevenir();
+});
+if (parent !== window) (parent as Window).postMessage({ reglages: 'demande' }, '*');
 
 export const nomGarde = (): string => lire('nom') ?? '';
 export const garderNom = (nom: string): void => ecrire('nom', nom);

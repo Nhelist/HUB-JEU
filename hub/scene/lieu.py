@@ -151,8 +151,10 @@ A_ = 'armoire'; XA, ZA = -.80, 1.42
 bloc((XA, -.02, ZA), (.56, .06, .52), TOLE, A_, bis=.01)
 for x, z, l, h in ((XA - .27, ZA, .025, .52), (XA + .27, ZA, .025, .52), (XA, ZA + .262, .57, .025), (XA, ZA - .262, .57, .025)): bloc((x, -.081, z), (l, .14, h), TOLE, A_, bis=.004)
 bloc((XA - .41, -.17, ZA), (.02, .27, .52), TOLE, A_, (0, 0, .75))
-LV = [(XA - .17 + .17 * i, ZA + .03) for i in range(3)]
-for i, (x, z) in enumerate(LV): bloc((x, -.06, z), (.10, .03, .22), NOIR, A_); bloc((x, -.076, z), (.022, .004, .16), VIDE, A_, bis=.001); panneau((x, -.053, ZA - .165), .15, .05, f'lev{i}.png', A_, (math.pi / 2, .03 * (i - 1), 0))
+LV = [(XA - .206 + .103 * i, ZA + .03) for i in range(5)]             # dans l'ordre du petit menu : volume, musique, filtre, caméra, sursauts
+for i, (x, z) in enumerate(LV): bloc((x, -.06, z), (.082, .03, .22), NOIR, A_); bloc((x, -.076, z), (.022, .004, .16), VIDE, A_, bis=.001); panneau((x, -.053, ZA - .165), .098, .033, f'lev{i}.png', A_, (math.pi / 2, .03 * (i % 3 - 1), 0))
+for x, z in LV[:2]:                                      # les deux premiers glissent : des crans, du silence au plus fort
+    for k in range(5): bloc((x + .026, -.0755, z - .064 + .032 * k), (.008 + .003 * k, .003, .004), PAPIER, A_, bis=.0005)
 panneau((XA, -.04, ZA + .36), .32, .085, 'reglages.png', A_, (math.pi / 2, -.03, 0)); bloc((XA, -.018, ZA + .36), (.34, .035, .10), TOLE, A_)
 for i in range(4): fil([(XA - .15 + .1 * i, -.07, ZA + .15), (XA - .17 + .11 * i, -.10, ZA + .20), (XA - .12 + .08 * i, -.07, ZA + .24)], .007, [NOIR, PORTE, NOIR, BENNE][i], A_)
 tube((XA, -.05, ZA + .26), (XA, -.05, ZA + .31), .02, FER, A_); tube((XA - .1, -.05, 0), (XA - .1, -.05, ZA - .26), .022, FER, R)
@@ -279,7 +281,7 @@ for g in GROUPES: VUE.setdefault(g, 'rue' if g.startswith('rue') or g == 'enseig
 PLAN = dict(neon=NEON, porte=[PX, PL, PH, JZ, JL, JH], touches=TK, digicode=[XK, ZK], leviers=LV, armoire=[XA, ZA], lampe=LAMPE, ampoule=AMP, lampeCave=(tx, YL, ZL), enseignes=LENS, ecrans=ECRANS, tele=[list(r) for r in TV], table=TABLE, chaises=CHAISES, portes=PORTES, cave=dict(yc=YC, yf=YF, zc=ZC, xg=XG, xd=XD), escalier=dict(y1=Y1, yb=YB, n=NM, h=HM, g=GM), fenetre=(fx, fz), rl=RL, lr=LR, vues=VUES)
 
 NEONS = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'porte', 'volet', 'digicode', 'armoire']      # ce que le néon éclaire
-MOBILES = ['neon', 'chaise0', *[f'invite{i}' for i in range(3)]]      # ce qui apparaît ou disparaît ne laisse pas d'ombre
+MOBILES = ['levier', 'neon', 'chaise0', *[f'invite{i}' for i in range(3)]]      # ce qui apparaît ou disparaît ne laisse pas d'ombre
 
 
 def apres_export(dossier):

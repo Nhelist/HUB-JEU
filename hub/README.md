@@ -9,7 +9,7 @@ Le menu est un lieu : l'écran d'accueil s'ouvre dans le noir, sous un néon « 
 | Armoire électrique | Réglages : son, filtre vieille vidéo, mouvements de caméra |
 | Télé de la cave | Affiche le code et les joueurs ; un clic copie le code |
 | Vieux écrans au-dessus des portes | Un par jeu, avec son dessin animé : un clic sur l'écran ou sur la porte y mène |
-| Bouton en haut à gauche | Petit menu, présent aussi dans les jeux : filtre, mouvements de caméra, sursauts, volume, musique |
+| Bouton en haut à gauche | Petit menu, présent aussi dans les jeux : volume, musique, filtre, mouvements de caméra, sursauts. Les mêmes commandes que la boîte à leviers de la rue, liées dans les deux sens |
 | Chaises d'en face | Une par joueur présent : elles se remplissent quand un ami arrive |
 
 Dans la cave, un chat permet de parler à toute la room.
@@ -88,7 +88,9 @@ npm run serveur  # sert dist/ et le jeu en ligne sur http://localhost:8080
 
 - `src/main.ts` : le déroulé, scène par scène.
 - `src/lieu.ts` : le décor et ce qui bouge. `src/regie.ts` : la caméra et le rendu de l'image.
-- `src/son.ts` : les bruitages, fabriqués par le navigateur, et la musique (`public/musique/`). `outils/musique.py` la compose : elle est originale, sans droits à payer. `src/ecrans.ts` : télé et digicode. `src/enseignes.ts` : les écrans des portes. `src/menu.ts` : le petit menu.
+- `src/son.ts` : joue les bruitages (`public/sons/banque.mp3`, un seul fichier, découpé par `src/banque.json`) et la musique (`public/musique/cave.mp3`). `outils/bruitages.py` et `outils/musique.py` les fabriquent : tout est original, sans droits à payer. Leur sortie .wav se compresse avec `ffmpeg -i x.wav -c:a libmp3lame -b:a 128k x.mp3`.
+- `src/filtre.ts` : le filtre vieille vidéo, le même pour les décors et derrière l'écran des règles (`src/fond.ts`). `src/seuil.ts` : les raccords autour de la porte de la rue.
+- `src/reglages.ts` : la liste des réglages, lue par le menu et par la boîte à leviers. `src/ecrans.ts` : télé et digicode. `src/enseignes.ts` : les écrans des portes. `src/menu.ts` : le petit menu.
 - `scene/` : le décor en 3D (Blender piloté en Python). `public/lieu/` : ce qu'il produit.
 
 ## Refaire le décor

@@ -3,12 +3,12 @@ import { v, type P3 } from './cuisson';
 import { $, Interface, type Objet } from './interface';
 import { Lieu } from './lieu';
 import { Regie } from './regie';
-import { basculer, garderNom, nomGarde, reglages, relire, type Cle } from './reglages';
+import { changer, COMMANDES, garderNom, nomGarde, valeur, type Cle } from './reglages';
 import { Chat } from './chat';
 import { relier, retrouver, serveurPresent, type Liaison } from './liaison';
 import type { NomJeu } from './multi/jeu';
 import type { Assis, Nouvelle } from './multi/salon';
-import { ambiance, pause, reveiller, son, volume } from './son';
+import { ambiance, pause, reveiller, son } from './son';
 
 const question = $<HTMLFormElement>('#question'), champNom = $<HTMLInputElement>('#nom'), table = $('#table'), cadre = $<HTMLIFrameElement>('#table iframe'), entree = $('#entree');
 
@@ -124,25 +124,23 @@ async function allerDigicode(): Promise<void> {
 }
 let clavier: ((e: KeyboardEvent) => void) | null = null;
 
-const NOMS: [Cle, string][] = [['son', 'le son'], ['filtre', 'le filtre vieille vidéo'], ['secousses', 'les mouvements de caméra']];
-const hauteurLevier = (cle: Cle) => (reglages[cle] ? 0.045 : -0.045);
+/** Où se tient chaque levier : ceux du son glissent entre le silence, en bas, et le plus fort, en haut. */
+const COURSE = 0.12, hauteurLevier = (cle: Cle): number => (valeur(cle) - 0.5) * COURSE * (cle === 'volume' || cle === 'musique' ? 1 : 0.8);
 
 async function allerReglages(): Promise<void> {
   const { leviers } = lieu.plan;
   dire('');
   regie.grosPlan = true;
-  await regie.aller({ ...vue('armoire'), duree: 3.4 }, 36);
-  poserObjets(NOMS.map(([cle, nom], i) => ({
-    nom: `Activer ${nom}`, centre: [leviers[i][0], -0.1, leviers[i][1] - 0.04], taille: [0.15, 0.14, 0.32], style: 'muet' as const, etat: () => reglages[cle],
-    action: () => {
-      const oui = basculer(cle);
-      if (cle === 'son') volume();
-      son.levier();
-      ui.menu.actualiser();
-      dire(`${nom[0].toUpperCase()}${nom.slice(1)} : ${oui ? 'oui' : 'non'}.`, 2200);
-    },
+  const [ax, az] = lieu.plan.armoire;                       // tout près, pour lire les étiquettes
+  await regie.aller({ par: [[ax + 0.03, -0.80, az + 0.05]], vers: [[ax, 0, az - 0.005]], duree: 3.4 }, 47);
+  const annoncer = (cle: Cle, nom: string, glisse: boolean): void => dire(`${nom} : ${glisse ? `${Math.round(valeur(cle) * 100)} %` : valeur(cle) ? 'oui' : 'non'}.`, 2200);
+  poserObjets(COMMANDES.map(({ cle, nom, glisse }, i): Objet => ({
+    nom, centre: [leviers[i][0], -0.1, leviers[i][1]], taille: [0.1, 0.02, 0.24], style: 'muet', survol: x => { if (x) annoncer(cle, nom, glisse); },
+    ...(glisse
+      ? { action: () => {}, glisse: { part: COURSE / 0.24, valeur: () => valeur(cle), changer: (x: number) => { changer(cle, x); annoncer(cle, nom, true); }, fini: () => son.levier() } }
+      : { etat: () => valeur(cle) === 1, action: () => { changer(cle, 1 - valeur(cle)); son.levier(); annoncer(cle, nom, false); } }),
   })), { texte: 'Reculer', action: () => void scene(reculer) });
-  dire('Clique sur un levier.');
+  dire('Tire les leviers.');
 }
 
 // ---------- la descente
@@ -371,7 +369,7 @@ async function approcher(i: number): Promise<void> {
 async function quitterTable(): Promise<void> {
   room?.envoyer(ouvert?.ensemble ? { t: 'cave' } : { t: 'occupe', oui: false });
   cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null; pret = false; derniers = [];
-  pause(false); relire(); volume(); ui.menu.actualiser(); relancer();
+  pause(false); relancer();
   for (const p of lieu.portesJeu) p.rotation.y = 0;
   son.claquer();
   const [p, c] = lieu.plan.vues['cave'];
@@ -420,6 +418,7 @@ function avancer(dt: number): void {
   JUDAS.copy(v(lieu.plan.porte[0], 0, lieu.plan.porte[3])).project(regie.camera);
   lieu.regarder(regie.pointeur.x - JUDAS.x, regie.pointeur.y - JUDAS.y);
   lieu.animer(temps, dt, -regie.position.z); roder(dt);
+  COMMANDES.forEach(({ cle }, i) => { const p = lieu.leviers[i].position; p.y += (hauteurLevier(cle) - p.y) * (1 - Math.exp(-dt * 22)); });   // les leviers suivent les réglages, d'où qu'ils changent
   regie.image(lieu.scene, temps, dt);
   if (!ui.occupe) ui.placer();
   surveillerFenetre(dt);
@@ -450,11 +449,7 @@ async function demarrer(): Promise<void> {
     charge.textContent = 'La ruelle n’a pas pu se charger. Vérifie ta connexion et recharge la page.';
     return;
   }
-  const abaisser = (duree: number): void => NOMS.forEach(([cle], i) => {      // les leviers suivent aussi le petit menu
-    const l = lieu.leviers[i], de = l.position.y, a = hauteurLevier(cle);
-    if (Math.abs(de - a) > 0.001) void regie.animer(duree, k => { l.position.y = de + (a - de) * k * k * (3 - 2 * k); });
-  });
-  abaisser(0.01); addEventListener('reglages', () => abaisser(0.16));
+  COMMANDES.forEach(({ cle }, i) => { lieu.leviers[i].position.y = hauteurLevier(cle); });
   lieu.afficheur.chiffres('');
   // on commence sous l'enseigne, tout le reste est éteint
   const [px] = lieu.plan.porte; regie.poser([px + 0.25, -2.5, 1.72], [px, 0, innerWidth < innerHeight ? 2.85 : 2.98]); regie.champ = innerWidth < innerHeight ? 46 : 52;

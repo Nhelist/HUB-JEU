@@ -29,7 +29,7 @@ ecrit('enseigne', 'RED ROOM', 1200, 340, 236, 'saira-stencil-one', (62, 52, 36),
 ecrit('sonner', 'FRAPPER', 512, 128, 66, graine=5)
 ecrit('code', 'code', 384, 128, 72, graine=6)
 ecrit('reglages', 'réglages', 512, 128, 74, graine=7)
-for i, t in enumerate(('son', 'filtre', 'secousses')): ecrit(f'lev{i}', t, 384, 112, (62, 62, 46)[i], graine=20 + i)
+for i, t in enumerate(('volume', 'musique', 'filtre', 'caméra', 'sursauts')): ecrit(f'lev{i}', t, 384, 128, (76, 70, 80, 76, 66)[i], graine=20 + i)
 for i, t in enumerate('123456789<0>'): ecrit(f'k{i}', {'<': '←', '>': 'OK'}.get(t, t) if t != '<' else 'C', 128, 128, 78 if t != '>' else 62, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 40 + i, .4)
 
 ecrit('affiche0', 'PERDU\n\nil souriait\nencore', 384, 512, 60, fond=(170, 158, 120), graine=71, usure=.6)

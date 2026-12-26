@@ -6,6 +6,7 @@ import { chargerDecor, image, LUMIERE, parMatrice, tache, v, vaciller, verre, ty
 import { Ecran } from './ecrans';
 import { Enseigne } from './enseignes';
 import { Neon } from './neon';
+import { seuil } from './seuil';
 
 export interface Plan {
   porte: number[]; touches: [number, number][]; digicode: [number, number]; leviers: [number, number][]; armoire: [number, number];
@@ -78,7 +79,7 @@ export class Lieu {
 
   async charger(reduit: boolean, avance: (part: number) => void): Promise<void> {
     const [decor, flaques] = await Promise.all([
-      chargerDecor<Plan>('lieu', CUITS, { reduit, avance, retournes: ['rueS'], neons: NEONS, gain: g => (CAVE.includes(g) ? 1.9 : 1.25) }),
+      chargerDecor<Plan>('lieu', CUITS, { reduit, avance, retournes: ['rueS'], neons: NEONS, gain: g => (CAVE.includes(g) ? 1.9 : g === 'armoire' || g === 'levier' ? 2.6 : 1.25) }),
       image('lieu/flaques.webp', true),
     ]);
     this.plan = decor.plan; this.objets = decor.objets; this.mats = decor.mats;
@@ -116,7 +117,7 @@ export class Lieu {
     const [px, pl] = this.plan.porte, { cave, portes } = this.plan;
     this.voletObjet = this.objets['volet'];
     this.charniere(this.porte, v(px - pl / 2, 0.05, 0), this.objets['porte'], this.voletObjet);
-    this.scene.add(this.porte);
+    this.scene.add(this.porte); this.zoneRue.add(seuil(this.objets['rue'], this.objets['escalier'], px, pl, this.plan.porte[2]));
     this.portesJeu.forEach((g, i) => {
       this.charniere(g, v(portes[i] - 0.47, cave.yf + 0.03, 0), this.objets[`porteJeu${i}`]);
       this.zoneCave.add(g);

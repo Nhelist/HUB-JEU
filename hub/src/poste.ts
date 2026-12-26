@@ -2,6 +2,7 @@
 import { dessinerDe } from './ecrans';
 import type { NomJeu } from './multi/jeu';
 import { MOTS_INSTRUMENTS, MOTS_OBJETS, type Mot } from './noms';
+import { FondFiltre } from './fond';
 import { son } from './son';
 import { descentes } from './puits/regles';
 
@@ -89,6 +90,7 @@ export class Poste {
   private page = 0;
   private minuteur = 0;
   private debut = 0;
+  private readonly fond: FondFiltre;
 
   constructor(jeu: NomJeu, joueurs: number) {
     this.pages = REGLES[jeu](joueurs);
@@ -96,6 +98,7 @@ export class Poste {
     this.toile.width = L; this.toile.height = H; this.toile.setAttribute('aria-hidden', 'true');
     ecran.append(el('h2', '', TITRES[jeu]), this.corps, this.pied);
     poste.append(ecran); this.racine.replaceChildren(poste); this.racine.className = 'regles';
+    this.fond = new FondFiltre(this.racine, poste);
     this.bouton.type = 'button';
     this.montrer(0);
     this.minuteur = window.setInterval(() => this.dessiner(), 125);            // huit images par seconde, comme les écrans de la cave
@@ -135,6 +138,6 @@ export class Poste {
   patienter(texte: string): void { this.bouton.hidden = true; this.etat.textContent = texte; }
   fermer(): void {
     clearInterval(this.minuteur); removeEventListener('keydown', this.touche);
-    this.racine.classList.add('partie'); window.setTimeout(() => { this.racine.hidden = true; }, 1300);
+    this.racine.classList.add('partie'); window.setTimeout(() => { this.racine.hidden = true; this.fond.arreter(); }, 1300);
   }
 }

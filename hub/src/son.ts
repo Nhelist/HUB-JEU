@@ -1,4 +1,5 @@
-// Les bruitages sont fabriqués par le navigateur ; seule la musique est un fichier (composée par outils/musique.py).
+// Les bruitages et la musique sont des fichiers, fabriqués par outils/bruitages.py et outils/musique.py. La pluie, le bourdon de la cave et le cri sont faits par le navigateur.
+import banque from './banque.json';
 import { reglages } from './reglages';
 
 let ctx: AudioContext | null = null;
@@ -6,7 +7,7 @@ let sortie: GainNode, echo: ConvolverNode, bruitBlanc: AudioBuffer;
 let pluie: GainNode, cave: GainNode;
 let musique: GainNode, mur: BiquadFilterNode;
 /** Durée de la boucle, et ce que le fichier contient avant elle. */
-const BOUCLE = 76.8, AVANT = 1;
+const BOUCLE = 112, AVANT = 1;
 
 function bruit(duree: number, boucle = false): AudioBufferSourceNode {
   const s = ctx!.createBufferSource();
@@ -81,7 +82,7 @@ export function reveiller(): void {
 async function lancerMusique(): Promise<void> {
   const c = ctx!;
   try {
-    const rep = await fetch('musique/sous-sol.mp3'); if (!rep.ok) return;
+    const rep = await fetch('musique/cave.mp3'); if (!rep.ok) return;
     const s = c.createBufferSource(); s.buffer = await c.decodeAudioData(await rep.arrayBuffer());
     s.loop = true; s.loopStart = AVANT; s.loopEnd = AVANT + BOUCLE; s.connect(mur); s.start(0, AVANT + (Date.now() / 1000) % BOUCLE);
     musique.gain.setTargetAtTime(fond(), c.currentTime, 1.2);
@@ -89,13 +90,13 @@ async function lancerMusique(): Promise<void> {
 }
 
 /** Volume voulu ; au carré, pour que le curseur paraisse régulier à l'oreille. */
-const force = (): number => (reglages.son ? 0.8 * reglages.volume ** 2 : 0);
+const force = (): number => 0.8 * reglages.volume ** 2;
 const fond = (): number => 1.6 * reglages.musique ** 2;
-/** Applique le volume choisi dans les réglages. */
-export function volume(): void {
+/** Applique le volume choisi dans les réglages, dès qu'il change. */
+addEventListener('reglages', () => {
   if (!ctx) return;
   sortie.gain.setTargetAtTime(force(), ctx.currentTime, 0.05); musique.gain.setTargetAtTime(fond(), ctx.currentTime, 0.05);
-}
+});
 export function ambiance(dehors: number, dedans: number): void {
   if (!ctx) return;
   pluie.gain.setTargetAtTime(0.11 * dehors, ctx.currentTime, 0.7);
@@ -121,83 +122,41 @@ function forme(vers: AudioNode, volume: number, attaque: number, chute: number, 
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(volume, t + attaque); g.gain.exponentialRampToValueAtTime(0.0001, t + attaque + chute); g.connect(vers);
   return g;
 }
+
+// ---------- la banque : tous les bruits se suivent dans un seul fichier, fabriqué par outils/bruitages.py
+let sons: AudioBuffer | null = null, decalage = 0, cote = 1;
+/** On le prépare dès l'ouverture de la page, sans attendre le premier clic, pour que la première porte grince à l'heure. */
+async function charger(): Promise<void> {
+  try {
+    const rep = await fetch(`sons/banque.mp3?${banque.version}`); if (!rep.ok) return;
+    const b = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await rep.arrayBuffer()), d = b.getChannelData(0), fin = b.sampleRate * (banque.repere + 0.2);
+    let pic = 0; for (let i = 0; i < fin; i++) if (Math.abs(d[i]) > Math.abs(d[pic])) pic = i;      // la compression décale un peu tout le fichier : le repère dit de combien
+    decalage = pic / b.sampleRate - banque.repere; sons = b;
+  } catch { /* sans bruitages, le reste marche quand même */ }
+}
+void charger();
+/** Joue un bruit, jamais deux fois tout à fait pareil. */
+function tirer(nom: keyof typeof banque.sons, volume = 1, pan = 0): void {
+  if (!ctx || ctx.state !== 'running' || !sons) return;
+  const [ou, duree] = banque.sons[nom], s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
+  s.buffer = sons; s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = FORCE * volume; p.pan.value = pan;
+  s.connect(g).connect(p).connect(sortie); s.start(0, ou + decalage, duree);
+}
+/** Prend au hasard une des variantes d'un bruit : pas0, pas1… */
+const un = (nom: string, n: number, volume = 1, pan = 0): void => tirer(`${nom}${Math.floor(Math.random() * n)}` as keyof typeof banque.sons, volume, pan);
+const FORCE = 1.15;
+
 const jouer = (f: () => void) => () => { if (ctx && ctx.state === 'running') f(); };
 
 export const son = {
-  pas: jouer(() => {
-    bruit(0.2).connect(filtre('lowpass', 420 + Math.random() * 260)).connect(enveloppe(0.5, 0.004, 0.13, 0.5));
-    note('sine', 95, 48, 0.09, enveloppe(0.4, 0.003, 0.1, 0.3));
-  }),
-  frapper: jouer(() => {
-    for (let i = 0; i < 3; i++) {
-      note('sine', 150, 70, 0.2, enveloppe(0.8, 0.002, 0.24, 0.6, i * 0.26), i * 0.26);
-      note('triangle', 417, 390, 0.3, enveloppe(0.13, 0.002, 0.42, 0.7, i * 0.26), i * 0.26);
-      note('triangle', 733, 720, 0.2, enveloppe(0.07, 0.002, 0.3, 0.7, i * 0.26), i * 0.26);
-    }
-  }),
-  volet: jouer(() => {
-    bruit(0.4).connect(filtre('bandpass', 2300, 3)).connect(enveloppe(0.7, 0.05, 0.17, 0.4));
-    note('triangle', 610, 560, 0.2, enveloppe(0.3, 0.002, 0.2, 0.5, 0.17), 0.17);
-  }),
-  verrou: jouer(() => {
-    for (const [r, f] of [[0, 240], [0.22, 190], [0.5, 120]] as const) {
-      note('square', f, f * 0.6, 0.05, enveloppe(0.2, 0.001, 0.09, 0.6, r), r);
-      note('triangle', f * 5.3, f * 5, 0.2, enveloppe(0.16, 0.001, 0.22, 0.7, r), r);
-    }
-  }),
-  grincer: jouer(() => {
-    const o = ctx!.createOscillator(), m = ctx!.createOscillator(), mg = ctx!.createGain(), t = ctx!.currentTime;
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(92, t);
-    for (let i = 1; i < 12; i++) o.frequency.linearRampToValueAtTime(78 + Math.random() * 90 + i * 4, t + i * 0.15);
-    m.frequency.value = 23; mg.gain.value = 26; m.connect(mg).connect(o.frequency);
-    o.connect(filtre('bandpass', 1150, 5)).connect(enveloppe(0.5, 0.3, 1.5, 0.8));
-    o.start(); m.start(); o.stop(t + 1.9); m.stop(t + 1.9);
-  }),
-  claquer: jouer(() => {
-    bruit(0.6).connect(filtre('lowpass', 520)).connect(enveloppe(1.1, 0.002, 0.4, 1));
-    note('sine', 88, 34, 0.5, enveloppe(1, 0.002, 0.6, 1));
-    note('triangle', 283, 270, 0.9, enveloppe(0.16, 0.002, 1.2, 1));
-  }),
-  touche: jouer(() => { note('square', 1180, 1180, 0.05, enveloppe(0.05, 0.002, 0.07, 0.2)); }),
-  refus: jouer(() => { note('sawtooth', 112, 104, 0.4, enveloppe(0.22, 0.01, 0.4, 0.4)); }),
-  accord: jouer(() => { note('square', 880, 880, 0.08, enveloppe(0.05, 0.002, 0.1, 0.3)); note('square', 1320, 1320, 0.12, enveloppe(0.05, 0.002, 0.18, 0.3, 0.11), 0.11); }),
-  levier: jouer(() => { note('triangle', 320, 150, 0.06, enveloppe(0.45, 0.001, 0.1, 0.4)); bruit(0.1).connect(filtre('highpass', 2200)).connect(enveloppe(0.25, 0.001, 0.05, 0.3)); }),
-  gresiller: jouer(() => {
-    for (let i = 0; i < 5; i++) bruit(0.6).connect(filtre('bandpass', 3400, 1.5)).connect(enveloppe(0.35, 0.002, 0.03 + Math.random() * 0.05, 0.3, i * 0.07 + Math.random() * 0.05));
-  }),
-  tir: jouer(() => {
-    bruit(1.2).connect(filtre('lowpass', 3800)).connect(enveloppe(2.2, 0.001, 0.32, 1.4));
-    bruit(1.6).connect(filtre('lowpass', 340)).connect(enveloppe(2.4, 0.002, 0.9, 1.6));
-    note('sine', 120, 26, 0.5, enveloppe(1.8, 0.001, 0.7, 1));
-  }),
-  clic: jouer(() => { note('triangle', 1450, 820, 0.03, enveloppe(0.5, 0.001, 0.05, 0.5)); note('square', 260, 140, 0.03, enveloppe(0.16, 0.001, 0.05, 0.4)); }),
-  pompe: jouer(() => {
-    for (const r of [0, 0.2]) { note('triangle', 520 - r * 700, 260, 0.05, enveloppe(0.35, 0.001, 0.09, 0.5, r), r); }
-    bruit(0.3).connect(filtre('bandpass', 1900, 1.4)).connect(enveloppe(0.6, 0.05, 0.12, 0.5));
-    bruit(0.6).connect(filtre('bandpass', 1300, 1.4)).connect(enveloppe(0.6, 0.02, 0.1, 0.5, 0.2));
-  }),
-  cartouche: jouer(() => { note('triangle', 2100 + Math.random() * 300, 1700, 0.05, enveloppe(0.12, 0.001, 0.12, 0.5)); note('sine', 330, 200, 0.05, enveloppe(0.25, 0.001, 0.06, 0.3)); }),
-  douille: jouer(() => { for (const [r, f] of [[0.25, 3100], [0.4, 3300], [0.5, 3000]] as const) note('triangle', f, f * 0.97, 0.08, enveloppe(0.07, 0.001, 0.14, 0.6, r), r); }),
-  poser: jouer(() => { note('sine', 170, 80, 0.07, enveloppe(0.45, 0.002, 0.09, 0.3)); bruit(0.1).connect(filtre('lowpass', 900)).connect(enveloppe(0.25, 0.002, 0.05, 0.3)); }),
-  scier: jouer(() => { for (let i = 0; i < 6; i++) bruit(1.4).connect(filtre('bandpass', i % 2 ? 2700 : 3300, 4)).connect(enveloppe(1.1, 0.06, 0.09, 0.3, i * 0.17)); }),
-  briquet: jouer(() => { bruit(0.1).connect(filtre('highpass', 3500)).connect(enveloppe(0.5, 0.001, 0.05, 0.2)); bruit(1.5).connect(filtre('bandpass', 800, 0.6)).connect(enveloppe(0.35, 0.35, 0.8, 0.3, 0.3)); }),
-  boire: jouer(() => { bruit(0.3).connect(filtre('highpass', 2500)).connect(enveloppe(0.5, 0.002, 0.18, 0.3)); for (let i = 0; i < 3; i++) note('sine', 190, 330, 0.09, enveloppe(0.3, 0.02, 0.08, 0.2, 0.35 + i * 0.2), 0.35 + i * 0.2); }),
-  sonnerie: jouer(() => { for (let i = 0; i < 2; i++) note('square', 1046, 1046, 0.09, enveloppe(0.045, 0.002, 0.1, 0.4, i * 0.14), i * 0.14); bruit(1).connect(filtre('bandpass', 1500, 2)).connect(enveloppe(0.12, 0.1, 0.7, 0.3, 0.4)); }),
-  piqure: jouer(() => { bruit(0.3).connect(filtre('highpass', 4200)).connect(enveloppe(0.5, 0.002, 0.16, 0.2)); note('sine', 60, 58, 0.12, enveloppe(0.9, 0.01, 0.14, 0.2, 0.35), 0.35); note('sine', 60, 58, 0.12, enveloppe(0.7, 0.01, 0.14, 0.2, 0.55), 0.55); }),
-  dent: jouer(() => { for (const r of [0, 0.13, 0.21]) note('triangle', 1700, 1500, 0.02, enveloppe(0.14, 0.001, 0.04, 0.5, r), r); }),
+  pas: () => { cote = -cote; un('pas', 4, 1, cote * 0.18); },
+  frapper: () => tirer('frapper'), volet: () => tirer('volet'), verrou: () => tirer('verrou'), grincer: () => tirer('grincer'), claquer: () => tirer('claquer'),
+  touche: () => tirer('touche'), refus: () => tirer('refus'), accord: () => tirer('accord'), levier: () => tirer('levier'), gresiller: () => tirer('gresiller'),
+  tir: () => tirer('tir', 1.25), clic: () => tirer('clic'), pompe: () => tirer('pompe'), cartouche: () => tirer('cartouche'), douille: () => tirer('douille'),
+  poser: () => tirer('poser'), scier: () => tirer('scier'), briquet: () => tirer('briquet'), boire: () => tirer('boire'), sonnerie: () => tirer('sonnerie'), piqure: () => tirer('piqure'),
+  dent: () => tirer('dent'), carte: () => un('carte', 2), gobelet: () => tirer('gobelet'), de: () => un('de', 2), craie: () => tirer('craie'), sonnette: () => tirer('sonnette'),
+  hacher: () => tirer('hacher'), metal: () => tirer('metal'), couler: () => tirer('couler'), tele: () => tirer('tele'), rire: () => tirer('rire'),
   acouphene: jouer(() => { note('sine', 3900, 3850, 3, enveloppe(0.05, 0.02, 3, 0)); }),
-  rire: jouer(() => { for (let i = 0; i < 5; i++) note('sawtooth', 74 - i * 3, 52, 0.12, enveloppe(0.35, 0.02, 0.13, 0.9, i * 0.17), i * 0.17); }),
-  carte: jouer(() => { bruit(0.2).connect(filtre('bandpass', 2600 + Math.random() * 500, 0.8)).connect(enveloppe(0.4, 0.03, 0.07, 0.25)); bruit(0.1).connect(filtre('lowpass', 1100)).connect(enveloppe(0.35, 0.002, 0.04, 0.25, 0.12)); }),
-  gobelet: jouer(() => { for (let i = 0; i < 16; i++) { const r = i * 0.058 + Math.random() * 0.03; note('triangle', 900 + Math.random() * 900, 700, 0.03, enveloppe(0.16, 0.001, 0.04, 0.25, r), r); } bruit(1).connect(filtre('lowpass', 700)).connect(enveloppe(0.3, 0.1, 0.8, 0.2)); }),
-  de: jouer(() => { note('triangle', 1300 + Math.random() * 500, 900, 0.03, enveloppe(0.22, 0.001, 0.06, 0.4)); note('sine', 260, 150, 0.04, enveloppe(0.2, 0.001, 0.05, 0.3)); }),
-  craie: jouer(() => { for (let i = 0; i < 3; i++) bruit(0.3).connect(filtre('bandpass', 3000 + i * 500, 3)).connect(enveloppe(0.35, 0.01, 0.06, 0.15, i * 0.09)); }),
-  sonnette: jouer(() => { for (const [f, g] of [[2093, 0.16], [4186, 0.05], [5590, 0.03]] as const) note('sine', f, f * 0.998, 1.4, enveloppe(g, 0.001, 1.4, 0.6)); }),
-  hacher: jouer(() => { bruit(0.3).connect(filtre('lowpass', 1500)).connect(enveloppe(1.6, 0.001, 0.10, 0.8)); note('sine', 140, 42, 0.25, enveloppe(1.6, 0.001, 0.3, 0.8)); note('triangle', 2900, 2850, 0.3, enveloppe(0.10, 0.001, 0.4, 0.8)); bruit(0.5).connect(filtre('bandpass', 900, 2)).connect(enveloppe(0.4, 0.01, 0.12, 0.4, 0.09)); }),
-  metal: jouer(() => { for (const [f, g] of [[2380, 0.12], [3710, 0.07], [5240, 0.04]] as const) note('triangle', f, f * 0.995, 0.4, enveloppe(g, 0.001, 0.5, 0.8)); bruit(0.1).connect(filtre('highpass', 3000)).connect(enveloppe(0.2, 0.001, 0.03, 0.4)); }),
-  couler: jouer(() => {
-    bruit(1.6).connect(filtre('bandpass', 620, 2)).connect(enveloppe(0.4, 0.25, 1, 0.4));
-    for (let i = 0; i < 7; i++) { const r = i * 0.17 + Math.random() * 0.06, f = 240 + Math.random() * 160; note('sine', f, f * 1.9, 0.07, enveloppe(0.22, 0.01, 0.07, 0.4, r), r); }
-  }),
   /** Une voix dans le combiné : on entend le ton, jamais les mots. */
   voix: (hauteur: number, lettres: number) => jouer(() => {
     for (let i = 0, r = 0; i < Math.min(22, lettres / 2.4); i++) {
@@ -225,5 +184,4 @@ export const son = {
     sature.connect(filtre('highpass', 170)).connect(g).connect(sortie); const e = c.createGain(); e.gain.value = 0.5; g.connect(e).connect(echo);
     bruit(1).connect(filtre('lowpass', 260)).connect(enveloppe(3.4, 0.001, 0.8, 0.6)); note('sine', 110, 24, 0.8, enveloppe(2.6, 0.001, 1, 0.4));
   }),
-  tele: jouer(() => { bruit(0.7).connect(filtre('bandpass', 2600, 0.5)).connect(enveloppe(0.2, 0.01, 0.5, 0.2)); note('sine', 60, 5200, 0.12, enveloppe(0.03, 0.01, 0.3, 0.2)); }),
 };

@@ -83,6 +83,7 @@ main.occupe #chat { pointer-events: none; }
 #entree.seuil #entrer:hover, #entree.seuil #entrer:focus-visible { color: #ff9d84; letter-spacing: .13em; text-shadow: 0 0 16px rgba(255, 50, 20, .9), 0 0 2px #000; }
 #entree.regles { display: block; padding: 0; background: #020202; overflow: hidden; text-align: left; }
 .poste { --l: min(133.33vh * 1.22, 122vw); position: absolute; left: 50%; top: 50%; width: var(--l); height: calc(var(--l) * .75); transform: translate(-45.5%, -50.5%); background: url(/poste/large.webp) center / 100% 100%; filter: brightness(1.25); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 82%, transparent); }
+#entree .fond { position: absolute; inset: 0; width: 100%; height: 100%; }
 .poste .ecran { position: absolute; left: 11.2%; top: 20.2%; width: 56.2%; height: 59.6%; container-type: size; display: flex; flex-direction: column; padding: 2.2% 3%; overflow: hidden; border-radius: 7% / 9%; background: radial-gradient(ellipse at 50% 45%, #0d1c0b, #060d06 70%, #020402); box-shadow: inset 0 0 5cqw #000; color: #b9dc99; text-shadow: 0 0 .5em rgba(95, 170, 62, .55); animation: tension 5s steps(24) infinite; }
 .poste .ecran::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: repeating-linear-gradient(rgba(0, 0, 0, .26) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 28% 14%, rgba(190, 230, 170, .07), transparent 42%), radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, .6)); }
 @keyframes tension { 0%, 100% { filter: brightness(1); } 47% { filter: brightness(1.05); } 50% { filter: brightness(.9); } 53% { filter: brightness(1.04); } }
@@ -107,6 +108,7 @@ main.occupe #chat { pointer-events: none; }
   .poste h3 { font-size: clamp(20px, 6.6cqw, 34px); } .poste canvas { height: auto; width: 100%; } .poste .corps { gap: 2cqh; } .poste .corps p { font-size: clamp(15px, 4.9cqw, 24px); }
   .poste dl { grid-template-columns: 1fr; font-size: clamp(14px, 4.5cqw, 21px); gap: .7cqh; } .poste .pied { flex-wrap: wrap; justify-content: center; } .poste .pied p { text-align: center; }
 }
+#entree.filtre .poste { background: none; mask-image: none; }          /* la photo est alors dessinée dans .fond, avec le filtre du jeu */
 @media (prefers-reduced-motion: reduce) { .poste .ecran, .poste .corps.allume { animation: none; } }
 
 #table { position: fixed; inset: 0; background: #030302; overflow: hidden; }

@@ -10,6 +10,8 @@ export interface Objet {
   style?: 'dessus' | 'dedans' | 'milieu' | 'muet'; etat?: () => boolean;
   /** Appelé quand on passe dessus (1) ou qu'on le quitte (0). */
   survol?: (x: number) => void;
+  /** Un levier qu'on tire de bas en haut, de 0 à 1. `part` : la part de la hauteur que le levier parcourt. */
+  glisse?: { part: number; valeur: () => number; changer: (x: number) => void; fini: () => void };
 }
 
 export const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
@@ -72,6 +74,7 @@ export class Interface {
       b.type = 'button'; b.className = o.style ?? ''; s.textContent = o.nom; b.append(s);
       if (o.etat) b.setAttribute('aria-pressed', String(o.etat()));
       b.onclick = () => { o.action(); if (o.etat) b.setAttribute('aria-pressed', String(o.etat())); };
+      if (o.glisse) this.tirer(b, o.glisse);
       if (o.survol) {
         b.onpointerenter = b.onfocus = () => o.survol!(1);
         b.onpointerleave = b.onblur = () => o.survol!(0);
@@ -82,6 +85,17 @@ export class Interface {
     this.retour.hidden = !quitter;
     if (quitter) { this.retour.textContent = quitter.texte; this.retour.onclick = quitter.action; }
     this.placer();
+  }
+
+  private tirer(b: HTMLButtonElement, g: NonNullable<Objet['glisse']>): void {
+    const dire = (): void => { b.setAttribute('aria-valuenow', String(Math.round(g.valeur() * 100))); };
+    const mettre = (x: number): void => { g.changer(Math.round(Math.min(1, Math.max(0, x)) * 20) / 20); dire(); };
+    const suivre = (e: PointerEvent): void => { const r = b.getBoundingClientRect(); mettre((0.5 - (e.clientY - r.top) / r.height) / g.part + 0.5); };
+    b.setAttribute('role', 'slider'); b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100'); b.setAttribute('aria-orientation', 'vertical'); b.style.touchAction = 'none'; dire();
+    b.onpointerdown = e => { b.setPointerCapture(e.pointerId); suivre(e); };
+    b.onpointermove = e => { if (b.hasPointerCapture(e.pointerId)) suivre(e); };
+    b.onpointerup = () => g.fini();
+    b.onkeydown = e => { const d = { ArrowUp: 0.1, ArrowRight: 0.1, ArrowDown: -0.1, ArrowLeft: -0.1 }[e.key]; if (d) { e.preventDefault(); mettre(g.valeur() + d); g.fini(); } };
   }
 
   placer(): void {
