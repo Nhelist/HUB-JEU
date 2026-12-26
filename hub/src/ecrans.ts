@@ -50,14 +50,15 @@ export class Ecran {
     c.fillText(texte, x, y, large);
   }
 
-  room(code: string, joueurs: readonly Assis[], moi: number): void {
+  /** `intrus` : quelqu'un de plus que ce que l'on voit autour de la table. */
+  room(code: string, joueurs: readonly Assis[], moi: number, intrus = false): void {
     this.effacer();
-    const { l, h } = this, m = l * 0.09, n = joueurs.length;
+    const { l, h } = this, m = l * 0.09, n = joueurs.length + (intrus ? 1 : 0);
     this.ligne('ROOM', l / 2, h * 0.15, h * 0.12, '#a9d68a', 'center');
     this.ligne(code, l / 2, h * 0.43, h * 0.42, '#d6f0b4', 'center');
     this.c.fillStyle = '#4c6e3a'; this.c.fillRect(m, h * 0.65, l - 2 * m, 3);
     this.ligne(`${n} joueur${n > 1 ? 's' : ''} sur ${PLACES}`, l / 2, h * 0.75, h * 0.115, '#c4e6a4', 'center');
-    this.ligne(joueurs.map(j => `${j.place === moi ? 'toi' : j.nom}${j.victoires ? ` ${j.victoires}` : ''}${j.present ? '' : ' (parti ?)'}`).join(', '), l / 2, h * 0.89, h * 0.08, '#7ea566', 'center', l - 2 * m);
+    this.ligne(joueurs.map(j => `${j.place === moi ? 'toi' : j.nom}${j.victoires ? ` ${j.victoires}` : ''}${j.present ? '' : ' (parti ?)'}`).join(', ') + (intrus ? ', lui' : ''), l / 2, h * 0.89, h * 0.08, '#7ea566', 'center', l - 2 * m);
     this.texture.needsUpdate = true;
   }
 

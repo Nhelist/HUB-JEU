@@ -22,7 +22,7 @@ const ENTRER: Record<NomJeu, string> = { cafards: 'S’attabler', menteur: 'S’
 const jeu = (new URLSearchParams(location.search).get('jeu') ?? 'chevrotine') as NomJeu;
 
 // ---------- le fil avec la cave
-const envoyer = (d: Demande | { t: 'sortir' } | { t: 'pretARecevoir' }): void => parent.postMessage({ hub: d }, '*');
+const envoyer = (d: Demande | { t: 'sortir' } | { t: 'pretARecevoir' } | { t: 'tour'; oui: boolean }): void => parent.postMessage({ hub: d }, '*');
 const file: Recu[] = [];
 let reveil: (() => void) | null = null;
 addEventListener('message', e => {
@@ -30,10 +30,20 @@ addEventListener('message', e => {
   if (e.source !== parent || !n) return;
   // ce qui se passe à côté du jeu n'attend pas la fin de l'étape en cours
   if (n.t === 'prets') prets(n); else if (n.t === 'geste') { if (enCours) void table.gesticuler(n.de, n.g, n.sur); } else if (n.t === 'hante') hanter(n); else if (n.t === 'points') points = n; else file.push(n);
+  if (n.t === 'etape') { recue = n.n; if (document.hidden) { envoyer({ t: 'vu', n: n.n }); envoyer({ t: 'tour', oui: !!partie && n.attend.includes(partie.moi) }); } }
   if (n.t === 'etape' || n.t === 'fermee') commencer();
   reveil?.();
 });
-async function suivante(): Promise<Recu> { while (!file.length) await new Promise<void>(ok => { reveil = ok; }); return file.shift()!; }
+/** Parti sur un autre onglet : les images s'arrêtent chez nous, mais les autres n'ont pas à attendre. */
+let recue = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden && recue) envoyer({ t: 'vu', n: recue }); });
+/** De retour après une longue absence : on saute à l'état de la table, et on ne montre que la dernière étape. */
+function rattraper(): void {
+  const fin = file.findIndex(n => n.t !== 'etape'), l = file.slice(0, fin < 0 ? undefined : fin) as Etape[];
+  if (l.filter(n => !n.evs.every(x => x.quoi === 'pret')).length < 4) return;
+  const saute = l.at(-2)!; file.splice(0, l.length - 1, { ...saute, evs: [], attend: [] });
+}
+async function suivante(): Promise<Recu> { while (!file.length) await new Promise<void>(ok => { reveil = ok; }); rattraper(); return file.shift()!; }
 
 let commencer: () => void = () => {};
 const commence = new Promise<void>(ok => { commencer = ok; });
@@ -73,7 +83,7 @@ function montrerHumeurs(n: Etape): void { humeurs.montrer(elimine(n, partie.moi)
 function offrir(n: Etape): void {
   const oui = n.attend.includes(partie.moi);
   if (oui && !aNous) finTour = performance.now() + n.secondes * 1000;
-  aNous = oui;
+  aNous = oui; envoyer({ t: 'tour', oui });
   montrerHumeurs(n);
   if (oui) table.choisir(n.vue, a => { aNous = false; envoyer({ t: 'coup', a }); }); else ui.poser([]);
   afficher();

@@ -57,6 +57,9 @@ export class Lieu {
   /** Le même, mais qui s'allume et s'éteint en douceur. */
   private readonly eclat: Record<string, number> = {};
   volet = 0;
+  /** À vrai, les écrans des portes montrent des yeux qui suivent `regardPortes`. */
+  yeux = false;
+  readonly regardPortes = new THREE.Vector2();
   /** Lueur du ciel et des fenêtres dans la rue : 0, il ne reste que l'enseigne et la lampe. */
   nuit = 1;
   neon!: Neon;
@@ -314,6 +317,7 @@ export class Lieu {
     this.traces.animer(l.cave);
     this.enseignes.forEach(({ e, verre: { uniforms: u } }, i) => {
       if (this.zoneCave.visible) e.dessiner(t);
+      e.regard = this.yeux ? [this.regardPortes.x, this.regardPortes.y] : null;
       const saute = Math.sin(t * 1.3 + i * 2.1) + Math.sin(t * 3.7 + i) > 1.93;      // de temps en temps, l'image se perd dans la neige
       u['marche'].value = 1.15 + 0.85 * this.eclat[`enseigne${i}`]; u['neige'].value = saute ? 0.8 : 0.10;
     });

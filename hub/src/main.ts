@@ -268,8 +268,17 @@ addEventListener('message', e => {
   if (!d) return;
   if (d.t === 'pretARecevoir') { pret = true; for (const n of derniers.splice(0)) versJeu(n); }
   else if (d.t === 'sortir') void scene(quitterTable);
+  else if (d.t === 'tour') { aMoi = (d as unknown as { oui: boolean }).oui; appeler(); }
   else room?.envoyer(d as never);
 });
+/** On joue pendant que la page est derrière une autre : le titre de l'onglet appelle. */
+let aMoi = false, appel = 0;
+const TITRE = document.title;
+function appeler(): void {
+  clearInterval(appel); document.title = TITRE;
+  if (aMoi && document.hidden) { let k = 0; appel = window.setInterval(() => { document.title = ++k % 2 ? 'À toi de jouer !' : TITRE; }, 1000); document.title = 'À toi de jouer !'; }
+}
+document.addEventListener('visibilitychange', appeler);
 
 /** La soirée continue : la page du jeu suivant remplace celle-ci, sans repasser par la cave. */
 function changerDeJeu(jeu: NomJeu): void {
@@ -445,6 +454,7 @@ async function approcher(i: number): Promise<void> {
 
 async function quitterTable(): Promise<void> {
   room?.envoyer(ouvert?.ensemble ? { t: 'cave' } : { t: 'occupe', oui: false });
+  aMoi = false; appeler();
   cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null; pret = false; derniers = [];
   pause(false); relancer();
   for (const p of lieu.portesJeu) p.rotation.y = 0;
@@ -472,11 +482,35 @@ function surveillerFenetre(dt: number): void {
   if (!lieu.guetteurVisible && !pres && (revient -= dt) < 0) lieu.guetteurVisible = true;
 }
 
-// ---------- à table, il arrive que la lumière baisse, et que quelqu'un soit là
+// ---------- à table, il arrive des choses : la lumière baisse, quelqu'un est là, un écran te regarde…
 let absence = 35;
+/** Une porte s'entrebâille sur le noir, puis se referme d'un coup sec si on la regarde. */
+async function entrouvrir(): Promise<void> {
+  const i = Math.floor(Math.random() * 4), p = lieu.portesJeu[i], libre = (): boolean => aTable && !ouvert && !ui.occupe, x = new THREE.Vector3();
+  await regie.animer(5, k => { if (libre()) p.rotation.y = 0.42 * k * k * (3 - 2 * k); });
+  let surprise = false;
+  for (let t = 0; t < 14 && libre() && !surprise; t += 0.1) {
+    x.copy(v(lieu.plan.portes[i], lieu.plan.cave.yf, lieu.plan.cave.zc + 1)).project(regie.camera);
+    surprise = t > 0.6 && Math.abs(x.x - regie.pointeur.x) < 0.14 && Math.abs(x.y - regie.pointeur.y) < 0.5;
+    await regie.attendre(0.1);
+  }
+  if (!libre() && ouvert) return;
+  const de = p.rotation.y; await regie.animer(0.16, k => { if (!ouvert) p.rotation.y = de * (1 - k * k); }); if (surprise && libre()) { son.claquer(); regie.trembler(0.004); }
+}
+/** Les quatre écrans deviennent des yeux, et suivent la souris. */
+async function surveiller(): Promise<void> { lieu.yeux = true; await regie.animer(3.6, () => lieu.regardPortes.copy(regie.pointeur)); lieu.yeux = false; }
+/** La télé compte quelqu'un de plus. */
+async function compterEnTrop(): Promise<void> {
+  const ecrire = (oui: boolean): void => { if (room && aTable && !auMiroir) lieu.tele.room(room.code, presents, maPlace, oui); };
+  for (const [oui, t] of [[true, 0.12], [false, 0.25], [true, 1.7], [false, 0]] as const) { ecrire(oui); lieu.teleAllumee = 0.55; await regie.attendre(0.07); lieu.teleAllumee = 1; await regie.attendre(t); }
+}
 function roder(dt: number): void {
   if (!aTable || ouvert || ui.occupe || (absence -= dt) > 0) return;
-  absence = 40 + Math.random() * 55;
+  absence = 28 + Math.random() * 40;
+  const autres = Math.random();
+  if (autres < 0.25) { void entrouvrir(); return; }
+  if (autres < 0.50) { void surveiller(); return; }
+  if (autres < 0.65 && room) { void compterEnTrop(); return; }
   const { table: [tx, ty], cave: { zc, yf } } = lieu.plan, cote = Math.random() < 0.5 ? -1 : 1, { malaise } = regie, c = lieu.courant;
   void (async () => {
     regie.malaise = 1;
@@ -556,7 +590,7 @@ async function demarrer(): Promise<void> {
       await regie.aller({ ...vue('rue'), duree: 4.2 }, 34); objetsRue();
     });
   };
-  if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { lieu, regie, avancer, entendre, arreter: () => { tourne = false; } } });
+  if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { lieu, regie, avancer, entendre, entrouvrir, surveiller, compterEnTrop, arreter: () => { tourne = false; } } });
 }
 
 void demarrer();
