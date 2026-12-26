@@ -42,7 +42,7 @@ function oeil(c: CanvasRenderingContext2D, t: number, [rx, ry]: readonly [number
   c.restore();
 }
 
-const JEUX: [Dessin, string[]][] = [[vermine, ['Les', 'Cafards']], [main, ['Cinq', 'Doigts']], [cartouches, ['Chevrotine']], [revolver, ['Le', 'Menteur']]];
+const JEUX: [Dessin, string[]][] = [[vermine, ['Les', 'Cafards']], [main, ['Cinq', 'Doigts']], [cartouches, ['Chevro-', 'tine']], [revolver, ['Le', 'Menteur']]];
 
 export class Enseigne {
   readonly texture: CanvasTexture;
@@ -68,9 +68,8 @@ export class Enseigne {
     if (this.regard) { oeil(c, n / 8 + this.jeu * 0.13, this.regard, (1.5 - this.jeu) * 0.35); this.texture.needsUpdate = true; return; }
     dessin(c, n / 8 + this.jeu * 3);
     c.fillStyle = CLAIR; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const seul = mots.length === 1;
-    c.font = `${seul ? 56 : 68}px "Special Elite", "Courier New", monospace`;
-    mots.forEach((m, i) => c.fillText(m, 273, seul ? 94 : 56 + i * 70, 262));
+    c.font = `68px "Special Elite", "Courier New", monospace`;
+    mots.forEach((m, i) => c.fillText(m, 273, 56 + i * 70, 262));
     this.texture.needsUpdate = true;
   }
 }

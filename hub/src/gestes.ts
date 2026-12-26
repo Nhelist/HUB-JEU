@@ -4,6 +4,7 @@ import type { Objet } from './chevrotine/regles';
 import { POINTER, type Baton, type Position } from './doigte';
 import { Etabli, HAUT, type Morceau, type PlanTable } from './etabli';
 import type { Membre, Prise } from './membres';
+import type { Nous } from './nous';
 import { son } from './son';
 
 type V = THREE.Vector3;
@@ -103,6 +104,28 @@ export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
     if (!tire || !detente) return d;
     const x = [...d]; x[5] += 0.35 * tire; x[6] += 0.25 * tire; return x;
   }
+
+  /** Nos deux mains sur le fusil, tant qu'on ne le lâche pas : la droite à la détente, la gauche sous le canon. La droite le prend seule, la gauche ne la rejoint qu'une fois le fusil levé. Quand il se retourne vers nous, elles passent par-dessous. */
+  protected prendreFusil(nous: Nous, arme: THREE.Object3D, leve: () => number, recul: () => number): void {
+    nous.bras.forEach((b, i) => {
+      const droite = i === 0, s = droite ? 1 : -1;
+      b.vers(() => {
+        const dir = (x: number, y: number, z: number): V => vec(x, y, z).applyQuaternion(arme.quaternion), l = Math.min(1, leve() * 1.4), v_ = nous.visage(), axe = dir(1, 0, 0);
+        const avant = v_.avant.clone().setY(0).normalize(), vers = avant.clone().addScaledVector(axe, -0.7 * avant.dot(axe)), tourne = THREE.MathUtils.smoothstep(-axe.dot(avant), 0.1, 0.8), x = (droite ? -0.09 - 0.08 * l : 0.10) + (droite ? 0.15 : 0.12) * tourne;
+        // posé, on l'attrape par-dessus ; levé, la gauche passe dessous et la droite serre par le côté
+        const q = b.orienter(vers, dir(0, -1, 0)).slerp(droite ? b.orienter(axe.clone().add(vec(0, 0.25, 0)), dir(0, 0, -1)) : b.orienter(axe.clone().multiplyScalar(0.55).add(dir(0, 0, 0.8)), dir(0, 1, 0)), l);
+        const p = vec(x, 0.035, 0).lerp(droite ? vec(x, -0.02, 0.030) : vec(x, -0.040, 0), l).applyQuaternion(arme.quaternion).add(arme.position);
+        if (tourne > 0) {
+          const g = vec(x, -0.012, 0).applyQuaternion(arme.quaternion).add(arme.position), epaule = nous.corps.localToWorld(b.s.epaule.clone()), f = g.clone().sub(epaule).normalize().addScaledVector(v_.droite, -0.75 * s), n = axe.clone().cross(f).normalize(); if (n.y < 0) n.negate();
+          q.slerp(b.orienter(f.addScaledVector(n, -f.dot(n)).normalize(), n), tourne); p.lerp(g.addScaledVector(n, -0.032), tourne);
+        }
+        const vient = droite ? 1 : THREE.MathUtils.smoothstep(leve(), 0.35, 0.95);
+        if (vient < 1) { p.lerp(nous.repos(b), 1 - vient); q.slerp(nous.corps.quaternion, 1 - vient); if (vient < 0.6) return { p, q, plie: 0.25 }; }
+        return { p, q, plie: 0.9, d: this.doigtsFusil(b, { p, q }, arme, droite, `nous${l.toFixed(1)},${tourne.toFixed(1)}`, Math.min(1, recul() * 1.5)) };
+      }, 0.34 + 0.06 * i, 0.05);
+    });
+  }
+  protected lacherFusil(nous: Nous): void { for (const b of nous.bras) if (b.occupee) b.vers(null, 0.4, 0.03); }
 
   // ---------- le revolver
   /**

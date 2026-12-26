@@ -124,13 +124,13 @@ export class TableChevrotine extends Salle<Etat> {
   }
   async bouger(de: number | null, sur?: number, duree = 0.6): Promise<void> {
     const n = ++this.geste, ombre = this.arme.getObjectByName('ombre')!, avant = this.tireur;
-    if (de !== null && avant !== null && avant !== de) this.lacherPrise(avant);
+    if (de !== null && avant !== null && avant !== de) { if (avant === this.moi) this.lacherFusil(this.nous); this.lacherPrise(avant); }
     if (de !== null && de !== this.moi && avant !== de) {            // il pose d'abord les mains dessus, puis il le lève
       const { p, q } = this.appui, dp = p.clone(), dq = q.clone(), b = this.devant(de); this.tireur = de; this.prises.splice(0, 2, ...PORTE);
       this.arme.getObjectByName('ombre')!.visible = true; this.tenir(de, [this.saisie(0), this.saisie(1)], 0.55);
       await this.regie.animer(0.6, k => { if (n === this.geste) { p.lerpVectors(dp, b.p, doux(k)); q.slerpQuaternions(dq, b.q, doux(k)); } });
       if (n !== this.geste) return;
-    } else if (de === this.moi) this.tireur = de;
+    } else if (de === this.moi) { this.tireur = de; if (avant !== de) { this.prendreFusil(this.nous, this.arme, () => this.leve, () => this.recul); await this.attendre(0.26); if (n !== this.geste) return; } }
     const autre = de !== null && de !== this.moi, pr = [...this.prises], pv = sur === de ? RETOURNE : PORTE;
     if (autre) { this.tourner(de, sur !== undefined && sur !== de ? 0.6 : 0.22, sur === de); this.regarder(de, sur === undefined || sur === de ? null : this.tete(sur).clone()); }
     if (de === null) this.mettreEnJoue(null);
@@ -152,7 +152,7 @@ export class TableChevrotine extends Salle<Etat> {
       this.leve = leve + ((de === null ? 0 : 1) - leve) * s; ombre.visible = de === null && s > 0.9;
       if (de === null && !pose && s > 0.97) { pose = true; son.poser(); }
     });
-    if (n === this.geste && de === null) { if (avant !== null) this.lacherPrise(avant); this.tireur = null; }
+    if (n === this.geste && de === null) { if (avant === this.moi) this.lacherFusil(this.nous); if (avant !== null) this.lacherPrise(avant); this.tireur = null; }
   }
   private async amener(n: number, b: { p: THREE.Vector3; q: THREE.Quaternion }, duree: number, haut: number): Promise<void> {
     const { p, q } = this.appui, dp = p.clone(), dq = q.clone(), leve = this.leve, ombre = this.arme.getObjectByName('ombre')!;

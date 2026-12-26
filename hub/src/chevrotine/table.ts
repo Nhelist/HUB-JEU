@@ -194,6 +194,8 @@ export class Table extends Plateau<PlanDuel> {
   /** 1 quand il met en joue. */
   private epaule = 0;
   private tient = false;
+  /** C'est nous qui avons le fusil. */
+  private anous = false;
   private geste = 0;
   private readonly appui = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   private leve = 0;
@@ -208,6 +210,12 @@ export class Table extends Plateau<PlanDuel> {
       await this.regie.attendre(0.55);
       if (n !== this.geste) return;
     }
+    const anous = !lui && !repos;
+    if (anous !== this.anous && this.nous) {
+      this.anous = anous;
+      if (anous) { this.prendreFusil(this.nous, this.arme, () => this.leve, () => this.recul); await this.regie.attendre(0.26); if (n !== this.geste) return; }
+      else if (lui) this.lacherFusil(this.nous);
+    }
     const { p, q } = this.appui, de = p.clone(), dq = q.clone(), b = this.poseArme(pose), leve = this.leve, bosse = Math.min(0.05, de.distanceTo(b.p) * 0.12);
     const prises = PRISES[pose], avant = [...this.prises], ep = this.epaule, vise = pose === 'luiVersMoi' ? 1 : 0;
     let pose_ = false;
@@ -221,6 +229,7 @@ export class Table extends Plateau<PlanDuel> {
       if (repos && !pose_ && s > 0.97) { pose_ = true; son.poser(); }
     });
     if (n === this.geste && !lui && this.tient) { this.lacherArme(); }
+    if (n === this.geste && repos && this.nous) this.lacherFusil(this.nous);
   }
   private lacherArme(): void { this.tient = false; for (const { bras } of this.mains) bras.vers(null, 0.5, 0.05); }
   /** Le fusil respire avec celui qui le tient, et saute au coup de feu. */
