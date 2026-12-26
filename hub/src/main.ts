@@ -573,8 +573,7 @@ async function demarrer(): Promise<void> {
   lieu.courant.rue = 0; lieu.nuit = 0.06;
   regie.tailler(innerWidth, innerHeight);
   addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); ui.placer(); });
-  const viser = (e: PointerEvent) => regie.pointeur.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
-  addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
+  regie.suivreLePointeur();
   addEventListener('keydown', e => { if (e.key === 'Escape') ui.echap(); else clavier?.(e); });
 
   relancer();

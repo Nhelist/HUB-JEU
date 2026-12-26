@@ -13,6 +13,9 @@ export const doux = (t: number): number => Math.min(1, t * t * t * (t * (t * 6 -
 /** Allure de marche : on prend son élan, on garde le pas, on ralentit. */
 const allure = (t: number, r = 0.24): number => (t < r ? t * t / (2 * r * (1 - r)) : t > 1 - r ? 1 - (1 - t) ** 2 / (2 * r * (1 - r)) : (t - r / 2) / (1 - r));
 
+/** Le champ vertical le plus large, atteint sur un téléphone tenu droit : au-delà, l'image se déforme. */
+const LARGE = 98;
+
 export class Regie {
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.03, 40);
   readonly position = new THREE.Vector3();
@@ -24,6 +27,8 @@ export class Regie {
   grosPlan = false;
   /** Sur un écran très étroit, la caméra recule plutôt que de couper les bords de la table. */
   recule = false;
+  /** Sur un écran très bas (téléphone couché), on voit plus large, pour que la phrase du haut ne cache pas celui d'en face. */
+  ouvre = false;
   readonly pointeur = new THREE.Vector2();
   private readonly suivi = new THREE.Vector2();
   /** Fièvre de l'image, de 0 à 1 : coins plus noirs, ombres rouges, respiration. Suivie en douceur. */
@@ -110,6 +115,15 @@ export class Regie {
     void this.animer(g === 'rire' ? 1.5 : 1, k => { const f = Math.sin(Math.PI * k); this.tangue.set(g === 'non' ? 0.055 * f * Math.sin(k * Math.PI * 5) : 0, g === 'oui' ? -0.022 * f * (1 - Math.cos(k * Math.PI * 6)) : g === 'rire' ? 0.007 * f * Math.sin(k * 60) : 0); });
   }
   private readonly tangue = new THREE.Vector2();
+  /** Le regard suit la souris. Au doigt, il revient droit devant un peu après qu'on a relâché. */
+  suivreLePointeur(): void {
+    let retour = 0;
+    const viser = (e: PointerEvent): void => {
+      window.clearTimeout(retour); this.pointeur.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+      if (e.pointerType === 'touch') retour = window.setTimeout(() => this.pointeur.set(0, 0), 1500);
+    };
+    addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
+  }
   trembler(force: number): void { if (reglages.secousses) this.secousse = force; }
 
   image(scene: THREE.Scene, t: number, dt: number): void {
@@ -120,11 +134,11 @@ export class Regie {
     this.secousse *= Math.exp(-dt * 6);
     const c = this.camera, bouge = reglages.secousses ? 1 : 0, suit = (x: number) => (this.coupe ? 1 : 1 - Math.exp(-dt * x));
     const vert = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this.champ) / 2) / c.aspect) * THREE.MathUtils.RAD2DEG;
-    c.fov = THREE.MathUtils.clamp(vert, 50, 90); c.updateProjectionMatrix();
+    c.fov = THREE.MathUtils.clamp(vert, this.ouvre && innerHeight < 460 ? 58 : 50, LARGE); c.updateProjectionMatrix();
     this.elan += (this.pas - this.elan) * suit(4);
     this.tete.lerp(this.position, suit(13));
     this.regard.slerp(this.voulu.setFromRotationMatrix(this.viseur.lookAt(this.position, this.cible, c.up)), suit(9));
-    this.retrait += ((this.recule && vert > 90 ? 1 - Math.tan(THREE.MathUtils.degToRad(vert) / 2) : 0) - this.retrait) * suit(5);
+    this.retrait += ((this.recule && vert > LARGE ? 1 - Math.tan(THREE.MathUtils.degToRad(vert) / 2) / Math.tan(THREE.MathUtils.degToRad(LARGE) / 2) : 0) - this.retrait) * suit(5);
     this.ampleur.x += ((this.grosPlan ? 0.05 : c.aspect < 1 ? 0.42 : 0.17) - this.ampleur.x) * suit(3); this.ampleur.y += ((this.grosPlan ? 0.04 : 0.10) - this.ampleur.y) * suit(3);
     this.coupe = false;
     c.position.copy(this.tete).addScaledVector(this.recul.subVectors(this.cible, this.position), this.retrait);

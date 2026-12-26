@@ -87,8 +87,7 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   regie.poser([0, p[1] - 0.5, p[2] + 0.25], c); regie.champ = r.champ;
   regie.tailler(innerWidth, innerHeight);
   addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); ui.placer(); });
-  const viser = (ev: PointerEvent) => regie.pointeur.set(ev.clientX / innerWidth * 2 - 1, 1 - ev.clientY / innerHeight * 2);
-  addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
+  regie.suivreLePointeur();
   addEventListener('keydown', ev => { if (ev.key === 'Escape') ui.echap(); });
   await r.pret({ regie, ui, table });
   regie.image(table.scene, 0, 0);

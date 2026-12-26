@@ -46,7 +46,8 @@ main.assis #retour { left: 6px; transform: none; }          /* à table, la tél
 #reglages input { appearance: none; flex: 1; min-width: 0; height: 30px; margin: 0; background: linear-gradient(90deg, #86ab6c var(--v), #34362a var(--v)) center / 100% 3px no-repeat; cursor: pointer; }
 #reglages input::-webkit-slider-thumb { appearance: none; width: 12px; height: 22px; background: #a9d68a; }
 #reglages input::-moz-range-thumb { width: 12px; height: 22px; border: 0; border-radius: 0; background: #a9d68a; }
-@media (max-width: 720px) { #replique { width: calc(100vw - 112px); padding-inline: 6px; } }
+@media (max-width: 720px) { #replique { width: calc(100vw - 112px); padding-inline: 6px; background: radial-gradient(closest-side, rgba(3, 3, 2, .82) 40%, rgba(3, 3, 2, 0)); } }
+@media (max-height: 460px) and (min-aspect-ratio: 1/1) { #replique { top: 0; padding: 6px 24px; font-size: 17px; } .loge #replique { top: auto; } }
 
 #question { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); width: min(88vw, 420px); text-align: center; font-size: 24px; color: var(--fort); text-shadow: 0 0 6px #000, 0 0 16px #000; }
 #question span { display: flex; gap: 14px; margin-top: 12px; }

@@ -116,7 +116,7 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
   /** Graine du vacillement de la lampe. */
   protected graine = 3;
 
-  constructor(regie: Regie) { super(regie); }
+  constructor(regie: Regie) { super(regie); regie.ouvre = true; }
   oeilDe(s: number): THREE.Vector3 { return this.tete(s); }
   acteur(s: number): Acteur { return s === this.moi ? this.nous : this.invites.get(s)!; }
 

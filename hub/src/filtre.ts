@@ -7,7 +7,8 @@ float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.3
 float trame2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float trame(vec2 a) { return trame2(a * 0.25) / 16.0 + trame2(a * 0.5) / 4.0 + trame2(a); }
 void main() {
-  float lignes = mix(taille.y, min(taille.y, LIGNES), filtre); vec2 grille = vec2(floor(lignes * taille.x / taille.y), lignes);
+  // sur un téléphone tenu droit, des pixels plus fins : l'image est étroite, les noms des jeux deviendraient illisibles
+  float lignes = mix(taille.y, min(taille.y, LIGNES * clamp(0.9 * taille.y / taille.x, 1.0, 1.8)), filtre); vec2 grille = vec2(floor(lignes * taille.x / taille.y), lignes);
   vec2 pix = floor(u * grille), p = (pix + 0.5) / grille;
   // l'image respire, comme si on avait de la fièvre
   p += malaise * 0.0016 * vec2(sin(p.y * 7.0 + t * 0.7), cos(p.x * 6.0 + t * 0.53)); p = 0.5 + (p - 0.5) * (1.0 - malaise * 0.006 * (1.0 + sin(t * 0.9)));
