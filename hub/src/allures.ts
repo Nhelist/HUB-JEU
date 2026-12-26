@@ -46,10 +46,10 @@ export function separer(g: THREE.BufferGeometry, sol: number): { corps: number[]
 
 interface Forme { nom: string; v: string; n: string; c: string; f: string }
 const octets = (s: string): ArrayBuffer => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
-const SOMMETS = /* glsl */ `attribute vec3 teinte; varying vec3 vCoul, vN, vP;
+const SOMMETS = /* glsl */ `attribute vec3 teinte; centroid varying vec3 vCoul, vN, vP;
 void main() { vCoul = teinte; vN = mat3(modelMatrix) * normal; vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`;
-const FRAGMENTS = /* glsl */ `uniform vec3 lampe; uniform float vive, fond, gain, gras; varying vec3 vCoul, vN, vP;
-void main() { vec3 n = normalize(vN), l = lampe - vP; float d = dot(l, l); l /= sqrt(d); vec3 c = pow(vCoul, vec3(2.2)), o = normalize(cameraPosition - vP);
+const FRAGMENTS = /* glsl */ `uniform vec3 lampe; uniform float vive, fond, gain, gras; centroid varying vec3 vCoul, vN, vP;
+void main() { vec3 n = vN / max(length(vN), 0.05), l = lampe - vP; float d = dot(l, l); l /= sqrt(d); vec3 c = pow(clamp(vCoul, 0.0, 1.0), vec3(2.2)), o = normalize(cameraPosition - vP);
   float jour = max(dot(n, l) * 0.80 + 0.20, 0.0) * 1.1 / (d + 0.45), dos = 0.5 + 0.5 * n.y, face = max(dot(n, o), 0.0); vec3 h = normalize(l + o);
   vec3 r = c * (vec3(1.0, 0.80, 0.46) * jour * vive * 1.5 + vec3(0.15, 0.16, 0.115) * (0.30 + 0.45 * dos + 0.45 * face) * fond) + vec3(1.0, 0.80, 0.5) * gras * pow(max(dot(n, h), 0.0), 34.0) * jour * vive;
   gl_FragColor = vec4(r * gain, 1.0); }`;

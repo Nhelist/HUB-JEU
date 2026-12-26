@@ -72,7 +72,7 @@ class Invite implements Acteur {
   voulue = 0; bascule = 0; lacet = 0; lacetVoulu = 0;
   /** Ce qu'il dit avec sa tête : quoi, et depuis combien de secondes. */
   mime: { g: Geste; t: number } | null = null;
-  private hoche = 0; private nie = 0;
+  private hoche = 0; private nie = 0; private temps = 0;
   /** Il rit : ses épaules sautent. De 0 à 1. */
   rire = 0;
   repos(b: Membre): THREE.Vector3 { return b.s.paume.clone().applyQuaternion(this.tour.quaternion); }
@@ -81,13 +81,13 @@ class Invite implements Acteur {
   fixer(crane: THREE.Mesh): void { this.crane = crane; this.pose.copy(crane.position).sub(this.cou); }
   tournerTete(dt: number): void {
     const s = 1 - Math.exp(-dt * 6), q = new THREE.Quaternion(); this.bascule += (this.voulue - this.bascule) * s; this.lacet += (this.lacetVoulu - this.lacet) * s * 0.6;
-    let oui = 0, non = 0, rit = 0;
+    let oui = 0, non = 0, rit = 0; this.temps += dt;
     if (this.mime) {
-      const { g } = this.mime, x = (this.mime.t += dt) / (g === 'rire' ? 1.7 : 1.15), force = Math.sin(Math.PI * Math.min(1, x)) ** 0.6; if (x >= 1) this.mime = null;
-      if (g === 'oui') oui = -force * (0.5 - 0.5 * Math.cos(x * Math.PI * 6)); else if (g === 'non') non = force * Math.sin(x * Math.PI * 5); else if (g === 'rire') rit = force;
+      const { g } = this.mime, x = (this.mime.t += dt) / (g === 'rire' ? 1.9 : 1.6), force = Math.sin(Math.PI * Math.min(1, x)) ** 0.6; if (x >= 1) this.mime = null;
+      if (g === 'oui') oui = -force * (0.5 - 0.5 * Math.cos(x * Math.PI * 5.6)); else if (g === 'non') non = force * Math.sin(x * Math.PI * 5.4); else if (g === 'rire') rit = force;
     }
-    const vite = 1 - Math.exp(-dt * 18); this.hoche += (oui * 0.75 + rit * 0.55 - this.hoche) * vite; this.nie += (non - this.nie) * vite; this.rire += (rit - this.rire) * vite;
-    this.crane.quaternion.setFromAxisAngle(HAUT, this.lacet + 0.30 * this.nie).multiply(q.setFromAxisAngle(this.avant.clone().cross(HAUT).normalize(), 0.34 * (this.bascule + this.hoche)));
+    const vite = 1 - Math.exp(-dt * 18); this.hoche += (oui * 1.35 + rit * (0.85 + 0.16 * Math.sin(this.temps * 24)) - this.hoche) * vite; this.nie += (non - this.nie) * vite; this.rire += (rit - this.rire) * vite;
+    this.crane.quaternion.setFromAxisAngle(HAUT, this.lacet + 0.52 * this.nie).multiply(q.setFromAxisAngle(this.avant.clone().cross(HAUT).normalize(), 0.34 * (this.bascule + this.hoche)));
     this.crane.position.copy(this.pose).applyQuaternion(this.crane.quaternion).add(this.cou);
   }
   visage(): Visage {
