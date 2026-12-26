@@ -84,7 +84,7 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   };
 
   const [p, c] = table.plan.vues[r.vue];
-  regie.poser([0, p[1] - 0.5, p[2] + 0.25], c); regie.champ = r.champ;
+  regie.poser([0, p[1] - 0.5, p[2] + 0.25], c); regie.champ = r.champ; regie.ouvre = true;
   regie.tailler(innerWidth, innerHeight);
   addEventListener('resize', () => { regie.tailler(innerWidth, innerHeight); ui.placer(); });
   regie.suivreLePointeur();

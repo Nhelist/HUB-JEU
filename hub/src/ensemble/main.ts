@@ -93,7 +93,11 @@ async function etape(n: Etape): Promise<void> {
   const debut = !enCours; derniere = n;
   // quelqu'un d'autre a choisi pendant qu'on réfléchit : on ne nous coupe pas
   if (enCours && aNous && n.evs.length && n.evs.every(x => x.quoi === 'pret') && n.attend.includes(partie.moi)) { courante = n; for (const ev of n.evs) await table.jouer(ev, n.vue, n.evs); envoyer({ t: 'vu', n: n.n }); return; }
-  await libre(); ui.poser([]); aNous = false;
+  await libre(); ui.poser([]); if (aNous) {
+    await table.renoncer();
+    if (n.evs.length && n.evs[0].quoi !== 'depart') { table.dire('Trop lent. On a joué pour toi.', 1600); await regie.attendre(1.1); }
+  }
+  aNous = false;
   if (regie.grosPlan) { regie.grosPlan = false; const [p, c] = table.plan.vues.jeu; await regie.aller({ par: [p], vers: [c], duree: 0.4, marche: false }, 60); }
   if (!n.evs.length) { await table.installer(partie.joueurs, partie.moi); table.remettre(n.vue); enCours = true; courante = n; table.dire('Te revoilà.', 2000); }
   else {

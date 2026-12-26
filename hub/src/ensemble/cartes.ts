@@ -14,6 +14,7 @@ abstract class SalleCartes<E> extends Salle<E> implements Hote {
   remettre(e: E): void { this.spectacle.remettre(e); }
   jouer(ev: { quoi: string }, e: E): Promise<void> { return this.spectacle.jouer(ev, e); }
   choisir(e: E, envoyer: (a: unknown) => void): void { this.spectacle.choisir(e, envoyer); }
+  override renoncer(): Promise<void> { return this.spectacle.renoncer(); }
   titre(e: E): [string, string] { return this.spectacle.titre(e); }
   ligne(e: E, s: number): Ligne { return this.spectacle.ligne(e, s); }
   override oublierJoueur(s: number): void { this.spectacle.oublier(s); }

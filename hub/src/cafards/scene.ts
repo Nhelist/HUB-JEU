@@ -45,6 +45,7 @@ export class SceneCafards implements Spectacle<Etat> {
   remettre(e: Etat): void { this.poserTout(e); this.tenir(e); }
   oublier(s: number): void { for (const c of [...this.mains[s].splice(0), ...this.prises[s].splice(0)]) this.h.retirer(c); }
   private poserTout(e: Etat): void {
+    this.rangement = null;
     for (const c of [...this.mains.flat(), ...this.prises.flat(), ...this.pile, ...(this.offerte ? [this.offerte] : [])]) this.h.retirer(c);
     const { paquet, h } = this; this.offerte = null; this.dite = null; this.ranger();
     this.mains = e.mains.map((l, s) => l.map((x, i) => paquet.creer(x, eventail(h, s, i, l.length))));
@@ -127,6 +128,13 @@ export class SceneCafards implements Spectacle<Etat> {
   }
 
   // ---------- à nous
+  /** Range les six cartes parmi lesquelles on choisissait quoi dire. */
+  private rangement: (() => Promise<void>) | null = null;
+  async renoncer(): Promise<void> {
+    const { h } = this, l = this.mains[h.moi]; await this.rangement?.(); this.rentrerJetons();
+    l.forEach((c, i) => void this.paquet.bouger(c, eventail(h, h.moi, i, l.length), 0.2)); await h.attendre(0.2);
+  }
+  private rentrerJetons(): void { void this.h.voler(this.jetons.vrai, v(0.60, -0.08, 0), 0.4, 0.04); void this.h.voler(this.jetons.faux, v(0.76, -0.13, 0), 0.4, 0.04); }
   choisir(e: Etat, envoyer: (a: unknown) => void): void { if (e.phase === 'repondre') this.repondre(e, envoyer); else if (e.phase === 'passer') this.viser(e, -1, envoyer); else this.prendre(e, envoyer); }
   private zoneCarte(c: Carte, nom: string, action: () => void, style: Zone['style'] = 'muet', aide = ''): Zone {
     const { x, y, z } = c.o.position; return { nom, centre: [x, -z, y], taille: [0.112, 0.12, 0.11], style, action, survol: k => { this.h.lever(c, k === 1); if (k && aide) this.h.dire(aide, 0); } };
@@ -149,14 +157,14 @@ export class SceneCafards implements Spectacle<Etat> {
     const main = this.mains[h.moi], cacher = (oui: boolean): void => main.forEach((c, k) => { const l = eventail(h, h.moi, k, main.length); c.o.visible = true; void paquet.bouger(c, oui ? { ...l, p: [l.p[0], l.p[1] - 0.22, -0.20] } : l, 0.3).then(() => { c.o.visible = !oui; }); });
     const c0 = this.offerte; let garde: Lieu | null = null;
     await h.ui.scene(async () => { h.ui.poser([]); cacher(true); if (i < 0) { garde = this.lieuOffre(h.moi); await paquet.bouger(c0!, garde, 0.3); } choix.forEach((c, k) => void paquet.bouger(c, lieu(k, true), 0.34)); son.carte(); await h.attendre(0.36); });
-    const finir = async (): Promise<void> => { choix.forEach((c, k) => void paquet.bouger(c, lieu(k, false), 0.25)); cacher(false); await h.attendre(0.3); choix.forEach(c => h.retirer(c)); };
+    const finir = this.rangement = async (): Promise<void> => { this.rangement = null; choix.forEach((c, k) => void paquet.bouger(c, lieu(k, false), 0.25)); cacher(false); await h.attendre(0.3); choix.forEach(c => h.retirer(c)); };
     h.dire(`C’est ${UNE[vraie]}. Que lui dis-tu ?`, 0);
     h.ui.poser(choix.map((c, k) => this.zoneCarte(c, k === vraie ? `${majuscule(UNE[k])} (vrai)` : majuscule(UNE[k]), () => { void h.ui.scene(async () => { h.ui.poser([]); h.dire(''); await finir(); }).then(() => envoyer(i < 0 ? { faire: 'passer', a, dit: k } : { faire: 'donner', i, a, dit: k })); }, 'muet', `« C’est ${UNE[k]}. » ${k === vraie ? 'La vérité.' : 'Un mensonge.'}`)),
       { texte: 'Annuler', action: () => { void h.ui.scene(async () => { h.ui.poser([]); await finir(); }).then(() => (i < 0 && cibles(e, h.moi).length > 1 ? this.viser(e, i, envoyer) : i < 0 ? this.pretendre(e, i, a, envoyer) : this.prendre(e, envoyer))); } });
   }
   private repondre(e: Etat, envoyer: (a: unknown) => void): void {
     const { h } = this, o = e.offre!, c = this.offerte!, peut = e.mort.some((m, s) => !m && s !== h.moi && !o.vus.includes(s)), k = combien(e.prises[h.moi], o.dit);
-    const place: Record<'vrai' | 'faux', P3> = { vrai: h.pt(h.moi, -0.23, 0.13), faux: h.pt(h.moi, 0.23, 0.13) }, finir = (a: unknown): void => { h.ui.poser([]); h.dire(''); void h.voler(this.jetons.vrai, v(0.60, -0.08, 0), 0.4, 0.04); void h.voler(this.jetons.faux, v(0.76, -0.13, 0), 0.4, 0.04); envoyer(a); };
+    const place: Record<'vrai' | 'faux', P3> = { vrai: h.pt(h.moi, -0.23, 0.13), faux: h.pt(h.moi, 0.23, 0.13) }, finir = (a: unknown): void => { h.ui.poser([]); h.dire(''); this.rentrerJetons(); envoyer(a); };
     for (const x of ['vrai', 'faux'] as const) void h.voler(this.jetons[x], v(...place[x]), 0.35, 0.05).then(() => son.poser());
     h.dire(`${h.nom(o.de)} : « C’est ${UNE[o.dit]}. »${k ? ` Tu en as déjà ${NOMBRES[k]}${k === 1 && [2, 3, 5].includes(o.dit) ? 'e' : ''}.` : ''}`, 0);
     const jeton = (x: 'vrai' | 'faux', aide: string): Zone => ({ nom: x === 'vrai' ? 'C’est vrai' : 'C’est faux', centre: [place[x][0], place[x][1], 0.013], taille: [0.14, 0.08, 0.03], style: 'dessus', action: () => finir({ faire: 'dire', vrai: x === 'vrai' }), survol: s => { h.lever(this.jetons[x], s === 1); if (s) h.dire(aide, 0); } });

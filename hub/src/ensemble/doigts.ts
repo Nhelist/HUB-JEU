@@ -135,6 +135,9 @@ export class TableDoigts extends Salle<Etat> {
   }
 
   // ---------- à nous
+  /** Efface l'annonce qu'on préparait à la craie. */
+  private brouillon: (() => void) | null = null;
+  override async renoncer(): Promise<void> { this.brouillon?.(); this.brouillon = null; }
   choisir(e: Etat, envoyer: (a: unknown) => void): void {
     const { ui, moi } = this, a = e.annonce, finir = (x: unknown): void => { ui.poser([]); this.dire(''); envoyer(x); }, [sx, sy] = this.plan.sonnette;
     const base: Annonce | null = !a ? { nombre: 1, face: 2 } : a.face < 6 ? { nombre: a.nombre, face: a.face + 1 } : a.nombre < enJeu(e) ? { nombre: a.nombre + 1, face: 2 } : null, choix: Annonce = { ...(base ?? { nombre: 1, face: 2 }) };
@@ -148,6 +151,7 @@ export class TableDoigts extends Salle<Etat> {
       ui.poser(l);
     };
     const composer = (): void => {
+      this.brouillon = () => this.ardoise.ecrire(null, a ? enMots(a) : '', [], false);
       const avant = a ? `${this.nom(a.de)} : ${enMots(a).toLowerCase()}` : 'À toi de parler', ecrire = () => this.ardoise.ecrire(choix, avant, e.des[moi], !refusAnnonce(e, choix));
       const taper = (t: Touche): void => {
         if (t === 'annoncer') {

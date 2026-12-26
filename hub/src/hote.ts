@@ -33,6 +33,8 @@ export interface Spectacle<E> {
   debut(e: E): void; remettre(e: E): void;
   jouer(ev: { quoi: string }, e: E): Promise<void>;
   choisir(e: E, envoyer: (a: unknown) => void): void;
+  /** Le temps est écoulé : ce qu'on préparait est remis en ordre. */
+  renoncer(): Promise<void>;
   titre(e: E): [string, string]; ligne(e: E, s: number): Ligne;
   oublier(s: number): void;
   vivre(t: number, dt: number, l: number): void;

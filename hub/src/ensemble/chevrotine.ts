@@ -289,6 +289,7 @@ export class TableChevrotine extends Salle<Etat> {
   }
 
   // ---------- à nous
+  override async renoncer(): Promise<void> { this.touche = ''; if (this.tireur === this.moi) await this.bouger(null, undefined, 0.4); }
   private touche = '';
   choisir(e: Etat, envoyer: (a: unknown) => void): void {
     const { ui } = this, moi = this.moi, finir = (a: unknown): void => { ui.poser([]); this.dire(''); this.touche = ''; envoyer(a); };

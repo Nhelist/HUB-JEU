@@ -97,6 +97,8 @@ export class SceneMenteur implements Spectacle<Etat> {
   }
 
   // ---------- à nous
+  /** Les cartes qu'on avait levées redescendent dans la main. */
+  async renoncer(): Promise<void> { const { h } = this, l = this.mains[h.moi]; l.forEach((c, i) => void this.paquet.bouger(c, eventail(h, h.moi, i, l.length), 0.16)); await h.attendre(0.16); }
   choisir(e: Etat, envoyer: (a: unknown) => void): void {
     const { h, paquet } = this, { moi } = h, l = this.mains[moi], choisies = new Set<number>(), p = derniere(e), tas = this.poses.at(-1), force = doitAccuser(e, moi), f = PLURIEL[e.demande];
     const finir = (a: unknown): void => { h.ui.poser([]); h.dire(''); envoyer(a); };

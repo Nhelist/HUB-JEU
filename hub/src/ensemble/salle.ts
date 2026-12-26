@@ -116,7 +116,7 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
   /** Graine du vacillement de la lampe. */
   protected graine = 3;
 
-  constructor(regie: Regie) { super(regie); regie.ouvre = true; }
+  constructor(regie: Regie) { super(regie); }
   oeilDe(s: number): THREE.Vector3 { return this.tete(s); }
   acteur(s: number): Acteur { return s === this.moi ? this.nous : this.invites.get(s)!; }
 
@@ -133,6 +133,8 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
   oublierJoueur(_s: number): void {}
   /** C'est à nous : pose ce sur quoi on peut cliquer. */
   abstract choisir(e: E, envoyer: (a: unknown) => void): void;
+  /** Le temps est écoulé, on a joué à notre place : ce qu'on avait commencé à préparer est remis en ordre. */
+  async renoncer(): Promise<void> {}
   abstract titre(e: E): [string, string];
   abstract ligne(e: E, s: number): Ligne;
 
