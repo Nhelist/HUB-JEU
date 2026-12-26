@@ -25,7 +25,8 @@ export class TableDoigts extends Salle<Etat> {
   private readonly hachoir = new THREE.Group();
   private gobelets: Morceau[] = [];
   private des: Os[][] = [];
-  private doigts: Morceau[][] = [];
+  /** Combien il en reste à chacun : on le voit sur les mains. */
+  private reste: number[] = [];
   /** Pendant qu'on compte, l'écran montre le compte. */
   private annonce: (Annonce & { de: number }) | null = null;
   private compte: string | null = null;
@@ -41,21 +42,20 @@ export class TableDoigts extends Salle<Etat> {
   debut(e: Etat): void { this.poserTout({ ...e, doigts: e.doigts.map(() => e.max), des: e.des.map(() => []), annonce: null }); }
   remettre(e: Etat): void { this.poserTout(e); for (const m of this.des[this.moi]) m.o.visible = m.ombre.visible = true; const l = this.des[this.moi]; l.forEach((m, i) => this.placer(m, this.placeDe(this.moi, i, l.length))); if (l.length) this.placer(this.gobelets[this.moi], this.cote(this.moi)); }
   private poserTout(e: Etat): void {
-    for (const l of [this.gobelets, ...this.des, ...this.doigts]) for (const m of l) this.retirer(m);
+    for (const l of [this.gobelets, ...this.des]) for (const m of l) this.retirer(m);
     this.annonce = e.annonce; this.compte = null; this.des = e.des.map((l, s) => this.cacher(s, l.length ? l : []));
     this.gobelets = e.doigts.map((n, s) => { const [x, y, r] = this.atelier.gobelet, m = this.morceau('gobelet', [x, y], r * 2.5); this.placer(m, this.centre(s)); m.o.visible = m.ombre.visible = n > 0; if (s !== this.moi) m.o.scale.setScalar(0.92); return m; });
-    this.doigts = e.doigts.map((n, s) => Array.from({ length: n }, (_, i) => { const m = this.doigt(s, i); this.placer(m, this.placeDoigt(s, i, e.max)); return m; }));
-    e.doigts.forEach((n, s) => this.mutiler(s, e.max - n)); this.max = e.max; this.ardoise.ecrire(null, this.annonce ? enMots(this.annonce) : '', [], false);
+    this.reste = [...e.doigts]; this.max = e.max; this.reste.forEach((_, s) => this.mutiler(s)); this.ardoise.ecrire(null, this.annonce ? enMots(this.annonce) : '', [], false);
   }
   private max = 5;
   /** La main sur laquelle le hachoir tombe : toujours la même. */
-  private condamnee(s: number): { a: Acteur; b: Membre } { const a: Acteur = s === this.moi ? this.nous : this.invites.get(s)!; return { a, b: s === this.moi ? a.bras[1] : this.mainPour(a, this.placeDoigt(s, 4, 5)) }; }
-  private mutiler(s: number, perdus: number): void { if (s === this.moi || this.invites.has(s)) this.condamnee(s).b.doigte.perdus = Math.max(0, perdus); }
+  private condamnee(s: number): { a: Acteur; b: Membre } { const a: Acteur = s === this.moi ? this.nous : this.invites.get(s)!; return { a, b: s === this.moi ? a.bras[1] : this.mainPour(a, this.billot(s)) }; }
+  private mutiler(s: number): void { if (s === this.moi || this.invites.has(s)) this.condamnee(s).b.doigte.perdus = this.max - this.reste[s]; }
   private centre(s: number): THREE.Vector3 { return v(...(s === this.moi ? [-0.05, -0.42, 0] as P3 : this.pt(s, 0, 0.45))); }
   private cote(s: number): THREE.Vector3 { return v(...(s === this.moi ? [-0.33, -0.27, 0] as P3 : this.pt(s, 0.235, 0.50))); }
   private placeDe(s: number, i: number, n: number): THREE.Vector3 { const k = (i - (n - 1) / 2) * (DE + (s === this.moi ? 0.026 : 0.014)); return v(...(s === this.moi ? [-0.05 + k, -0.42, DE / 2 + 0.001] as P3 : this.pt(s, -k, 0.44, DE / 2 + 0.001))); }
-  private placeDoigt(s: number, i: number, max: number): THREE.Vector3 { return v(...(s === this.moi ? [-0.64 + i * 0.066, -0.47 - i * 0.012, 0] as P3 : this.pt(s, (i - (max - 1) / 2) * 0.056, 0.635))); }
-  private doigt(s: number, i: number): Morceau { const m = this.morceau('doigt', this.atelier.doigt, 0.035, 0.095); m.o.rotation.y = (i - 2) * -0.10 + this.face(s); return m; }
+  /** Là où la main se pose sous le hachoir. */
+  private billot(s: number): THREE.Vector3 { return v(...(s === this.moi ? [-0.52, -0.49, 0] as P3 : this.pt(s, this.max === 5 ? 0.112 : 0.06, 0.635))); }
   private os(valeur: number): Os { const o = fabriquerDe(this.faces, valeur), ombre = this.creerOmbre(DE * 1.35, DE * 1.35); this.scene.add(o, ombre); return { o, ombre, valeur }; }
   /** Les dés de quelqu'un, encore sous son gobelet. */
   private cacher(s: number, valeurs: number[]): Os[] { const c = this.centre(s); return valeurs.map((x, i) => { const m = this.os(x); this.placer(m, new THREE.Vector3(c.x + (i - (valeurs.length - 1) / 2) * 0.022, DE / 2, c.z)); m.o.visible = m.ombre.visible = false; return m; }); }
@@ -84,7 +84,7 @@ export class TableDoigts extends Salle<Etat> {
         this.annonce = { ...ev.annonce, de: ev.de }; son.craie(); this.ardoise.ecrire(null, enMots(ev.annonce), [], false); this.attention(ev.de);
         this.dire(ev.de === moi ? `« ${enMots(ev.annonce)}. »` : `${this.nom(ev.de)} : « ${enMots(ev.annonce)}. »`, 3600); await this.attendre(ev.de === moi ? 0.7 : 1.2); this.attention(ev.a); return;
       case 'verdict': return this.juger(ev);
-      case 'mort': { const g = this.gobelets[ev.qui]; for (const m of [...this.doigts[ev.qui].splice(0), ...this.des[ev.qui].splice(0)]) this.retirer(m); g.o.visible = g.ombre.visible = false; if (ev.qui !== moi) await this.affaisser(ev.qui); void e; return; }
+      case 'mort': { const g = this.gobelets[ev.qui]; for (const m of this.des[ev.qui].splice(0)) this.retirer(m); g.o.visible = g.ombre.visible = false; if (ev.qui !== moi) await this.affaisser(ev.qui); void e; return; }
     }
   }
   private sur(s: number): P3 { const c = this.centre(s); return [c.x, -c.z, 0.13]; }
@@ -110,7 +110,7 @@ export class TableDoigts extends Salle<Etat> {
     const tot = ev.compte ? `Il y en a ${ev.compte}.` : 'Il n’y en a aucun.', p = ev.perdant;
     if (p === null) {
       this.dire(`${tot} ${ev.regagne !== null ? this.phrase(ev.regagne, 'On te recoud un doigt.', 'récupère un doigt.') : this.phrase(ev.de, 'Tu as déjà tous tes doigts.', 'a déjà tous ses doigts.')}`, 3400);
-      if (ev.regagne !== null) { const s = ev.regagne, i = this.doigts[s].length, m = this.doigt(s, i), fin = this.placeDoigt(s, i, this.max); m.o.position.copy(fin).y += 0.35; this.doigts[s].push(m); await this.voler(m, fin, 0.45, 0); son.poser(); this.mutiler(s, this.max - this.doigts[s].length); }
+      if (ev.regagne !== null) { const s = ev.regagne, { a, b } = this.condamnee(s); this.offrir(a, b, this.billot(s)); await this.attendre(0.65); son.piqure(); this.reste[s] = ev.doigts[s]; this.mutiler(s); await this.attendre(0.7); b.vers(null, 0.6, 0.05); }
       await this.attendre(1.3); return;
     }
     this.dire(`${tot} ${this.phrase(p, 'Tu as tort. Ne bouge pas.', 'a tort, et tend la main.')}`, 3400); this.attention(p); await this.attendre(1.1);
@@ -121,15 +121,15 @@ export class TableDoigts extends Salle<Etat> {
     if (ev.doigts[p]) this.dire(this.phrase(p, `Il t’en reste ${ev.doigts[p]}.`, `en a encore ${ev.doigts[p]}.`), 2400);
   }
   private async couper(s: number, choc: () => void): Promise<void> {
-    const m = this.doigts[s].pop(); if (!m) return;
-    const h = this.hachoir, base = h.position.clone(), but = m.o.position.clone().add(v(0, 0, 0.055)), haut = but.clone().add(v(0, 0, 0.30)), ombre = h.getObjectByName('ombre')!, r = this.face(s) * 0.5, { a, b } = this.condamnee(s);
-    this.offrir(a, b, m.o.position.clone().setY(0)); void this.attendre(0.4).then(() => { m.o.visible = m.ombre.visible = false; });
+    const ou = this.billot(s), h = this.hachoir, base = h.position.clone(), but = ou.clone().add(v(0, 0, 0.055)), haut = but.clone().add(v(0, 0, 0.30)), ombre = h.getObjectByName('ombre')!, r = this.face(s) * 0.5, { a, b } = this.condamnee(s);
+    this.offrir(a, b, ou);
     son.metal(); ombre.visible = false;
     await this.regie.animer(0.7, k => { const x = k * k * (3 - 2 * k); h.position.lerpVectors(base, haut, x); h.position.y += Math.sin(Math.PI * x) * 0.10; h.rotation.y = r * x; h.rotation.z = 0.25 * x; });
     await this.attendre(0.35); await this.regie.animer(0.09, k => { h.position.lerpVectors(haut, but, k * k); h.rotation.z = 0.25 * (1 - k); });
-    son.hacher(); m.o.visible = true; this.mutiler(s, this.max - this.doigts[s].length); choc(); void this.attendre(0.45).then(() => b.vers(null, 0.6, 0.05));
-    for (let i = 0; i < 12; i++) this.particule(m.o.position, new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 0.7, (Math.random() - 0.5) * 0.7), true);
-    void this.voler(m, m.o.position.clone().add(v((Math.random() - 0.3) * 0.5, s === this.moi ? -0.5 : 0.7, -0.1)), 0.6, 0.28, 8).then(() => this.retirer(m));
+    const m = this.morceau('doigt', this.atelier.doigt, 0.035, 0.095); m.o.rotation.y = this.face(s); this.placer(m, ou);      // il n'existe que le temps de sauter hors de la table
+    son.hacher(); this.reste[s]--; this.mutiler(s); choc(); void this.attendre(0.45).then(() => b.vers(null, 0.6, 0.05));
+    for (let i = 0; i < 12; i++) this.particule(ou, new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 0.7, (Math.random() - 0.5) * 0.7), true);
+    void this.voler(m, ou.clone().add(v((Math.random() - 0.3) * 0.5, s === this.moi ? -0.5 : 0.7, -0.1)), 0.6, 0.28, 8).then(() => this.retirer(m));
     await this.regie.animer(0.6, k => { h.rotation.z = 0.05 * Math.exp(-7 * k) * Math.sin(45 * k); });
     await this.regie.animer(0.7, k => { const x = k * k * (3 - 2 * k); h.position.lerpVectors(but, base, x); h.position.y += Math.sin(Math.PI * x) * 0.22; h.rotation.y = r * (1 - x); }); son.poser(); ombre.visible = true;
   }

@@ -1,8 +1,9 @@
-// Ce que les quatre jeux à plusieurs ont en commun. Aucun affichage ici : le serveur et le navigateur utilisent les mêmes règles.
+// Ce que les jeux à plusieurs ont en commun. Aucun affichage ici : le serveur et le navigateur utilisent les mêmes règles.
 // Chaque joueur est un siège, de 0 à 3, dans le sens de la table.
 export type Hasard = () => number;
-export type NomJeu = 'saignee' | 'doigts' | 'chevrotine' | 'puits';
-export const JEUX: NomJeu[] = ['saignee', 'doigts', 'chevrotine', 'puits'];
+export type NomJeu = 'cafards' | 'doigts' | 'chevrotine' | 'menteur' | 'saignee' | 'puits';
+/** Ceux que propose la cave. La Saignée et Le Puits sont gardés à part. */
+export const JEUX: NomJeu[] = ['cafards', 'doigts', 'chevrotine', 'menteur'];
 
 /** Événements communs à tous les jeux. */
 export type Commun = { quoi: 'mort'; qui: number } | { quoi: 'depart'; qui: number } | { quoi: 'fin'; gagnants: number[] };

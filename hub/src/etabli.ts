@@ -27,7 +27,7 @@ export class Etabli<Plan extends PlanTable> {
   /** Objets que l'on survole : ils se soulèvent et se reposent en douceur. */
   private readonly leves = new Map<Morceau, { sol: number; but: number }>();
 
-  constructor(protected readonly regie: Regie) {}
+  constructor(readonly regie: Regie) {}
 
   protected poserCompteur(): void {
     const c = parMatrice(this.plan.compteur, 0, -0.0535, 0), e = new THREE.Mesh(new THREE.PlaneGeometry(0.180, 0.115), new THREE.MeshBasicMaterial({ map: this.compteur.texture }));
@@ -36,22 +36,22 @@ export class Etabli<Plan extends PlanTable> {
   }
 
   // ---------- petites pièces
-  protected grouper(g: THREE.Group, pivot: THREE.Vector3, ...pieces: THREE.Object3D[]): void {
+  grouper(g: THREE.Group, pivot: THREE.Vector3, ...pieces: THREE.Object3D[]): void {
     g.position.copy(pivot);
     for (const p of pieces) { p.position.sub(pivot); g.add(p); }
   }
-  protected creerHalo(couleur: number, taille: number): THREE.Sprite {
+  creerHalo(couleur: number, taille: number): THREE.Sprite {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tachePart, color: couleur, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     s.scale.setScalar(taille); this.scene.add(s);
     return s;
   }
   /** Ombre floue posée sur le tapis, sous un objet qui bouge. */
-  protected creerOmbre(l: number, p: number, z = 0, x = 0, y = 0): THREE.Mesh {
+  creerOmbre(l: number, p: number, z = 0, x = 0, y = 0): THREE.Mesh {
     const o = new THREE.Mesh(new THREE.PlaneGeometry(l * 1.5, p * 1.5), new THREE.MeshBasicMaterial({ color: 0x000000, map: this.tacheOmbre, transparent: true, depthWrite: false, opacity: OMBRE }));
     o.rotation.x = -Math.PI / 2; o.position.copy(v(x, y, z + 0.0035)); o.renderOrder = 1; o.name = 'ombre';
     return o;
   }
-  protected morceau(nom: string, base: [number, number], l: number, p = l): Morceau {
+  morceau(nom: string, base: [number, number], l: number, p = l): Morceau {
     const o = new THREE.Group(), m = this.objets[nom].clone();
     m.position.copy(v(-base[0], -base[1], 0)); o.add(m);
     const ombre = this.creerOmbre(l, p); this.scene.add(o, ombre);
@@ -59,12 +59,12 @@ export class Etabli<Plan extends PlanTable> {
   }
   /** Les objets que l'on peut consulter à tout moment, à qui qu'ils soient. */
   private readonly notes = new Set<Morceau>();
-  protected noter(m: Morceau, texte: string): Morceau { m.note = texte; this.notes.add(m); return m; }
+  noter(m: Morceau, texte: string): Morceau { m.note = texte; this.notes.add(m); return m; }
   get consultables(): { p: THREE.Vector3; note: string }[] { return [...this.notes].filter(m => m.o.visible).map(m => ({ p: m.o.position, note: m.note! })); }
-  protected placer(m: Morceau, p: THREE.Vector3): void { m.o.position.copy(p); m.ombre.position.set(p.x, 0.0035, p.z); }
-  protected retirer(m: Morceau): void { this.leves.delete(m); this.notes.delete(m); this.lacher(m); m.o.removeFromParent(); m.ombre.removeFromParent(); }
+  placer(m: Morceau, p: THREE.Vector3): void { m.o.position.copy(p); m.ombre.position.set(p.x, 0.0035, p.z); }
+  retirer(m: Morceau): void { this.leves.delete(m); this.notes.delete(m); this.lacher(m); m.o.removeFromParent(); m.ombre.removeFromParent(); }
   /** Déplace une pièce. Lancée vers la table, elle retombe avec son poids ; sinon, une main la porte. */
-  protected async voler(m: Morceau, vers: THREE.Vector3, duree: number, bosse = 0.12, tourne = 0, lancee = true): Promise<void> {
+  async voler(m: Morceau, vers: THREE.Vector3, duree: number, bosse = 0.12, tourne = 0, lancee = true): Promise<void> {
     const de = m.o.position.clone(), r = m.o.rotation.y, n = m.vol = (m.vol ?? 0) + 1, pose = lancee && vers.y < 0.06, chute = pose && !bosse && de.y - vers.y > 0.1;
     this.leves.delete(m); this.lacher(m);
     await this.regie.animer(duree, k => {
@@ -82,7 +82,7 @@ export class Etabli<Plan extends PlanTable> {
     (m.ombre.material as THREE.MeshBasicMaterial).opacity = OMBRE * Math.max(0, 1 - m.o.position.y * 5);
   }
   /** Survol d'un objet posé : 1 le soulève, 0 le repose. */
-  protected lever(m: Morceau, haut: boolean): void {
+  lever(m: Morceau, haut: boolean): void {
     const l = this.leves.get(m);
     if (l) l.but = l.sol + (haut ? 0.035 : 0); else if (haut) this.leves.set(m, { sol: m.o.position.y, but: m.o.position.y + 0.035 });
   }
@@ -96,19 +96,19 @@ export class Etabli<Plan extends PlanTable> {
   /** Ce que les mains tiennent : la pièce garde sa place dans la paume. */
   private readonly tenues = new Map<Morceau, { main: { p: THREE.Vector3; q: THREE.Quaternion }; ecart: THREE.Vector3; tour: THREE.Quaternion }>();
   /** La pièce glisse dans la main jusqu'à la place voulue. */
-  protected recaler(m: Morceau, main: { p: THREE.Vector3; q: THREE.Quaternion }, ecart: THREE.Vector3, tour: THREE.Quaternion, duree: number): Promise<void> {
+  recaler(m: Morceau, main: { p: THREE.Vector3; q: THREE.Quaternion }, ecart: THREE.Vector3, tour: THREE.Quaternion, duree: number): Promise<void> {
     if (!this.tenues.has(m)) this.suivre(m, main);
     const t = this.tenues.get(m)!, e = t.ecart.clone(), q = t.tour.clone();
     return this.regie.animer(duree, k => { const s = doux(Math.min(1, k * 1.3)); t.ecart.lerpVectors(e, ecart, s); t.tour.slerpQuaternions(q, tour, s); });
   }
-  protected suivre(m: Morceau, main: { p: THREE.Vector3; q: THREE.Quaternion }): void {
+  suivre(m: Morceau, main: { p: THREE.Vector3; q: THREE.Quaternion }): void {
     const inverse = main.q.clone().invert(); m.vol = (m.vol ?? 0) + 1; this.leves.delete(m);
     this.tenues.set(m, { main, ecart: m.o.position.clone().sub(main.p).applyQuaternion(inverse), tour: inverse.multiply(m.o.quaternion) });
   }
-  protected lacher(m: Morceau): void { this.tenues.delete(m); }
+  lacher(m: Morceau): void { this.tenues.delete(m); }
   protected porterPieces(): void { for (const [m, { main, ecart, tour }] of this.tenues) { m.o.position.copy(ecart).applyQuaternion(main.q).add(main.p); m.o.quaternion.copy(main.q).multiply(tour); this.ombrer(m); } }
 
-  protected particule(p: THREE.Vector3, vit: THREE.Vector3, sang: boolean): void {
+  particule(p: THREE.Vector3, vit: THREE.Vector3, sang: boolean): void {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tachePart, color: sang ? 0x4a0502 : 0x4a4436, transparent: true, depthWrite: false, opacity: sang ? 1 : 0.35 }));
     s.position.copy(p); s.scale.setScalar(sang ? 0.05 + Math.random() * 0.09 : 0.14); this.scene.add(s); this.fumees.push({ s, vie: 1, vit, sang });
   }

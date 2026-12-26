@@ -7,7 +7,7 @@ import type { Membre, Prise } from './membres';
 import { son } from './son';
 
 type V = THREE.Vector3;
-type Lieu = { p: V; q: THREE.Quaternion };
+export type Lieu = { p: V; q: THREE.Quaternion };
 const vec = (x: number, y: number, z: number): V => new THREE.Vector3(x, y, z);
 /** Un bâton dans le repère d'un objet posé : x à droite, y au fond, z en haut, comme dans les scènes Blender. */
 const baton = (a: [number, number, number], b: [number, number, number], r: number): Baton => ({ a: vec(a[0], a[2], -a[1]), b: vec(b[0], b[2], -b[1]), r });
@@ -48,12 +48,12 @@ const FUSIL = [[-0.32, -0.034, -0.22, -0.022, 0.036], [-0.20, -0.020, -0.09, -0.
 const TABLE = { p: vec(0, 0, 0), n: vec(0, 1, 0) };
 
 /** Un objet tenu : sa place dans la main, et la position des doigts. */
-interface Tenue { ecart: V; tour: THREE.Quaternion; d: Position }
+export interface Tenue { ecart: V; tour: THREE.Quaternion; d: Position }
 
 export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
   // ---------- tenir
   /** Où mettre la main pour tenir `formes` autour du point `c` : la paume regarde `n`, l'objet la traverse le long de `axe`, les doigts partent plutôt vers `vers`. */
-  protected empoigner(b: Membre, c: V, n: V, axe: V, vers: V, formes: Baton[], o: { pince?: boolean; /** Du bout des doigts, sans toucher la paume. */ bout?: boolean; /** Un mur que les doigts ne traversent pas. */ mur?: { p: V; n: V }; libre?: number } = {}): Prise & { d: Position } {
+  empoigner(b: Membre, c: V, n: V, axe: V, vers: V, formes: Baton[], o: { pince?: boolean; /** Du bout des doigts, sans toucher la paume. */ bout?: boolean; /** Un mur que les doigts ne traversent pas. */ mur?: { p: V; n: V }; libre?: number } = {}): Prise & { d: Position } {
     const { doigte, s } = b, base = (i: number): V => doigte.doigts[i].j[0], f0 = s.doigts.clone().normalize(), n0 = s.dedans.clone().normalize(), nn = n.clone().normalize();
     const long = axe.clone().addScaledVector(nn, -axe.dot(nn)).normalize(), f = long.clone().cross(nn); if (f.dot(vers) < 0) f.negate();
     const q = b.orienter(f, nn), r = Math.max(...formes.map(x => x.r)), [i1, i2, i3] = doigte.doigts[1].j.slice(1).map((x, k) => x.distanceTo(doigte.doigts[1].j[k]));
@@ -65,9 +65,9 @@ export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
   /** Les bâtons d'un objet, là où il est. */
   private formesDe(nom: Objet, l: Lieu, taille: number): Baton[] { return FORMES[nom].map(({ a, b, r }) => ({ a: a.clone().multiplyScalar(taille).applyQuaternion(l.q).add(l.p), b: b.clone().multiplyScalar(taille).applyQuaternion(l.q).add(l.p), r: r * taille })); }
   /** La main tient l'objet quand il est en `l` ; rend sa place dans la main. */
-  private tenue(l: Lieu, m: Prise & { d: Position }): Tenue { const inverse = m.q.clone().invert(); return { ecart: l.p.clone().sub(m.p).applyQuaternion(inverse), tour: inverse.multiply(l.q), d: m.d }; }
+  tenue(l: Lieu, m: Prise & { d: Position }): Tenue { const inverse = m.q.clone().invert(); return { ecart: l.p.clone().sub(m.p).applyQuaternion(inverse), tour: inverse.multiply(l.q), d: m.d }; }
   /** Où doit être la main pour que l'objet soit en `l`. */
-  private portant(t: Tenue, l: Lieu): Prise { const q = l.q.clone().multiply(t.tour.clone().invert()); return { p: l.p.clone().sub(t.ecart.clone().applyQuaternion(q)), q, plie: 0.5, d: t.d }; }
+  portant(t: Tenue, l: Lieu): Prise { const q = l.q.clone().multiply(t.tour.clone().invert()); return { p: l.p.clone().sub(t.ecart.clone().applyQuaternion(q)), q, plie: 0.5, d: t.d }; }
   /** L'objet prend sa place définitive dans la main pendant qu'elle se lève. */
   private caler(m: Morceau, b: Membre, t: Tenue, duree: number): Promise<void> { return this.recaler(m, b.ici, t.ecart, t.tour, duree); }
 
@@ -83,7 +83,7 @@ export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
 
   // ---------- la main sur le billot
   /** La main vient se poser, doigts écartés, le prochain doigt à perdre juste sur `p`. `p` est au niveau de la table. */
-  protected offrir(a: Acteur, b: Membre, p: V, duree = 0.55): void {
+  offrir(a: Acteur, b: Membre, p: V, duree = 0.55): void {
     const { doigte, s } = b, i = doigte.prochain, d = [...doigte.repos], q = b.orienter(a.visage().avant.clone().setY(0).normalize().setY(-0.05), vec(0, -1, 0)), x = doigte.points(i, d);
     const lieu = p.clone().sub(x[1].clone().lerp(x[2], 0.5).sub(s.paume).applyQuaternion(q)); lieu.y = Math.max(0.018, p.y + (a.geant ? s.paume.y : 0.030));
     b.vers(() => ({ p: lieu, q, plie: 0, d }), duree, 0.08);
@@ -104,6 +104,32 @@ export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
     const x = [...d]; x[5] += 0.35 * tire; x[6] += 0.25 * tire; return x;
   }
 
+  // ---------- le revolver
+  /**
+   * `a` prend son revolver, posé sur le côté, et se met le canon sur la tempe. `tension` se joue canon en place ; elle rend vrai si le coup part.
+   * Le canon de `m` va vers les x, la crosse vers le joueur, et `centre` est la hauteur de l'axe au-dessus de la table.
+   */
+  async seViser(a: Acteur, m: Morceau, centre: number, tension: () => Promise<boolean>): Promise<void> {
+    const { regie } = this, b = this.mainPour(a, m.o.position), v0 = a.visage(), s = this.cotede(a, b), e = m.o.scale.x, chez: Lieu = { p: m.o.position.clone(), q: m.o.quaternion.clone() };
+    const crosse = (l: Lieu): Baton => ({ a: vec(-0.050, centre, 0.012).multiplyScalar(e).applyQuaternion(l.q).add(l.p), b: vec(-0.098, centre, 0.106).multiplyScalar(e).applyQuaternion(l.q).add(l.p), r: 0.0175 * e });
+    const lieu = (): Lieu => {
+      const v_ = a.visage(), cote = v_.droite.clone().multiplyScalar(s), canon = a.moi ? v_.avant.clone().negate().addScaledVector(cote, -0.34).addScaledVector(v_.haut, 0.16).normalize() : cote.clone().negate().addScaledVector(v_.avant, -0.10).normalize();
+      const haut = v_.haut.clone().addScaledVector(canon, -v_.haut.dot(canon)).normalize(), z = haut.clone().negate(), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(canon, z.clone().cross(canon), z));
+      const bouche = v_.oeil.clone().addScaledVector(cote, a.moi ? 0.055 : v_.oreille + 0.012).addScaledVector(v_.avant, a.moi ? 0.36 : a.geant ? -0.02 : -0.09).addScaledVector(v_.haut, a.moi ? -0.10 : 0.01);
+      return { q, p: bouche.sub(vec(0.172, centre, -0.014).multiplyScalar(e).applyQuaternion(q)) };
+    };
+    // la prise est choisie canon en place : la paume contre la crosse, l'index sur la détente
+    const l = lieu(), c = crosse(l), dir = vec(1, 0, 0).applyQuaternion(l.q), haut = vec(0, 0, -1).applyQuaternion(l.q), dehors = dir.clone().cross(haut).multiplyScalar(s), milieu = c.a.clone().lerp(c.b, 0.42);
+    const main = this.empoigner(b, milieu, dehors.negate().addScaledVector(dir, 0.35), c.b.clone().sub(c.a), dir, [c], { libre: 0.95, bout: a.geant }), inverse = main.q.clone().invert();
+    main.d = b.doigte.toucher(1, main.d, vec(0.004, centre, 0.042).multiplyScalar(e).applyQuaternion(l.q).add(l.p).sub(main.p).applyQuaternion(inverse).add(b.s.paume)); const t = this.tenue(l, main);
+    // il le ramasse par-dessus, puis le retourne dans sa main en le levant
+    const pose = crosse(chez), avant = v0.avant.clone().setY(0).normalize(), prise = this.empoigner(b, pose.a.clone().lerp(pose.b, 0.5), vec(0, -1, 0), pose.b.clone().sub(pose.a), avant, [pose], { mur: TABLE, bout: true });
+    b.vers(() => prise, 0.45, 0.07); await regie.attendre(0.5); son.metal(); this.suivre(m, b.ici);
+    b.vers(() => this.portant(t, lieu()), 0.95, 0.03); await this.recaler(m, b.ici, t.ecart, t.tour, 0.8); await regie.attendre(0.2);
+    if (await tension()) { let k = 0; const recul = (): Lieu => { const x = lieu(); x.p.addScaledVector(vec(1, 0, 0).applyQuaternion(x.q), -0.10 * k); return x; }; b.vers(() => this.portant(t, recul()), 0.05, 0); await regie.animer(0.35, x => { k = Math.sin(Math.PI * Math.min(1, x * 1.6)) * (1 - x); }); }
+    const retour = this.tenue(chez, prise); b.vers(() => prise, 0.65, 0.05); await this.recaler(m, b.ici, retour.ecart, retour.tour, 0.65); this.lacher(m); this.placer(m, chez.p); m.o.quaternion.copy(chez.q); son.poser(); b.vers(null, 0.45, 0.05);
+  }
+
   // ---------- se servir d'un objet
   /** Le bout de cigarette qu'on fume : le papier, le filtre, la braise. */
   private cigarette(): Morceau & { braise: THREE.Sprite } {
@@ -120,7 +146,7 @@ export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
   protected coin(a: Acteur, _nom: Objet, n: number): V { const p = a.bras.reduce((s, b) => s.add(a.repos(b)), vec(0, 0, 0)).divideScalar(a.bras.length); return p.add(vec(0.2 * ((n % 3) - 1), 0, 0)).setY(0); }
   private usages = 0;
   /** Vrai si la main la plus proche de `p` doit servir. */
-  protected mainPour(a: Acteur, p: V): Membre { return a.bras.reduce((x, y) => (a.repos(y).distanceToSquared(p) < a.repos(x).distanceToSquared(p) ? y : x)); }
+  mainPour(a: Acteur, p: V): Membre { return a.bras.reduce((x, y) => (a.repos(y).distanceToSquared(p) < a.repos(x).distanceToSquared(p) ? y : x)); }
   private cotede(a: Acteur, b: Membre): number { const { droite } = a.visage(), m = a.bras.reduce((s, x) => s.add(a.repos(x)), vec(0, 0, 0)).divideScalar(a.bras.length); return a.repos(b).sub(m).dot(droite) >= 0 ? 1 : -1; }
 
   /**

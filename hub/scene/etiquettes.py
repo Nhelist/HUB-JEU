@@ -70,6 +70,13 @@ def cartes(dossier):
 
 os.makedirs(D + '../public/saignee', exist_ok=True)
 cartes(D + '../public/saignee/cartes.webp')
+# cafards : les deux réponses, les bocaux
+ecrit('vrai', 'VRAI', 384, 160, 104, 'saira-stencil-one', (150, 132, 88), (22, 16, 9), 160, .5)
+ecrit('faux', 'FAUX', 384, 160, 104, 'saira-stencil-one', (110, 20, 12), (190, 172, 118), 161, .5)
+for i, t in enumerate(('n° 3\nvivant', 'dedans\npas dehors', 'maman', 'ne pas\nnourrir')): ecrit(f'pot{i}', t, 256, 160, (46, 40, 58, 46)[i], graine=164 + i, usure=.5)
+# menteur : les bouteilles, l'ardoise du bar
+for i, t in enumerate(('GNÔLE', 'SANS NOM', 'FIEL', 'NOIR')): ecrit(f'etiq{i}', t, 256, 192, (70, 48, 86, 78)[i], 'saira-stencil-one', ((150, 132, 88), (120, 104, 70), (96, 18, 10), (170, 156, 112))[i], ((24, 14, 8), (110, 14, 8), (190, 172, 118), (20, 12, 8))[i], 170 + i, .5)
+ecrit('dettes', 'on paie\ncomptant', 512, 320, 88, fond=(24, 27, 24), encre=(150, 144, 120), graine=175, usure=.5)
 # ronde de nuit
 for i, t in enumerate(('RUE', 'ESCAL.', 'CAVE', 'DUEL', 'BLOC', 'FOUR')): ecrit(f'cam{i}', t, 256, 72, 50, 'saira-stencil-one', (150, 138, 100), (20, 14, 9), 90 + i, .4)
 ecrit('consigne', 'NE LUI\nOUVRE PAS', 512, 384, 88, fond=(160, 148, 112), encre=(110, 14, 8), graine=98, usure=.4)

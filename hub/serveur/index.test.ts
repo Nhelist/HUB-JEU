@@ -33,12 +33,12 @@ test('deux navigateurs se rejoignent par un code, parlent, jouent, et l’un rev
     const b = await client(port); b.dire({ t: 'entrer', nom: 'Bob', code: '0000' }); await b.attendre('erreur'); b.dire({ t: 'entrer', nom: 'Bob', code });
     const { jeton } = await b.attendre('bienvenue'); await a.attendre('room', m => (m['joueurs'] as unknown[]).length === 2);
     b.dire({ t: 'chat', texte: 'on est là' }); assert.equal((await a.attendre('chat'))['nom'], 'Bob');
-    a.dire({ t: 'exemple' }); a.dire({ t: 'lancer', jeu: 'puits' }); await b.attendre('partie'); a.dire({ t: 'pret' }); b.dire({ t: 'pret' });
+    a.dire({ t: 'exemple' }); a.dire({ t: 'lancer', jeu: 'menteur' }); await b.attendre('partie'); a.dire({ t: 'pret' }); b.dire({ t: 'pret' });
     const etape = await a.attendre('etape'); const [tour] = etape['attend'] as number[]; assert.ok(tour === 0 || tour === 1); assert.equal((a.recu.filter(m => m.t === 'room').at(-1)!['joueurs'] as unknown[]).length, 2, 'pas de joueur d’exemple en ligne');
     b.ws.terminate(); await a.attendre('room', m => (m['joueurs'] as { present: boolean }[]).some(j => !j.present));
     const faux = await client(port); faux.dire({ t: 'revenir', code, jeton: 'faux' }); await faux.attendre('erreur');
-    const b2 = await client(port); b2.dire({ t: 'revenir', code, jeton }); await b2.attendre('etape'); (tour ? b2 : a).dire({ t: 'coup', a: { faire: 'tourner' } });
-    for (const x of [a, b2]) await x.attendre('etape', m => (m['evs'] as { quoi: string }[]).some(e => e.quoi === 'or' || e.quoi === 'avertissement'));
+    const b2 = await client(port); b2.dire({ t: 'revenir', code, jeton }); await b2.attendre('etape'); (tour ? b2 : a).dire({ t: 'coup', a: { faire: 'poser', i: [0] } });
+    for (const x of [a, b2]) await x.attendre('etape', m => (m['evs'] as { quoi: string }[]).some(e => e.quoi === 'pose'));
     a.dire({ t: 'quitter' }); await b2.attendre('etape', m => (m['evs'] as { quoi: string }[]).some(e => e.quoi === 'fin')); b2.dire({ t: 'quitter' });
     const c = await client(port); c.dire({ t: 'entrer', nom: 'Cid', code }); await c.attendre('erreur');
   } finally { for (const w of ouverts) w.terminate(); s.close(); s.closeAllConnections(); }

@@ -16,7 +16,7 @@ export interface PlanCommun extends PlanTable { oeil: [number, number, number, n
 /** Les morceaux du croupier qui bougent. */
 export const MOBILES = ['tete', 'paupiere', 'mainD', 'mainG'];
 /** Pièces petites ou à l'ombre, qu'il faut relever pour qu'on les voie. */
-const SOMBRES: Record<string, number> = { tete: 1.7, paupiere: 1.7, doigt: 3.4, hachoir: 3.2, gobelet: 2, dent: 2, main: 2.4, globe: 2, poupee: 1.7, cheveux: 2.8, crane: 2 };
+const SOMBRES: Record<string, number> = { tete: 1.7, paupiere: 1.7, revolver: 3, barillet: 3, insecte: 0.7, doigt: 3.4, hachoir: 3.2, gobelet: 2, dent: 2, main: 2.4, globe: 2, poupee: 1.7, cheveux: 2.8, crane: 2 };
 
 /** Le haut de son cou. */
 const PIVOT = v(0, 1.0, 0.36);

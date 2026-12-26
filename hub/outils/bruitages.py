@@ -157,6 +157,24 @@ def rit(f): return norme(gorge(.19, (f * 1.15, f * .8), ((360, 7), (820, 9), (21
 garder('rire', mix(*[(rit(69 - 3.6 * i), .23 * i + .012 * i * i, 1 - .06 * i) for i in range(6)], *[(bas(rit(35 - 1.5 * i), 500), .23 * i + .012 * i * i, .8) for i in range(6)], (norme(gorge(1.5, (46, 41, 33), ((300, 7), (700, 9), (1900, 11)), 1.2)) * np.hanning(int(1.5 * F)), 1.5, .5)), .62, .60)
 
 
+# ---------- la machine à écrire : la tringle rouillée couine, le marteau tape le rouleau, tout le châssis tremble
+def frappe(k):
+    couine = norme(frotte(.07, (260 * k, 620 * k, 340), [(1650 * k, 40, 1), (3100 * k, 44, .7), (4700, 20, .3)], .5)) * np.hanning(int(.07 * F))
+    return mix((couine, 0, .20), (modes(.10, plaque(1150 * k, 7, .028), choc(.0006, 7000)), .028, .8), (boum(118 * k, .12, .020), .030, 1.), (bas(bruit(.03), 3200) * env(.03, .0008, .006), .030, .7), (modes(.35, plaque(205 * k, 9, .10), choc(.002, 2500)), .032, .30), (modes(.06, plaque(1900 * k, 5, .02), choc(.0006)), .095, .22))
+for i, k in enumerate((1., .94, 1.07, .89, 1.12)): garder(f'frappe{i}', frappe(k), .44, .24, PIECE, cote=(-.25, .2, 0, .3, -.1)[i])
+garder('espace', mix((boum(84, .2, .035), 0, 1.), (modes(.3, plaque(260, 9, .10), choc(.002, 2200)), .004, .5), (norme(frotte(.10, (120, 300, 160), [(840, 20, 1), (1900, 26, .5)], .5)), .03, .18)), .42, .24, PIECE)
+cran = mix(*[(modes(.05, plaque(1300, 5, .018), choc(.0006)), .026 * i, rg.uniform(.5, 1)) for i in range(17)])
+garder('chariot', mix((modes(1.6, [(1870, .5, 1), (1893, .45, .8), (3140, .2, .4), (5020, .1, .25)], choc(.0008)), 0, .5), (norme(cran), .10, .55), (norme(frotte(.5, (90, 260, 330, 180), [(520, 14, 1), (1330, 24, .6), (2900, 26, .3)], .5)), .10, .4), (norme(pene(210, 1)), .58, .9)), .46, .35, PIECE)
+
+# ---------- le revolver du Menteur
+garder('barillet', mix((norme(mix(*[(modes(.05, plaque(1750, 6, .016), choc(.0005)), q, g) for q, g in zip(np.cumsum(np.linspace(.022, .085, 17)), np.linspace(1, .5, 17))])), 0, .7), (norme(bande(bruit(.9), 900, 3800)) * env(.9, .02, .3), 0, .10), (norme(pene(390, 1)), .98, .8)), .46, .40, PIECE)
+garder('armer', mix((modes(.2, plaque(980, 8, .05), choc(.0008)), 0, .6), (norme(frotte(.10, (140, 380), [(760, 18, 1), (1980, 26, .7)])), .02, .3), (norme(pene(430, 1)), .13, 1.)), .50, .42, PIECE)
+# ---------- les bêtes : des centaines de pattes sèches sur du bois, tout près
+pattes = np.zeros(int(1.8 * F))
+for q in np.sort(rg.beta(1.5, 1.8, 420) * 1.7): l = rg.uniform(.002, .006); g = bande(bruit(l), rg.uniform(1500, 3000), rg.uniform(4500, 9000)) * np.hanning(int(l * F)); i = int(q * F); pattes[i:i + len(g)] += g * rg.uniform(.15, 1)
+garder('grouiller', mix((norme(pattes), 0, 1.), (norme(chair(1.4, 18, (700, 2600))), .15, .18)), .34, .18, PIECE)
+
+
 if __name__ == '__main__':
     TROU, piste, ou = int(.12 * F), [np.zeros((int(.5 * F), 2))], {}
     piste[0][int(.25 * F)] = .9                              # un repère : la compression décale tout, la page le retrouve et corrige

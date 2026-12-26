@@ -27,7 +27,7 @@ interface Partie { jeu: NomJeu; joueurs: Membre[]; ici: boolean[]; phase: 'atten
 export interface Delais { regles: number; rejouer: number; tour: number; images: number; retour: number; robot: number }
 export const DELAIS: Delais = { regles: 90_000, rejouer: 25_000, tour: 75_000, images: 60_000, retour: 90_000, robot: 900 };
 const EXEMPLES = ['Vico', 'Sam', 'Léo'];
-const BAVARDAGE = ['Il fait froid ici.', 'J’ai déjà perdu un doigt, ça va.', 'Qui a éteint la lumière ?', 'On prend quelle porte ?', 'Le croupier me regarde.', 'Pas Le Puits. Pas encore.', 'Je suis prêt.'];
+const BAVARDAGE = ['Il fait froid ici.', 'J’ai déjà perdu un doigt, ça va.', 'Qui a éteint la lumière ?', 'On prend quelle porte ?', 'Le croupier me regarde.', 'Pas Le Menteur. Pas encore.', 'Je suis prêt.'];
 
 export const nettoyer = (x: unknown, max: number): string => (typeof x === 'string' ? x.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, max) : '');
 

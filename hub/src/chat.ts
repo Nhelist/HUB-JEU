@@ -1,4 +1,5 @@
 // Le chat de la cave : un petit écran vert, en bas à droite. Il ne s'ouvre qu'à table, dans la salle des quatre portes.
+import { machineAEcrire } from './clavier';
 import { son } from './son';
 
 const GARDES = 60;
@@ -20,7 +21,7 @@ export class Chat {
     this.onglet.type = 'button'; this.onglet.className = 'onglet'; this.onglet.setAttribute('aria-expanded', 'true');
     this.onglet.onclick = () => this.ouvrir(this.boite.classList.contains('ferme'));
     this.forme.onsubmit = e => { e.preventDefault(); const t = c.value.trim(); if (!t) return; envoyer(t); c.value = ''; };
-    this.boite.append(this.onglet, this.lignes, this.forme); parent.append(this.boite);
+    this.boite.append(this.onglet, this.lignes, this.forme); parent.append(this.boite); machineAEcrire(c);
     for (const nom of ['pointerdown', 'keydown'] as const) this.boite.addEventListener(nom, e => { if (!(e instanceof KeyboardEvent && e.key === 'Escape')) e.stopPropagation(); else c.blur(); });
     this.ouvrir(innerWidth > innerHeight);                        // sur un téléphone, il commence replié
   }

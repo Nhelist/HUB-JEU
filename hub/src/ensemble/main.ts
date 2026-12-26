@@ -5,6 +5,7 @@ import type { Demande, Nouvelle } from '../multi/salon';
 import { demander, demarrer } from '../partie';
 import type { Regie } from '../regie';
 import { son } from '../son';
+import { TableCafards, TableMenteur } from './cartes';
 import { TableChevrotine } from './chevrotine';
 import { TableDoigts } from './doigts';
 import { TablePuits } from './puits';
@@ -14,8 +15,8 @@ import type { Salle } from './salle';
 type Recu = Nouvelle | { t: 'arrivee'; nom: string };
 type Etape = Extract<Nouvelle, { t: 'etape' }>;
 type Partie = Extract<Nouvelle, { t: 'partie' }>;
-const TABLES: Record<NomJeu, new (r: Regie) => Salle> = { chevrotine: TableChevrotine, saignee: TableSaignee, doigts: TableDoigts, puits: TablePuits };
-const ENTRER: Record<NomJeu, string> = { chevrotine: 'S’asseoir', saignee: 'S’allonger', doigts: 'Poser les mains', puits: 'S’approcher' };
+const TABLES: Record<NomJeu, new (r: Regie) => Salle> = { cafards: TableCafards, menteur: TableMenteur, chevrotine: TableChevrotine, saignee: TableSaignee, doigts: TableDoigts, puits: TablePuits };
+const ENTRER: Record<NomJeu, string> = { cafards: 'S’attabler', menteur: 'S’asseoir', chevrotine: 'S’asseoir', saignee: 'S’allonger', doigts: 'Poser les mains', puits: 'S’approcher' };
 const jeu = (new URLSearchParams(location.search).get('jeu') ?? 'chevrotine') as NomJeu;
 
 // ---------- le fil avec la cave

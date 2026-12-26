@@ -1,16 +1,15 @@
 // Les vieux écrans au-dessus des portes : chacun montre le jeu qui se cache derrière, dessiné à la main, image par image.
 import { CanvasTexture, SRGBColorSpace } from 'three';
+import { barillet, bete } from './dessins';
 
 const L = 416, H = 176, CX = 84;
 const CLAIR = '#c3dcaa', MOYEN = '#9cc080', SOMBRE = '#060c06';
 type Dessin = (c: CanvasRenderingContext2D, t: number) => void;
 
-/** Une goutte gonfle, tombe, et laisse un rond. */
-const goutte: Dessin = (c, t) => {
-  const k = (t * 0.32) % 1, chute = Math.max(0, k - 0.6) / 0.25, r = 13 + 13 * Math.min(1, k / 0.6), y = 72 + (chute < 1 ? chute * chute * 66 : 0);
-  if (chute < 1) { c.beginPath(); c.arc(CX, y, r, -0.5, Math.PI + 0.5); c.quadraticCurveTo(CX - 5, y - r * 1.2, CX, y - r * 2.1); c.quadraticCurveTo(CX + 5, y - r * 1.2, CX + r * 0.88, y - r * 0.48); c.fill(); }
-  c.lineWidth = 4; c.beginPath(); c.ellipse(CX, 146, 30, 5, 0, 0, 7); c.stroke();
-  if (chute >= 1) { const o = (k - 0.85) / 0.15; c.globalAlpha = 1 - o; c.beginPath(); c.ellipse(CX, 146, 30 + 26 * o, 5 + 5 * o, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
+/** Une bestiole court sur place, disparaît, et une autre prend sa place. */
+const vermine: Dessin = (c, t) => {
+  const k = (t * 0.28) % 1, sorte = Math.floor(t * 0.28) % 6, y = k < 0.12 ? 210 - 122 * k / 0.12 : k > 0.9 ? 88 - 160 * (k - 0.9) / 0.1 : 88;
+  bete(c, CX + Math.sin(t * 23) * 1.5, y, 62, sorte, MOYEN);
 };
 /** Une main : de temps en temps, il lui manque un doigt. */
 const main: Dessin = (c, t) => {
@@ -30,18 +29,10 @@ const cartouches: Dessin = (c, t) => {
     c.fillRect(x - 2, y + 78, 38, 18); c.fillRect(x - 6, y + 99, 46, 7);
   }
 };
-/** Le seau remonte, et redescend. */
-const seau: Dessin = (c, t) => {
-  const y = 66 + 26 * Math.sin(t * 0.7), a = Math.sin(t * 1.4) * 0.06;
-  c.lineWidth = 4;
-  for (let m = 8; m < y - 6; m += 15) { c.beginPath(); c.ellipse(CX, m, m % 2 ? 3 : 5, 8, 0, 0, 7); c.stroke(); }
-  c.save(); c.translate(CX, y); c.rotate(a);
-  c.beginPath(); c.arc(0, 26, 25, Math.PI, 0); c.stroke();
-  c.beginPath(); c.moveTo(-31, 26); c.lineTo(31, 26); c.lineTo(23, 66); c.lineTo(-23, 66); c.closePath(); c.fill();
-  c.fillStyle = SOMBRE; c.fillRect(-27, 36, 54, 4); c.restore();
-};
+/** Le barillet avance d'une chambre, puis d'une autre. */
+const revolver: Dessin = (c, t) => { const n = Math.floor(t * 0.9) % 8; barillet(c, CX, 88, 58, Math.min(6, n), n > 5); };
 
-const JEUX: [Dessin, string[]][] = [[goutte, ['La', 'Saignée']], [main, ['Cinq', 'Doigts']], [cartouches, ['Chevrotine']], [seau, ['Le', 'Puits']]];
+const JEUX: [Dessin, string[]][] = [[vermine, ['Les', 'Cafards']], [main, ['Cinq', 'Doigts']], [cartouches, ['Chevrotine']], [revolver, ['Le', 'Menteur']]];
 
 export class Enseigne {
   readonly texture: CanvasTexture;

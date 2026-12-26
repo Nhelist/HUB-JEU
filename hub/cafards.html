@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les Cafards</title>
+<meta name="claude:search" content="Les Cafards : un jeu de bluff contre un croupier à tête de télé, d’après le Poker des cafards. On glisse une carte cachée en disant quelle bête c’est ; l’autre croit ou accuse, et le perdant garde la carte.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="vue" aria-hidden="true"></canvas>
+<div id="rouge"></div>
+<main id="jeu">
+  <h1 class="cache">Les Cafards</h1>
+  <div id="objets"></div>
+  <p id="replique" role="status"></p>
+  <button id="retour" type="button" hidden></button>
+  <div id="choix" hidden><p></p><div></div></div>
+</main>
+<div id="entree"></div>
+<script type="module" src="/src/cafards/main.ts"></script>
+</body>
+</html>

@@ -61,6 +61,7 @@ export async function image(nom: string, retourner = false, echelle = 1): Promis
 }
 
 export interface Decor<Plan> { plan: Plan; objets: Record<string, THREE.Mesh>; mats: Record<string, THREE.ShaderMaterial> }
+const ACIER = ['revolver', 'barillet'];
 export interface Options { reduit: boolean; gain: (groupe: string) => number; retournes?: string[]; /** Groupes éclairés aussi par le néon de la rue. */ neons?: string[]; avance: (part: number) => void }
 
 async function formes(nom: string): Promise<GLTF> {
@@ -81,7 +82,7 @@ export async function chargerDecor<Plan>(nom: string, groupes: string[], o: Opti
       const neon = o.neons?.includes(g) ?? false;
       const [carte, part, rouge] = await Promise.all([suivre(image(`${nom}/${g}.webp`, r, o.reduit ? 0.5 : 1)), suivre(image(`${nom}/${g}_v.webp`, r)), neon ? suivre(image(`${nom}/${g}_n.webp`, r)) : null]);
       mats[g] = new THREE.ShaderMaterial({
-        defines: neon ? { NEON: '' } : {},
+        defines: { ...(neon ? { NEON: '' } : {}), ...(ACIER.includes(g) ? { ACIER: '' } : {}) },
         uniforms: { ...(neon ? { rouge: { value: rouge }, neon: { value: 1 } } : {}), carte: { value: carte }, part: { value: part }, vive: { value: 1 }, fond: { value: 1 }, gain: { value: o.gain(g) } },
         vertexShader: SOMMETS,
         fragmentShader: `varying vec2 vUv; varying vec3 vPos; ${LUMIERE}
@@ -95,6 +96,11 @@ void main() { vec3 c = lumiere(vUv);
   vec3 n = normalize(vN), l = lampe - vPos; float d = dot(l, l), sale = 0.55 * grain(vRepos * 38.0) + 0.45 * grain(vRepos * 95.0);
   float jour = max(dot(n, l) / sqrt(d) * 0.85 + 0.15, 0.0) * 1.5 / (d + 0.4);
   c = mix(c, peau * vec3(1.06, 1.0, 0.86) * (0.55 + 0.55 * smoothstep(0.2, 0.7, sale)) * (jour * vive + 0.19 * (1.0 + 0.5 * n.y) * fond), leve * smoothstep(0.4, 1.0, vDoigt)); c *= mix(vec3(0.55, 0.05, 0.03), vec3(1.0), smoothstep(0.35, 0.92, vEntier + 1.0 - vDoigt));
+#endif
+#ifdef ACIER
+  // calculé posé sur la table : une fois en main, le dessous serait noir. La lampe et le comptoir l'accrochent.
+  vec3 na = normalize(cross(dFdx(vPos), dFdy(vPos))); float brille = 0.10 + 0.80 * pow(max(na.y, 0.0), 1.5) + 0.55 * pow(max(na.z, 0.0), 4.0);
+  c += vec3(0.052, 0.038, 0.026) * brille * (0.4 * fond + 0.6 * vive) * smoothstep(0.06, 0.22, vPos.y);
 #endif
   gl_FragColor = vec4(c, 1.0); }`,
       });

@@ -155,6 +155,9 @@ export const son = {
   tir: () => tirer('tir', 1.25), clic: () => tirer('clic'), pompe: () => tirer('pompe'), cartouche: () => tirer('cartouche'), douille: () => tirer('douille'),
   poser: () => tirer('poser'), scier: () => tirer('scier'), briquet: () => tirer('briquet'), boire: () => tirer('boire'), sonnerie: () => tirer('sonnerie'), piqure: () => tirer('piqure'),
   dent: () => tirer('dent'), carte: () => un('carte', 2), gobelet: () => tirer('gobelet'), de: () => un('de', 2), craie: () => tirer('craie'), sonnette: () => tirer('sonnette'),
+  /** Une lettre tapée : une vieille machine à écrire, rouillée. */
+  frappe: () => un('frappe', 5), espace: () => tirer('espace'), chariot: () => tirer('chariot'),
+  barillet: () => tirer('barillet'), armer: () => tirer('armer'), grouiller: () => tirer('grouiller'),
   hacher: () => tirer('hacher'), metal: () => tirer('metal'), couler: () => tirer('couler'), tele: () => tirer('tele'), rire: () => tirer('rire'),
   acouphene: jouer(() => { note('sine', 3900, 3850, 3, enveloppe(0.05, 0.02, 3, 0)); }),
   /** Une voix dans le combiné : on entend le ton, jamais les mots. */

@@ -1,4 +1,5 @@
 // La vieille télé qui explique les règles avant chaque jeu : des pages courtes, un dessin animé, et le bouton pour s'asseoir.
+import { barillet, bete } from './dessins';
 import { dessinerDe } from './ecrans';
 import type { NomJeu } from './multi/jeu';
 import { MOTS_INSTRUMENTS, MOTS_OBJETS, type Mot } from './noms';
@@ -40,12 +41,30 @@ const fusil = (c: CanvasRenderingContext2D, x: number, y: number, a: number, cou
   c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = VIF; c.fillRect(-10, -7, 92, 6); c.fillRect(0, 1, 52, 8); c.beginPath(); c.moveTo(-10, -8); c.lineTo(-62, 4); c.lineTo(-62, 24); c.lineTo(-6, 9); c.fill();
   if (coup) { c.fillStyle = SANG; c.beginPath(); c.arc(98, -4, 15, 0, 7); c.fill(); } c.restore();
 };
+const carteDe = (c: CanvasRenderingContext2D, x: number, y: number, quoi: number | string | null, plat = 1, coul = NUIT): void => {
+  c.save(); c.translate(x, y); c.scale(Math.max(0.04, plat), 1); c.fillStyle = quoi === null ? '#1c2e17' : VIF; c.strokeStyle = MOYEN; c.lineWidth = 3; c.beginPath(); c.roundRect(-30, -43, 60, 86, 6); c.fill(); c.stroke(); c.shadowBlur = 0;
+  if (quoi === null) mot(c, '?', 0, 4, 44, MOYEN); else if (typeof quoi === 'number') bete(c, 0, 2, 26, quoi, coul); else mot(c, quoi, 0, 5, 46, coul); c.restore();
+};
 const pas = (t: number, n: number, duree = 1.4): number => Math.floor(t / duree) % n;
 
 // ---------- les règles. `n` : combien on est autour de la table ; seul, on joue contre le croupier.
 const mots = (l: Record<string, Mot>): [string, string][] => Object.values(l).map(m => [m.nom, m.effet]);
 type Regle = (n: number) => Page[];
 const REGLES: Record<NomJeu, Regle> = {
+  cafards: n => [
+    { titre: 'Six sortes de bêtes', texte: 'Cafard, rat, mouche, araignée, scorpion, chauve-souris : neuf cartes de chaque. Tu en as cinq en main, et tu repioches à chaque carte donnée. Personne ne veut les garder.', dessin: (c, t) => { for (let i = 0; i < 6; i++) bete(c, 55 + i * 74, 88 + Math.sin(t * 2.4 + i) * 6, 46, i, i === pas(t, 6, 0.7) ? SANG : VIF); } },
+    { titre: 'Donne une carte, dis ce que c’est', texte: `Pousse une carte cachée vers ${n > 2 ? 'quelqu’un' : n === 2 ? 'l’autre' : 'le croupier'}, et annonce une bête : « C’est un rat. » C’est peut-être vrai. C’est peut-être un mensonge.`, dessin: (c, t) => { const k = Math.min(1, (t % 3.6) / 1.1); tireur(c, 80, 'toi'); tireur(c, 400, n > 1 ? 'l’autre' : 'croupier'); carteDe(c, 150 + 175 * k, 100, null); if (k === 1) mot(c, '« C’est un rat. »', 240, 26, 26); } },
+    { titre: 'Vrai, ou faux ?', texte: `Celui qui reçoit la carte répond, et on la retourne. S’il a raison, celui qui l’a donnée la garde. S’il se trompe, elle est pour lui. Les cartes gardées restent visibles.${n > 1 ? '' : ' Surveille son œil : il cligne souvent quand il ment.'}`, dessin: (c, t) => { const k = pas(t, 3, 1.3); mot(c, '« un rat »', 110, 90, 28, MOYEN); carteDe(c, 240, 88, k ? 0 : null); mot(c, k === 0 ? 'faux ?' : k === 1 ? 'un cafard' : 'il garde la carte', 370, 90, k === 2 ? 22 : 28, k === 2 ? SANG : VIF); } },
+    ...(n > 2 ? [{ titre: 'Ou regarde, et refile', texte: 'Au lieu de répondre, tu peux regarder la carte en secret, puis la passer à quelqu’un qui ne l’a pas encore vue. Tu répètes la même bête, ou tu en annonces une autre.', dessin: (c: CanvasRenderingContext2D, t: number) => { const k = pas(t, 3, 1.2); ['toi', 'lui', 'l’autre'].forEach((x, i) => mot(c, x, 90 + i * 150, 156, 22, i === k ? VIF : SOMBRE)); carteDe(c, 90 + k * 150, 84, k === 1 ? 3 : null); } }] : []),
+    { titre: n > 2 ? 'Trois pareilles, et c’est fini' : 'Quatre pareilles, et c’est fini', texte: `Le perdant de la carte donne la suivante. ${n > 2 ? 'Trois' : 'Quatre'} bêtes de la même sorte devant toi, ou plus de carte à donner : elles viennent te chercher. ${n > 1 ? 'Le dernier en vie gagne.' : 'Fais en sorte que ce soit lui.'}`, dessin: (c, t) => { const m = n > 2 ? 3 : 4, k = pas(t, m + 2, 0.8); for (let i = 0; i < m; i++) if (i <= k) carteDe(c, 240 + (i - (m - 1) / 2) * 78, 88, 0, 1, k >= m - 1 ? '#8c1c0c' : NUIT); } },
+  ],
+  menteur: n => [
+    { titre: 'Une seule figure compte', texte: 'À chaque manche, on demande des rois, des dames ou des as. Tu reçois cinq cartes. Le joker vaut toujours la figure demandée. Il y a six cartes de chaque figure, et deux jokers.', dessin: (c, t) => { const k = pas(t, 3, 1.1); ['R', 'D', 'A'].forEach((x, i) => carteDe(c, 120 + i * 80, 88, x, 1, i === k ? '#8c1c0c' : '#6f8a58')); carteDe(c, 380, 88, '*'); } },
+    { titre: 'Pose des cartes cachées', texte: 'À ton tour, pose une, deux ou trois cartes face cachée. Elles comptent toutes comme la figure demandée. Si tu ne l’as pas, mens.', dessin: (c, t) => { const k = pas(t, 4, 0.8), l = Math.min(3, k + 1); for (let i = 0; i < l; i++) carteDe(c, 130 + i * 48, 88, null); mot(c, l === 1 ? '« Un roi. »' : `« ${l === 2 ? 'Deux' : 'Trois'} rois. »`, 370, 90, 30); } },
+    { titre: 'Menteur !', texte: `Le suivant pose, ou accuse. On retourne alors les dernières cartes posées. Une seule fausse, et le menteur perd. Si tout est vrai, l’accusateur perd. Quand ${n > 2 ? 'tous les autres n’ont' : 'l’autre n’a'} plus de cartes, tu es obligé d’accuser.${n > 1 ? '' : ' Surveille son œil.'}`, dessin: (c, t) => { const k = pas(t, 3, 1.2); carteDe(c, 150, 88, k ? 'R' : null); carteDe(c, 220, 88, k ? 'D' : null, 1, '#8c1c0c'); mot(c, k === 0 ? '« Deux rois. »' : k === 1 ? 'une dame…' : 'menteur', 370, 90, 28, k === 2 ? SANG : VIF); } },
+    { titre: 'Le perdant prend son revolver', texte: 'Chacun a le sien : six chambres, une seule balle, et le barillet n’est jamais relancé. Plus tu as tiré, plus tu risques gros. Un clic, tu continues, et tu commences la manche suivante.', dessin: (c, t) => { const k = pas(t, 7, 0.9); barillet(c, 150, 88, 62, Math.min(6, k), k >= 5); mot(c, k >= 5 ? 'pan' : k ? 'clic' : '. . .', 340, 74, 46, k >= 5 ? SANG : VIF); mot(c, k < 5 ? `1 chance sur ${6 - k}` : '', 340, 130, 24, MOYEN); } },
+    { titre: 'Une balle, et c’est fini', texte: n > 1 ? 'Celui qui prend sa balle ne joue plus, mais il reste à table pour regarder. Le dernier en vie gagne.' : 'Il joue avec les mêmes règles que toi, et sa balle est quelque part, elle aussi. Le premier qui la trouve a perdu.', dessin: (c, t) => { for (let i = 0; i < Math.max(2, n); i++) crane(c, 240 + (i - (Math.max(2, n) - 1) / 2) * 84, 82, i < pas(t, Math.max(2, n), 1.1) ? SANG : VIF); } },
+  ],
   chevrotine: n => [
     { titre: 'Un fusil, deux sortes de cartouches', texte: 'Les rouges sont vives : chacune arrache une dent. Les autres sont à blanc : rien ne sort. On te montre combien il y en a, puis on les mélange. À toi de compter.', dessin: (c, t) => { const k = pas(t, 7, 0.45); [true, false, false, true, false].forEach((v, i) => { if (i <= k) cartouche(c, 120 + i * 60, 90, v); }); } },
     { titre: 'À ton tour, choisis ta cible', texte: `Prends le fusil et tire sur ${n > 2 ? 'un autre joueur' : n === 2 ? 'l’autre joueur' : 'le croupier'}, ou sur toi. Si tu te tires dessus et que c’est à blanc, tu gardes la main. Dans tous les autres cas, le tour passe.`, dessin: (c, t) => { const k = pas(t, 4, 1.2), sur = k < 2; tireur(c, 80, 'toi'); tireur(c, 400, n > 1 ? 'lui' : 'croupier'); fusil(c, 240, 76, sur ? 0 : Math.PI, k % 2 === 1 && sur); mot(c, k % 2 ? (sur ? 'vive : une dent' : 'à blanc : rejoue') : '. . .', 240, 146, 24, k === 1 ? SANG : VIF); } },
@@ -75,7 +94,7 @@ const REGLES: Record<NomJeu, Regle> = {
   ],
 };
 
-const TITRES: Record<NomJeu, string> = { saignee: 'La Saignée', doigts: 'Cinq Doigts', chevrotine: 'Chevrotine', puits: 'Le Puits' };
+const TITRES: Record<NomJeu, string> = { cafards: 'Les Cafards', menteur: 'Le Menteur', saignee: 'La Saignée', doigts: 'Cinq Doigts', chevrotine: 'Chevrotine', puits: 'Le Puits' };
 const el = <K extends keyof HTMLElementTagNameMap>(nom: K, classe = '', texte = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(nom); e.className = classe; e.textContent = texte; return e; };
 
 export class Poste {

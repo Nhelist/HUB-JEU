@@ -90,12 +90,14 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
   private readonly cartons = new Map<number, THREE.Group>();
   protected readonly papier: THREE.MeshBasicMaterial[] = [];
   private mains!: Mains;
-  protected nous!: Nous;
-  protected eclat = 0;
+  nous!: Nous;
+  eclat = 0;
   /** Graine du vacillement de la lampe. */
   protected graine = 3;
 
   constructor(regie: Regie) { super(regie); }
+  oeilDe(s: number): THREE.Vector3 { return this.tete(s); }
+  acteur(s: number): Acteur { return s === this.moi ? this.nous : this.invites.get(s)!; }
 
   /** Les pièces prises dans le décor du jeu à deux, et celles de la salle qui servent à ce jeu. */
   protected abstract readonly source: { nom: string; groupes: string[]; gains: Record<string, number>; pieces: string[] };

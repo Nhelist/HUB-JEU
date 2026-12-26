@@ -25,8 +25,8 @@ class Client {
   private essais(jeu: NomJeu, vue: unknown): unknown[] {
     const e = vue as { vies?: number[]; annonce?: { nombre: number; face: number } | null };
     if (jeu === 'chevrotine') return [0, 1, 2, 3].filter(s => s !== this.derniere('partie')!.moi && e.vies![s]).map(sur => ({ faire: 'tirer', sur }));
-    if (jeu === 'saignee') return [{ faire: 'rester' }];
-    if (jeu === 'puits') return Math.random() < 0.4 ? [{ faire: 'lacher' }, { faire: 'tourner' }] : [{ faire: 'tourner' }];
+    if (jeu === 'cafards') return [{ faire: 'dire', vrai: Math.random() < 0.5 }, ...[0, 1, 2, 3].map(a => ({ faire: 'donner', i: 0, a, dit: 0 }))];
+    if (jeu === 'menteur') return Math.random() < 0.5 ? [{ faire: 'menteur' }, { faire: 'poser', i: [0] }] : [{ faire: 'poser', i: [0] }, { faire: 'menteur' }];
     return e.annonce ? [{ faire: 'contester', exact: false }] : [{ faire: 'annoncer', annonce: { nombre: 2, face: 4 } }];
   }
   derniere<T extends Nouvelle['t']>(t: T): Extract<Nouvelle, { t: T }> | undefined { return this.recu.filter(m => m.t === t).at(-1) as Extract<Nouvelle, { t: T }> | undefined; }
@@ -53,7 +53,7 @@ for (const jeu of JEUX) test(`${jeu} : trois vrais joueurs et un exemple finisse
 
 test('une coupure : la place attend, on retrouve la partie ; sinon elle continue sans lui', async () => {
   const salon = new Salon('1', undefined, Math.random, { ...VITE, tour: 5000, images: 5000 }), a = new Client(salon, 'A', false), b = new Client(salon, 'B', false), c = new Client(salon, 'C', false);
-  salon.recevoir(a.m, { t: 'lancer', jeu: 'puits' }); for (const x of [a, b, c]) salon.recevoir(x.m, { t: 'pret' });
+  salon.recevoir(a.m, { t: 'lancer', jeu: 'cafards' }); for (const x of [a, b, c]) salon.recevoir(x.m, { t: 'pret' });
   salon.perdre(b.m); assert.equal(a.derniere('room')!.joueurs[1].present, false);
   await dort(20); b.recu = []; salon.revenir(b.m, m => b.lire(m, false)); assert.ok(b.derniere('partie')); assert.ok(b.derniere('etape'));
   salon.perdre(b.m); await jusqua(() => a.recu.some(m => m.t === 'etape' && m.evs.some(e => e.quoi === 'depart')));

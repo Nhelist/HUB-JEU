@@ -8,10 +8,12 @@ import { Chat } from './chat';
 import { relier, retrouver, serveurPresent, type Liaison } from './liaison';
 import type { NomJeu } from './multi/jeu';
 import type { Assis, Nouvelle } from './multi/salon';
+import { machineAEcrire } from './clavier';
 import { ambiance, pause, reveiller, son } from './son';
 
 const question = $<HTMLFormElement>('#question'), champNom = $<HTMLInputElement>('#nom'), table = $('#table'), cadre = $<HTMLIFrameElement>('#table iframe'), entree = $('#entree');
 
+machineAEcrire(champNom);
 const lieu = new Lieu();
 let regie: Regie;
 let ui: Interface;
@@ -102,7 +104,7 @@ async function allerDigicode(): Promise<void> {
   await regie.aller({ ...vue('digicode'), duree: 3.4 }, 26);
   const taper = (t: string): void => {
     if (ui.occupe) return;
-    if (t === 'C') { code = ''; son.touche(); }
+    if (t === 'C') { code = ''; son.touche(); son.frappe(); }
     else if (t === 'OK') {
       if (code.length < 4) { son.refus(); dire('Quatre chiffres. Ton ami te les a donnés.'); return; }
       void scene(async () => {
@@ -113,7 +115,7 @@ async function allerDigicode(): Promise<void> {
         await frapper(code);
       });
       return;
-    } else if (code.length < 4) { code += t; son.touche(); }
+    } else if (code.length < 4) { code += t; son.touche(); son.frappe(); }
     lieu.afficheur.chiffres(code);
   };
   poserObjets(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'].map((t, i) => ({
@@ -327,10 +329,10 @@ async function dehors(mot = ''): Promise<void> {
 // ---------- les jeux, un par porte, de gauche à droite
 interface Jeu { page: string; titre: string; ensemble?: boolean }
 const JEUX: Jeu[] = [
-  { page: 'saignee.html', titre: 'La Saignée' },
+  { page: 'cafards.html', titre: 'Les Cafards' },
   { page: 'doigts.html', titre: 'Cinq Doigts' },
   { page: 'chevrotine.html', titre: 'Chevrotine' },
-  { page: 'puits.html', titre: 'Le Puits' },
+  { page: 'menteur.html', titre: 'Le Menteur' },
 ];
 let ouvert: Jeu | null = null;
 
