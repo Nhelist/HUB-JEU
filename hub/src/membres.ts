@@ -68,8 +68,8 @@ export class Membre {
     this.k = Math.min(1, this.k + dt / this.duree);
     const b = this.but?.() ?? repos, s = doux(this.k);
     avant_.copy(this.ici.p); this.ici.p.lerpVectors(this.de.p, b.p, s); this.ici.p.y += Math.sin(Math.PI * s) * this.bosse; 
-    const pas = this.ici.p.distanceTo(avant_), max = dt * ALLURE; if (pas > max) this.ici.p.lerpVectors(avant_, but_.copy(this.ici.p), max / pas);     // ni ne traverse la table en un éclair
-    this.ici.q.rotateTowards(vise_.slerpQuaternions(this.de.q, b.q, s), dt * VITE);     // un poignet ne se retourne jamais d'un coup
+    const pas = this.ici.p.distanceTo(avant_), max = dt * Math.min(ALLURE, 0.6 + 30 * pas); if (pas > max) this.ici.p.lerpVectors(avant_, but_.copy(this.ici.p), max / pas);     // ni ne traverse la table en un éclair, ni ne s'arrête net
+    vise_.slerpQuaternions(this.de.q, b.q, s); this.ici.q.rotateTowards(vise_, dt * Math.min(VITE, 1.5 + 25 * this.ici.q.angleTo(vise_)));     // un poignet ne se retourne jamais d'un coup
     this.ici.plie = this.de.plie + (b.plie - this.de.plie) * s; this.ici.d = melanger(this.ici.d, melanger(this.de.d, this.position(b), s), 1 - Math.exp(-dt * (this.k < 1 ? 34 : 16)));
   }
 

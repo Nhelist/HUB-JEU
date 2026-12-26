@@ -344,7 +344,7 @@ async function seRegarder(): Promise<void> {
 // ---------- la fin d'une soirée : le classement, puis le dernier paie
 async function finirSoiree(f: Extract<Nouvelle, { t: 'finale' }>): Promise<void> {
   const nom = (p: number): string => f.rangs.find(r => r.place === p)?.nom ?? 'Quelqu’un', premiers = f.rangs.filter(r => r.points === f.rangs[0].points), perdants = premiers.length === f.rangs.length ? [] : f.derniers;
-  poserObjets([]); chat.montrer(false); lieu.tele.rangs('LA SOIREE', f.rangs, maPlace); son.tele();
+  poserObjets([]); chat.montrer(false); lieu.tele.rangs('LA SOIRÉE', f.rangs, maPlace); son.tele();
   dire(!perdants.length ? 'Égalité parfaite. La maison n’aime pas ça.' : premiers.some(r => r.place === maPlace) ? 'La soirée est à toi.' : `La soirée est à ${premiers.map(r => r.nom).join(' et ')}.`, 0);
   await regie.attendre(4.2);
   if (perdants.length) {

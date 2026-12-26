@@ -1,5 +1,6 @@
 // Chevrotine à plusieurs : le fusil passe de main en main autour de la table.
 import * as THREE from 'three';
+import { Amorti } from '../amorti';
 import { v, type P3 } from '../cuisson';
 import type { Objet as Zone } from '../interface';
 import { CASES, peutVoler, refus, type Etat, type Evenement } from '../multi/chevrotine';
@@ -31,7 +32,9 @@ export class TableChevrotine extends Salle<Etat> {
   private readonly arme = new THREE.Group();
   private readonly appui = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   private tireur: number | null = null;
-  private geste = 0; private leve = 0; private recul = 0;
+  private geste = 0; private leve = 0;
+  /** Le recul du fusil : ce que le coup lui donne, et ce qu'on en voit. */
+  private elan = 0; private recul = 0; private readonly saute = new Amorti();
   private flamme!: THREE.Sprite;
   private dents: Morceau[][] = [];
   private poses: (Morceau | null)[][] = [];
@@ -159,14 +162,14 @@ export class TableChevrotine extends Salle<Etat> {
     await this.regie.animer(duree, k => { if (n !== this.geste) return; const s = doux(k); p.lerpVectors(dp, b.p, s); q.slerpQuaternions(dq, b.q, s); this.leve = leve + (haut - leve) * s; ombre.visible = this.leve < 0.1; });
   }
   private feu(): void {
-    son.tir(); this.eclat = 1; this.recul = 1; this.sursauter(this.tireur);
+    son.tir(); this.eclat = 1; this.elan = 1; this.sursauter(this.tireur);
     const [l, court, z] = this.duel.canon, p = new THREE.Vector3(this.objets['canon'].visible ? l : court, z, 0).applyQuaternion(this.arme.quaternion).add(this.arme.position), d = new THREE.Vector3(1, 0, 0).applyQuaternion(this.arme.quaternion);
     this.flamme.position.copy(p); this.flamme.visible = true;
     for (let i = 0; i < 9; i++) this.particule(p, d.clone().multiplyScalar(0.5 + Math.random() * 0.8).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.15 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3)), false);
   }
   protected vivre(t: number, dt: number): void {
     const { p, q } = this.appui, a = this.arme, s = this.leve;
-    this.recul *= Math.exp(-dt * 8); a.quaternion.copy(q); a.position.set(-0.13 * this.recul, 0, 0).applyQuaternion(q).add(p);
+    this.elan *= Math.exp(-dt * 8); this.recul = this.saute.suivre(this.elan, dt, 75); a.quaternion.copy(q); a.position.set(-0.13 * this.recul, 0, 0).applyQuaternion(q).add(p);
     a.position.y += Math.sin(t * 1.4) * 0.004 * s; a.rotateZ(0.20 * this.recul + Math.sin(t * 1.1) * 0.006 * s); a.rotateY(Math.sin(t * 0.8) * 0.006 * s);
     this.flamme.visible = this.eclat > 0.05; this.flamme.scale.setScalar(0.35 + 1.3 * this.eclat); this.flamme.material.opacity = this.eclat;
   }

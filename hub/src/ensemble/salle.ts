@@ -1,5 +1,6 @@
 // La salle à plusieurs : la table ronde, les personnages assis en face, leurs bras, leurs noms. Aucune règle ici.
 import * as THREE from 'three';
+import { Amorti } from '../amorti';
 import { chargerDecor, parMatrice, v, vaciller, type P3 } from '../cuisson';
 import type { Interface } from '../interface';
 import { HAUT, type Morceau, type PlanTable } from '../etabli';
@@ -67,6 +68,10 @@ class Invite implements Acteur {
   /** Tête en arrière, et tête tournée : ce qu'on veut, et où elle en est. */
   /** Il est visé : il se crispe. Un coup de feu vient de partir : il sursaute. */
   vise = false; peur = 0; sursaut = 0;
+  /** Ce que le corps en montre : un choc prend quelques centièmes à traverser quelqu'un, il ne le déplace pas d'un coup. */
+  readonly tressaut = new Amorti(); readonly secoue = new Amorti();
+  /** Il se penche, il se tourne, il suit des yeux : le mouvement se lance avant d'aller vite. */
+  readonly elans = { penche: new Amorti(), vire: new Amorti(), lacet: new Amorti() };
   /** À quel point sa manche a quitté la table. */
   readonly manches: { value: number }[] = [];
   voulue = 0; bascule = 0; lacet = 0; lacetVoulu = 0;
@@ -80,7 +85,7 @@ class Invite implements Acteur {
   /** La tête est détachée du buste : on la tourne autour du cou. */
   fixer(crane: THREE.Mesh): void { this.crane = crane; this.pose.copy(crane.position).sub(this.cou); }
   tournerTete(dt: number): void {
-    const s = 1 - Math.exp(-dt * 6), q = new THREE.Quaternion(); this.bascule += (this.voulue - this.bascule) * s; this.lacet += (this.lacetVoulu - this.lacet) * s * 0.6;
+    const s = 1 - Math.exp(-dt * 6), q = new THREE.Quaternion(); this.bascule += (this.voulue - this.bascule) * s; this.lacet = this.elans.lacet.suivre(this.lacetVoulu, dt, 7);
     let oui = 0, non = 0, rit = 0; this.temps += dt;
     if (this.mime) {
       const { g } = this.mime, x = (this.mime.t += dt) / (g === 'rire' ? 1.9 : 1.6), force = Math.sin(Math.PI * Math.min(1, x)) ** 0.6; if (x >= 1) this.mime = null;
@@ -212,7 +217,7 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
       if (s === moi) return;
       const i = corps[s]!;
       i.tour.visible = true; i.tour.rotation.y = -THREE.MathUtils.degToRad(this.angle(s) - i.origine); i.tour.updateMatrixWorld(true);
-      i.mort = i.penche = i.choc = i.vire = 0; i.ampleur = 0.22; i.droit = false; i.regarde = null; i.saigne = 0; i.crane.visible = true; i.moignon.visible = false; i.voulue = i.lacetVoulu = i.peur = i.sursaut = 0; i.mime = null; i.vise = false; for (const b of i.bras) b.ranger(i.repos(b), i.tour.quaternion);
+      i.mort = i.penche = i.choc = i.vire = 0; i.ampleur = 0.22; i.droit = false; i.regarde = null; i.saigne = 0; i.crane.visible = true; i.moignon.visible = false; i.voulue = i.lacetVoulu = i.peur = i.sursaut = 0; i.tressaut.remettre(); i.secoue.remettre(); for (const e of Object.values(i.elans)) e.remettre(); i.mime = null; i.vise = false; for (const b of i.bras) b.ranger(i.repos(b), i.tour.quaternion);
       this.invites.set(s, i); this.vif(s, 1);
       const c = this.carton(j.nom); this.cartons.set(s, c); this.scene.add(c);
       const o = v(...this.pt(s, 0.34 * this.flanc(s), 0.81)), vers = v(0, 0, 0).sub(o).normalize().lerp(this.regie.position.clone().setY(0).sub(o).normalize(), 0.55);
@@ -417,13 +422,13 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
     const la = derriere(this.regie);
     for (const [s, i] of this.invites) {
       const but = la ?? i.regarde;
-      const lent = 1 - Math.exp(-dt * 4), tour = i.tour.quaternion; let besoin = 0;
+      const tour = i.tour.quaternion, tressaut = i.tressaut.suivre(i.sursaut, dt, 42), secoue = i.secoue.suivre(i.choc * Math.cos(6 * (1 - i.choc)), dt, 38); let besoin = 0;
       for (const b_ of i.bras) {
-        b_.avancer(dt, { p: i.repos(b_).addScaledVector(HAUT, 0.05 * i.sursaut), q: tour, plie: 0, d: fremir(b_.doigte.repos, t, s * 0.37 + (b_ === i.bras[0] ? 0 : 0.5), i.mort ? 0 : THREE.MathUtils.smoothstep(Math.sin(t * 0.23 + s * 2.1 + (b_ === i.bras[0] ? 0 : 3)), 0.86, 0.94), Math.max(i.peur, i.sursaut) * (1 - i.mort)) });
+        b_.avancer(dt, { p: i.repos(b_).addScaledVector(HAUT, 0.05 * tressaut), q: tour, plie: 0, d: fremir(b_.doigte.repos, t, s * 0.37 + (b_ === i.bras[0] ? 0 : 0.5), i.mort ? 0 : THREE.MathUtils.smoothstep(Math.sin(t * 0.23 + s * 2.1 + (b_ === i.bras[0] ? 0 : 3)), 0.86, 0.94), Math.max(i.peur, i.sursaut) * (1 - i.mort)) });
         a.copy(b_.poignetDe(b_.ici)).sub(b.copy(b_.s.epaule).applyQuaternion(tour)); besoin = Math.max(besoin, Math.min(0.52, (a.length() - b_.portee) / 0.55));
       }
-      i.penche += ((i.droit ? 0 : Math.max(0, besoin)) - i.penche) * (1 - Math.exp(-dt * 9)); i.choc *= Math.exp(-dt * 3.4); i.sursaut *= Math.exp(-dt * 4.5); i.peur += ((i.vise && !i.mort ? 1 : 0) - i.peur) * (1 - Math.exp(-dt * 5));
-      const vire = but ? THREE.MathUtils.clamp(this.ecart(s, but) * (i.ampleur > 0.3 ? 0.8 : 0.45), -i.ampleur, i.ampleur) : 0; i.vire += (vire * (1 - i.mort) - i.vire) * lent;
+      i.penche = i.elans.penche.suivre(i.droit ? 0 : Math.max(0, besoin), dt, 14); i.choc *= Math.exp(-dt * 3.4); i.sursaut *= Math.exp(-dt * 4.5); i.peur += ((i.vise && !i.mort ? 1 : 0) - i.peur) * (1 - Math.exp(-dt * 5));
+      const vire = but ? THREE.MathUtils.clamp(this.ecart(s, but) * (i.ampleur > 0.3 ? 0.8 : 0.45), -i.ampleur, i.ampleur) : 0; i.vire = i.elans.vire.suivre(vire * (1 - i.mort), dt, 7);
       // les yeux suivent plus loin que les épaules ; sans rien à regarder, la tête dérive un peu
       const large = la ? 0.42 : i.ampleur > 0.3 ? 0.15 : 0.32;
       i.lacetVoulu = i.mort ? 0 : but ? THREE.MathUtils.clamp(this.ecart(s, but) - i.vire, -large, large) : 0.16 * Math.sin(t * 0.37 + s * 2.4) * Math.sin(t * 0.13 + s);
@@ -433,7 +438,7 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
       }
       const souffle = (0.008 * Math.sin(t * 1.25 + s * 2) - i.rire * (0.045 + 0.022 * Math.sin(t * 27))) * (1 - i.mort);
       // penché en avant pour atteindre, rejeté en arrière par un choc, affaissé quand c'est fini
-      i.corps.quaternion.setFromAxisAngle(i.axe, this.sens(i) * (i.penche + souffle - 0.12 * i.peur - 0.10 * i.sursaut - 0.30 * i.choc * Math.cos(6 * (1 - i.choc)) + 0.42 * i.mort));
+      i.corps.quaternion.setFromAxisAngle(i.axe, this.sens(i) * (i.penche + souffle - 0.12 * i.peur - 0.10 * tressaut - 0.30 * secoue + 0.42 * i.mort));
       i.corps.quaternion.premultiply(q.setFromAxisAngle(HAUT, i.vire)); i.corps.quaternion.multiply(q.setFromAxisAngle(b.copy(i.axe).cross(HAUT), 0.16 * i.mort));
       i.tournerTete(dt); i.corps.updateWorldMatrix(true, false);
       // du monde vers le repère du corps, où les bras ont été modelés

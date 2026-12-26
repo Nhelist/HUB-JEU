@@ -1,5 +1,6 @@
 // La table de Chevrotine : ce qu'on voit et ce qui bouge. Aucune règle ici.
 import * as THREE from 'three';
+import { Amorti } from '../amorti';
 import { v, vaciller, type P3 } from '../cuisson';
 import { HAUT, MOBILES, Plateau, type Morceau, type PlanCommun } from '../plateau';
 import type { Prise } from '../membres';
@@ -199,7 +200,8 @@ export class Table extends Plateau<PlanDuel> {
   private geste = 0;
   private readonly appui = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   private leve = 0;
-  private recul = 0;
+  /** Le recul du fusil : ce que le coup lui donne, et ce qu'on en voit. */
+  private elan = 0; private recul = 0; private readonly saute = new Amorti();
   /** Amène le fusil dans une pose. Un nouveau geste remplace celui en cours, sans saccade. */
   async bouger(pose: Pose, duree = 0.6): Promise<void> {
     this.crispe = pose === 'viseLui' ? 1 : 0;
@@ -235,7 +237,7 @@ export class Table extends Plateau<PlanDuel> {
   /** Le fusil respire avec celui qui le tient, et saute au coup de feu. */
   private porter(t: number, dt: number): void {
     const { p, q } = this.appui, a = this.arme, s = this.leve;
-    this.recul *= Math.exp(-dt * 8);
+    this.elan *= Math.exp(-dt * 8); this.recul = this.saute.suivre(this.elan, dt, 75);
     a.quaternion.copy(q);
     a.position.set(-0.13 * this.recul, 0, 0).applyQuaternion(q).add(p);
     a.position.y += Math.sin(t * 1.4) * 0.004 * s; a.position.x += Math.sin(t * 0.9 + 1) * 0.003 * s;
@@ -251,7 +253,7 @@ export class Table extends Plateau<PlanDuel> {
     this.flamme.position.copy(p); this.flamme.visible = true;
     const d = new THREE.Vector3(1, 0, 0).applyQuaternion(this.arme.quaternion);
     for (let i = 0; i < 9; i++) this.particule(p, d.clone().multiplyScalar(0.5 + Math.random() * 0.8).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.15 + Math.random() * 0.2, (Math.random() - 0.5) * 0.3)), false);
-    this.recul = 1;
+    this.elan = 1;
   }
   get positionArme(): THREE.Vector3 { return this.arme.position; }
 
