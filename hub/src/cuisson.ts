@@ -14,16 +14,22 @@ export function parMatrice(m: number[][], x: number, y: number, z: number): THRE
 export const SOMMETS = /* glsl */ `
 varying vec2 vUv; varying vec3 vPos;
 #ifdef OS
-attribute vec4 parts; uniform mat4 os[4];
+attribute vec4 parts, quels; uniform mat4 os[OS];
 #ifdef PEAU
-varying float vDoigt;
+varying float vDoigt, vEntier; varying vec3 vN, vRepos;
 #endif
 #endif
 void main() { vUv = uv; vec4 l = vec4(position, 1.0);
 #ifdef OS
-  l.xyz += parts.x * ((os[0] * l).xyz - l.xyz) + parts.y * ((os[1] * l).xyz - l.xyz) + parts.z * ((os[2] * l).xyz - l.xyz) + parts.w * ((os[3] * l).xyz - l.xyz);
+  mat4 m = os[int(quels.x)] * parts.x + os[int(quels.y)] * parts.y + os[int(quels.z)] * parts.z + os[int(quels.w)] * parts.w + mat4(1.0) * (1.0 - dot(parts, vec4(1.0))); l = m * l;
 #ifdef PEAU
-  vDoigt = parts.y + parts.z;
+#ifdef TISSU
+  vDoigt = 1.0;
+#else
+  vDoigt = dot(parts, step(0.5, quels));
+#endif
+  vN = mat3(modelMatrix) * (mat3(m) * normal); vRepos = position;
+  vEntier = parts.x * length(os[int(quels.x)][0].xyz) + parts.y * length(os[int(quels.y)][0].xyz) + parts.z * length(os[int(quels.z)][0].xyz) + parts.w * length(os[int(quels.w)][0].xyz);
 #endif
 #endif
   vec4 p = modelMatrix * l; vPos = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`;
@@ -80,11 +86,15 @@ export async function chargerDecor<Plan>(nom: string, groupes: string[], o: Opti
         vertexShader: SOMMETS,
         fragmentShader: `varying vec2 vUv; varying vec3 vPos; ${LUMIERE}
 #ifdef PEAU
-varying float vDoigt; uniform vec3 peau; uniform float leve;
+varying float vDoigt, vEntier; varying vec3 vN, vRepos; uniform vec3 peau, lampe; uniform float leve;
+float grain(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 s = vec4(1.0, 57.0, 113.0, 0.0); float n = dot(i, s.xyz);
+  vec4 a = fract(sin(vec4(n, n + 1.0, n + 57.0, n + 58.0)) * 43758.5453), b = fract(sin(vec4(n, n + 1.0, n + 57.0, n + 58.0) + 113.0) * 43758.5453); a = mix(a, b, f.z); return mix(mix(a.x, a.y, f.x), mix(a.z, a.w, f.x), f.y); }
 #endif
 void main() { vec3 c = lumiere(vUv);
 #ifdef PEAU
-  c = max(c, peau * leve * smoothstep(0.5, 1.0, vDoigt));
+  vec3 n = normalize(vN), l = lampe - vPos; float d = dot(l, l), sale = 0.55 * grain(vRepos * 38.0) + 0.45 * grain(vRepos * 95.0);
+  float jour = max(dot(n, l) / sqrt(d) * 0.85 + 0.15, 0.0) * 1.5 / (d + 0.4);
+  c = mix(c, peau * vec3(1.06, 1.0, 0.86) * (0.55 + 0.55 * smoothstep(0.2, 0.7, sale)) * (jour * vive + 0.19 * (1.0 + 0.5 * n.y) * fond), leve * smoothstep(0.4, 1.0, vDoigt)); c *= mix(vec3(0.55, 0.05, 0.03), vec3(1.0), smoothstep(0.35, 0.92, vEntier + 1.0 - vDoigt));
 #endif
   gl_FragColor = vec4(c, 1.0); }`,
       });

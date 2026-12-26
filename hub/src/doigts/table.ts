@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { v, vaciller, type P3 } from '../cuisson';
 import { MOBILES, Plateau, type Morceau, type PlanCommun } from '../plateau';
+import type { Acteur } from '../gestes';
+import type { Membre } from '../membres';
 import { son } from '../son';
 import { Ardoise, DE, fabriquerDe, facesDeDe } from './pieces';
-import { compter, type Camp } from './regles';
+import { compter, DOIGTS, type Camp } from './regles';
 
 export interface PlanDoigts extends PlanCommun {
   /** Place, rayon et hauteur du gobelet. */
@@ -37,7 +39,7 @@ export class Table extends Plateau<PlanDoigts> {
     this.grouper(this.hachoir, v(...hachoir, 0.05), this.objets['hachoir']); this.hachoir.add(this.creerOmbre(0.26, 0.05, -0.05)); this.scene.add(this.hachoir);
     for (const [x, y, z] of bougies) this.flamme([x, y, z + 0.022], 0.075, 1);
     this.flamme([feu[0], feu[1] - 0.05, feu[2]], 1.25, 0.32);
-    this.ardoise = new Ardoise(ardoise); this.scene.add(this.ardoise.mesh);
+    this.ardoise = new Ardoise(ardoise); this.scene.add(this.ardoise.mesh); await this.monterMains();
   }
   private flamme(p: P3, t: number, f: number): void { const s = this.creerHalo(0xff8a2a, t); s.position.copy(v(...p)); this.flammes.push({ s, f, t }); }
 
@@ -75,19 +77,23 @@ export class Table extends Plateau<PlanDoigts> {
   // ---------- doigts
   private placeDoigt(c: Camp, i: number): THREE.Vector3 { return c === 'joueur' ? v(-0.68 + i * 0.072, -0.36 + Math.sin(i * 1.3) * 0.012, 0) : v(-0.62 + i * 0.066, 0.12 + Math.sin(i * 1.7) * 0.01, 0); }
   private creerDoigt(c: Camp, i: number): Morceau { const m = this.morceau('doigt', this.plan.doigt, 0.035, 0.095); m.o.rotation.y = (i - 2) * -0.10 + (c === 'joueur' ? 0 : Math.PI); return m; }
+  /** La main sur laquelle le hachoir tombe : toujours la même. */
+  private condamnee(c: Camp): { a: Acteur; b: Membre } { const a: Acteur = c === 'joueur' ? this.nous! : this; return { a, b: c === 'joueur' ? a.bras[1] : this.mainPour(a, this.placeDoigt(c, 2)) }; }
+  private mutiler(c: Camp): void { this.condamnee(c).b.doigte.perdus = Math.max(0, DOIGTS - this.doigts[c].length); }
   poserDoigts(n: Record<Camp, number>): void {
-    for (const c of CAMPS) { this.doigts[c].splice(0).forEach(m => this.retirer(m)); for (let i = 0; i < n[c]; i++) { const m = this.creerDoigt(c, i); this.placer(m, this.placeDoigt(c, i)); this.doigts[c].push(m); } }
+    for (const c of CAMPS) { this.doigts[c].splice(0).forEach(m => this.retirer(m)); for (let i = 0; i < n[c]; i++) { const m = this.creerDoigt(c, i); this.placer(m, this.placeDoigt(c, i)); this.doigts[c].push(m); } this.mutiler(c); }
   }
   /** Le hachoir se décolle du billot, tombe, et revient. */
   async couper(c: Camp, choc: () => void): Promise<void> {
     const m = this.doigts[c].pop();
     if (!m) return;
-    const h = this.hachoir, base = h.position.clone(), r = h.rotation.y, but = m.o.position.clone().add(v(0, 0, 0.055)), haut = but.clone().add(v(0, 0, 0.30)), ombre = h.getObjectByName('ombre')!;
+    const h = this.hachoir, base = h.position.clone(), r = h.rotation.y, but = m.o.position.clone().add(v(0, 0, 0.055)), haut = but.clone().add(v(0, 0, 0.30)), ombre = h.getObjectByName('ombre')!, { a, b } = this.condamnee(c);
+    this.offrir(a, b, m.o.position.clone().setY(0)); void this.regie.attendre(0.4).then(() => { m.o.visible = m.ombre.visible = false; });
     son.metal(); ombre.visible = false;
     await this.regie.animer(0.7, k => { const s = k * k * (3 - 2 * k); h.position.lerpVectors(base, haut, s); h.position.y += Math.sin(Math.PI * s) * 0.10; h.rotation.y = r - 0.35 * s; h.rotation.z = 0.25 * s; });
     await this.regie.attendre(0.35);
     await this.regie.animer(0.09, k => { h.position.lerpVectors(haut, but, k * k); h.rotation.z = 0.25 * (1 - k); });
-    son.hacher(); choc();
+    son.hacher(); m.o.visible = true; this.mutiler(c); choc(); void this.regie.attendre(0.45).then(() => b.vers(null, 0.6, 0.05));
     for (let i = 0; i < 12; i++) this.particule(m.o.position, new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 0.7, (Math.random() - 0.5) * 0.7), true);
     void this.voler(m, m.o.position.clone().add(v((Math.random() - 0.3) * 0.5, c === 'joueur' ? -0.5 : 0.7, -0.1)), 0.6, 0.28, 8).then(() => this.retirer(m));
     await this.regie.animer(0.6, k => { h.rotation.z = 0.05 * Math.exp(-7 * k) * Math.sin(45 * k); });      // la lame vibre dans le bois
@@ -96,7 +102,7 @@ export class Table extends Plateau<PlanDoigts> {
   }
   async recoudre(c: Camp): Promise<void> {
     const i = this.doigts[c].length, m = this.creerDoigt(c, i), fin = this.placeDoigt(c, i);
-    m.o.position.copy(fin).y += 0.35; this.doigts[c].push(m); await this.voler(m, fin, 0.45, 0); son.poser();
+    m.o.position.copy(fin).y += 0.35; this.doigts[c].push(m); await this.voler(m, fin, 0.45, 0); son.poser(); this.mutiler(c);
   }
   /** Son œil le trahit : trois clignements trop rapides. */
   async trahir(): Promise<void> { for (let i = 0; i < 3; i++) { this.paupiereFermee = 1; await this.regie.attendre(0.07); this.paupiereFermee = 0; await this.regie.attendre(0.09); } }

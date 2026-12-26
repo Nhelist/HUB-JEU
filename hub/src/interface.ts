@@ -66,9 +66,11 @@ export class Interface {
     if (texte && duree) this.minuteur = window.setTimeout(() => this.replique.classList.remove('visible'), duree);
   }
 
+  /** Depuis quand on attend que le joueur se décide, en millisecondes ; 0 quand ce n'est pas à lui. */
+  static attente = 0;
   poser(liste: Objet[], quitter?: { texte: string; action: () => void }): void {
     for (const { o } of this.poses) o.survol?.(0);
-    this.zone.replaceChildren();
+    this.zone.replaceChildren(); Interface.attente = liste.length ? performance.now() : 0;
     this.poses = liste.map(o => {
       const b = document.createElement('button'), s = document.createElement('span');
       b.type = 'button'; b.className = o.style ?? ''; s.textContent = o.nom; b.append(s);

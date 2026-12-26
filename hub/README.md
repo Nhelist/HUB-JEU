@@ -73,7 +73,7 @@ Le hub ne propose que des jeux à plusieurs. Ceux-ci se jouent seul : leur code 
 | Téléphone au mur | Le Standard : on branche les appels, sauf ceux que la feuille interdit | `standard.html`, `src/standard/`, `scene/standard.py` |
 | Fenêtre de la ruelle | Ne bouge plus : on avance vers la porte quand le judas est fermé, on se fige quand il s'ouvre | `ruelle.html`, `src/ruelle/` (décor du menu) |
 
-Pour chaque jeu, `regles.ts` contient les règles seules (testées par `npm test`), `table.ts` ce qui bouge, `main.ts` le déroulé. Ce qui est commun aux tables est dans `src/plateau.ts` et `src/partie.ts`. `src/membres.ts` plie les bras de tous les personnages (épaule, coude, poignet, doigts) : on dit où va la main, le reste suit. `src/interface.ts` affiche les boutons, et la bulle qui explique un objet quand on passe dessus, même hors de son tour.
+Pour chaque jeu, `regles.ts` contient les règles seules (testées par `npm test`), `table.ts` ce qui bouge, `main.ts` le déroulé. Ce qui est commun aux tables est dans `src/plateau.ts` et `src/partie.ts`. `src/membres.ts` plie les bras de tous les personnages (épaule, coude, poignet, doigts) : on dit où va la main, le reste suit. `src/doigte.ts` plie chaque doigt et referme la main sur une forme ; `src/gestes.ts` contient tous les gestes (fumer, boire, téléphoner, scier…), les mêmes pour le croupier, les personnages et nous ; `src/nous.ts` montre nos propres mains, sculptées par `scene/mains.py`. `src/interface.ts` affiche les boutons, et la bulle qui explique un objet quand on passe dessus, même hors de son tour.
 
 ## Lancer
 
