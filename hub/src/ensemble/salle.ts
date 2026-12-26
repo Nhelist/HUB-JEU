@@ -7,6 +7,8 @@ import { Gestes, type Acteur, type Visage } from '../gestes';
 import { Mains } from '../mains';
 import { derriere } from '../derriere';
 import { Nous } from '../nous';
+import { reglages } from '../reglages';
+import { Ombre } from '../ombre';
 import type { Regie } from '../regie';
 import { copier, separer, siege, Tetes, varier } from '../allures';
 import type { Allure, Geste } from '../multi/salon';
@@ -383,6 +385,18 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
     const n = ++this.hante; son.gresiller();
     for (const [f, d] of [[0.45, 0.07], [0.9, 0.05], [0.12, 0.10], [0.6, 0.06], [0.04, 0.42], [0.5, 0.05], [0.15, 0.08], [0.85, 0.06], [1, 0]]) { if (n !== this.hante) return; this.hantise.value = f; await this.attendre(d); }
   }
+  /** De loin en loin, quelqu'un est assis sur une chaise vide, ou debout entre deux joueurs. La lampe baisse, puis il n'est plus là. */
+  private ombre: Ombre | null = null;
+  private avantOmbre = 80 + Math.random() * 90;
+  async apparaitre(): Promise<void> {
+    const vides = ORIGINE.filter(a => !ANGLES[this.n]?.includes(a)), libres = vides.length ? vides : [-28, 28], a = THREE.MathUtils.degToRad(libres[Math.floor(Math.random() * libres.length)]), r = vides.length ? 1.08 : 1.42;
+    const n = ++this.hante, tenir = async (f: number, d: number): Promise<boolean> => { if (n !== this.hante) return false; this.hantise.value = f; await this.attendre(d); return n === this.hante; }, o = this.ombre ??= new Ombre(this.scene);
+    if (await tenir(0.6, 0.07) && await tenir(0.03, 0.12)) {
+      o.montrer(v(Math.sin(a) * r, Math.cos(a) * r, 0).setY(this.tete([...this.invites.keys()][0]).y + (vides.length ? 0.10 : 0.16)), this.regie.position);
+      if (await tenir(0.42, 0.5) && await tenir(0.36, 0.06) && await tenir(0.46, 0.75)) await tenir(0.02, 0.14);
+    }
+    o.cacher(); if (n === this.hante) this.hantise.value = 1;
+  }
   /** Quelqu'un souffle dans une nuque. */
   async souffler(s: number, demande: boolean): Promise<void> {
     if (s !== this.moi) { const i = this.invites.get(s); if (demande && i) { son.souffler(this.cotePan(s), 0.35); await this.attendre(0.5); i.sursaut = 1; i.lacetVoulu = 0; i.mime = { g: 'non', t: 0 }; } return; }
@@ -396,6 +410,7 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
     this.eclairer(l + feu * 5, 1 + feu * 3); this.halo.material.opacity = 0.65 * Math.max(0, l);
     for (const m of this.papier) m.color.setRGB(0.05 + 0.30 * l, 0.05 + 0.28 * l, 0.045 + 0.22 * l);
     this.animerPieces(dt); this.vivre(t, dt, l);
+    if (this.invites.size && (this.avantOmbre -= dt) < 0) { this.avantOmbre = 110 + Math.random() * 140; if (reglages.sursauts) void this.apparaitre(); }
     const q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3();
     const la = derriere(this.regie);
     for (const [s, i] of this.invites) {

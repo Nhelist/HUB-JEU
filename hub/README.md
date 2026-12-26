@@ -35,6 +35,7 @@ Quand la page n'est pas servie par le serveur du jeu (aperçu), la room tourne d
 | `src/ensemble/humeurs.ts` | Les réactions à table (poing, doigt, rire, oui, non) et ce qu'un éliminé peut faire (lampe, murmure) |
 | `src/souvenirs.ts` | Ce que la cave garde de la soirée : victoires à la craie, sang, restes des jeux |
 | `src/avance.ts` | Charge les décors des jeux d'avance, pendant qu'on attend dans la cave (sur le vrai site seulement) |
+| `src/ombre.ts` | À plusieurs, une ombre occupe parfois une chaise vide, ou se tient entre deux joueurs (se coupe avec « Sursauts ») |
 | `src/derriere.ts` | Quand on réfléchit, tous regardent parfois derrière nous |
 | `src/cri.ts`, `scene/cri.py` | Le sursaut quand on perd seul contre le croupier (réglage « Sursauts » pour le couper) |
 | `src/neon.ts` | Le néon de l'entrée : chaque lettre vacille à sa façon |
