@@ -5,6 +5,7 @@ import type { Interface } from '../interface';
 import { HAUT, type Morceau, type PlanTable } from '../etabli';
 import { Gestes, type Acteur, type Visage } from '../gestes';
 import { Mains } from '../mains';
+import { derriere } from '../derriere';
 import { Nous } from '../nous';
 import type { Regie } from '../regie';
 import { copier, separer, siege, Tetes, varier } from '../allures';
@@ -396,16 +397,19 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
     for (const m of this.papier) m.color.setRGB(0.05 + 0.30 * l, 0.05 + 0.28 * l, 0.045 + 0.22 * l);
     this.animerPieces(dt); this.vivre(t, dt, l);
     const q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3();
+    const la = derriere(this.regie);
     for (const [s, i] of this.invites) {
+      const but = la ?? i.regarde;
       const lent = 1 - Math.exp(-dt * 4), tour = i.tour.quaternion; let besoin = 0;
       for (const b_ of i.bras) {
         b_.avancer(dt, { p: i.repos(b_).addScaledVector(HAUT, 0.05 * i.sursaut), q: tour, plie: 0, d: fremir(b_.doigte.repos, t, s * 0.37 + (b_ === i.bras[0] ? 0 : 0.5), i.mort ? 0 : THREE.MathUtils.smoothstep(Math.sin(t * 0.23 + s * 2.1 + (b_ === i.bras[0] ? 0 : 3)), 0.86, 0.94), Math.max(i.peur, i.sursaut) * (1 - i.mort)) });
         a.copy(b_.poignetDe(b_.ici)).sub(b.copy(b_.s.epaule).applyQuaternion(tour)); besoin = Math.max(besoin, Math.min(0.52, (a.length() - b_.portee) / 0.55));
       }
       i.penche += ((i.droit ? 0 : Math.max(0, besoin)) - i.penche) * (1 - Math.exp(-dt * 9)); i.choc *= Math.exp(-dt * 3.4); i.sursaut *= Math.exp(-dt * 4.5); i.peur += ((i.vise && !i.mort ? 1 : 0) - i.peur) * (1 - Math.exp(-dt * 5));
-      const vire = i.regarde ? THREE.MathUtils.clamp(this.ecart(s, i.regarde) * (i.ampleur > 0.3 ? 0.8 : 0.45), -i.ampleur, i.ampleur) : 0; i.vire += (vire * (1 - i.mort) - i.vire) * lent;
+      const vire = but ? THREE.MathUtils.clamp(this.ecart(s, but) * (i.ampleur > 0.3 ? 0.8 : 0.45), -i.ampleur, i.ampleur) : 0; i.vire += (vire * (1 - i.mort) - i.vire) * lent;
       // les yeux suivent plus loin que les épaules ; sans rien à regarder, la tête dérive un peu
-      i.lacetVoulu = i.mort ? 0 : i.regarde ? THREE.MathUtils.clamp(this.ecart(s, i.regarde) - i.vire, i.ampleur > 0.3 ? -0.15 : -0.32, i.ampleur > 0.3 ? 0.15 : 0.32) : 0.16 * Math.sin(t * 0.37 + s * 2.4) * Math.sin(t * 0.13 + s);
+      const large = la ? 0.42 : i.ampleur > 0.3 ? 0.15 : 0.32;
+      i.lacetVoulu = i.mort ? 0 : but ? THREE.MathUtils.clamp(this.ecart(s, but) - i.vire, -large, large) : 0.16 * Math.sin(t * 0.37 + s * 2.4) * Math.sin(t * 0.13 + s);
       if (i.saigne > 0) {                                    // par à-coups, de moins en moins fort
         i.saigne -= dt; const bat = Math.max(0, Math.sin(t * 8.5)) * i.saigne / 5;
         if (Math.random() < bat * dt * 70) this.particule(i.corps.localToWorld(i.tete.clone().add(b.set(0, -0.15, 0))), new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.5 + 1.5 * bat, (Math.random() - 0.5) * 0.4), true);

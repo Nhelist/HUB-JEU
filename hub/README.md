@@ -39,7 +39,7 @@ Quand la page n'est pas servie par le serveur du jeu (aperçu), la room tourne d
 | `src/clavier.ts` | Le bruit de machine à écrire quand on tape son nom, un code ou un message |
 | `src/noms.ts` | Le nom et l'effet de chaque objet : une seule liste pour les règles, les bulles et les boutons |
 | `src/poste.ts` | Les règles expliquées sur la vieille télé, avant chaque jeu |
-| `scene/retouche.py` | Efface les taches noires des manteaux de la cave ; à lancer une seule fois après chaque calcul de lumière de `invite0` à `invite2` |
+| `scene/retouche.py` | Efface les taches noires des manteaux ; à lancer une seule fois après chaque calcul de lumière des personnages (`lieu` ou `tablee`) |
 | `scene/tablee.py`, `scene/attables.py`, `scene/poste.py` | Les décors correspondants |
 
 ## Mettre en ligne

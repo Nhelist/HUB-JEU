@@ -8,6 +8,7 @@ import { Interface } from './interface';
 import { attacher, eclaircir, Membre, partsBras, partsHaut, type Prise, type Squelette } from './membres';
 import { doux } from './regie';
 import { Mains } from './mains';
+import { derriere } from './derriere';
 import { Nous } from './nous';
 import { son } from './son';
 
@@ -170,11 +171,11 @@ export class Plateau<Plan extends PlanCommun> extends Gestes<Plan> implements Ac
     this.nous?.animer(dt); this.porterPieces();
 
     // regard et clignements
-    const but = this.cible ?? new THREE.Vector3(this.regie.pointeur.x * 0.9, 0.55 + this.regie.pointeur.y * 0.8, 1.0);
+    const la = derriere(this.regie), but = la ?? this.cible ?? new THREE.Vector3(this.regie.pointeur.x * 0.9, 0.55 + this.regie.pointeur.y * 0.8, 1.0);
     this.regard.lerp(but, 1 - Math.exp(-dt * 9));
     this.oeil.lookAt(this.regard);
     this.clin -= dt; if (this.clin < -0.13) this.clin = 1.5 + Math.random() * 4;
     this.objets['paupiere'].visible = this.clin < 0 || this.paupiereFermee > 0;
-    if (!this.vitre.visible) { const s = 1 - Math.exp(-dt * 6); this.tete.rotation.z += (Math.sin(t * 0.55) * 0.018 - this.tete.rotation.z) * s; this.tete.rotation.y += (-this.regard.x * 0.10 - this.tete.rotation.y) * s; this.bascule += (this.voulue - this.bascule) * s; this.tete.rotation.x = -0.42 * this.bascule; }
+    if (!this.vitre.visible) { const s = 1 - Math.exp(-dt * 6); this.tete.rotation.z += (Math.sin(t * 0.55) * 0.018 - this.tete.rotation.z) * s; this.tete.rotation.y += (-this.regard.x * (la ? 0.16 : 0.10) - this.tete.rotation.y) * s; this.bascule += (this.voulue - this.bascule) * s; this.tete.rotation.x = -0.42 * this.bascule; }
   }
 }
