@@ -1,7 +1,7 @@
 // Les cartes des Cafards et du Menteur : les fabriquer, les tenir en éventail, les faire glisser d'une main à l'autre.
 import * as THREE from 'three';
 import { image, v, type P3 } from './cuisson';
-import type { Morceau } from './etabli';
+import { commune, type Morceau } from './etabli';
 import type { Membre } from './membres';
 import type { Hote } from './hote';
 import { doux } from './regie';
@@ -26,14 +26,17 @@ export class Paquet {
   eclairer(l: number): void { this.matiere.color.setRGB(0.07 + 0.62 * l, 0.065 + 0.56 * l, 0.055 + 0.45 * l); }
 
   creer(valeur: number, l: Lieu, recto = false): Carte {
-    const o = new THREE.Group(), ombre = this.h.creerOmbre(LC * 1.15, HC * 1.1), face = (k: number): THREE.Mesh<THREE.PlaneGeometry> => new THREE.Mesh(this.viser(new THREE.PlaneGeometry(LC, HC), k), this.matiere), a = face(this.dos), b = face(this.dos);
+    const o = new THREE.Group(), ombre = this.h.creerOmbre(LC * 1.15, HC * 1.1), face = (k: number): THREE.Mesh<THREE.PlaneGeometry> => new THREE.Mesh(this.face(k), this.matiere), a = face(this.dos), b = face(this.dos);
     a.rotation.x = -Math.PI / 2; a.position.y = EP / 2; b.rotation.set(Math.PI / 2, 0, 0); b.position.y = -EP / 2; o.add(a, b); this.h.scene.add(o, ombre);
-    const c: Carte = { o, ombre, valeur, montrer: n => { c.valeur = n; this.viser(a.geometry, n < 0 ? this.dos : n); if (recto) this.viser(b.geometry, n); } };
+    const c: Carte = { o, ombre, valeur, montrer: n => { c.valeur = n; a.geometry = this.face(n < 0 ? this.dos : n); if (recto) b.geometry = this.face(n); } };
     c.montrer(valeur); this.poser(c, l); return c;
   }
-  private viser(g: THREE.PlaneGeometry, k: number): THREE.PlaneGeometry {
-    const uv = g.attributes.uv, x = k % 4, y = Math.floor(k / 4);
-    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b], i) => uv.setXY(i, (x + a) / 4, (y + b) / 2)); uv.needsUpdate = true; return g;
+  /** Une carte à jouer, avec le dessin numéro `k` de la planche. */
+  private face(k: number): THREE.PlaneGeometry {
+    return commune(`carte ${k}`, () => {
+      const g = new THREE.PlaneGeometry(LC, HC), uv = g.attributes.uv, x = k % 4, y = Math.floor(k / 4);
+      [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b], i) => uv.setXY(i, (x + a) / 4, (y + b) / 2)); return g;
+    });
   }
   poser(c: Carte, l: Lieu): void { this.h.lacher(c); c.vol = (c.vol ?? 0) + 1; c.o.position.copy(v(...l.p)); c.o.quaternion.copy(pose(l)); c.o.scale.setScalar(l.taille ?? 1); this.ombrer(c); }
   private ombrer(c: Carte): void { const { x, y, z } = c.o.position, m = c.ombre.material as THREE.MeshBasicMaterial; c.ombre.position.set(x, 0.0035, z); c.ombre.rotation.z = new THREE.Euler().setFromQuaternion(c.o.quaternion, 'YXZ').y; c.ombre.scale.setScalar(c.o.scale.x); m.opacity = 0.7 * Math.max(0, 1 - y * 7); c.ombre.visible = y > 0; }

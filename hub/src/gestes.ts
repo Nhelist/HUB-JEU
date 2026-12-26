@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Objet } from './chevrotine/regles';
 import { POINTER, type Baton, type Position } from './doigte';
-import { Etabli, HAUT, type Morceau, type PlanTable } from './etabli';
+import { commune, Etabli, HAUT, type Morceau, type PlanTable } from './etabli';
 import type { Membre, Prise } from './membres';
 import type { Nous } from './nous';
 import { son } from './son';
@@ -157,7 +157,7 @@ export class Gestes<Plan extends PlanTable> extends Etabli<Plan> {
   /** Le bout de cigarette qu'on fume : le papier, le filtre, la braise. */
   private cigarette(): Morceau & { braise: THREE.Sprite } {
     const o = new THREE.Group(), papier = new THREE.MeshBasicMaterial({ color: 0x4a4334 }), filtre = new THREE.MeshBasicMaterial({ color: 0x4a2208 }), cendre = new THREE.MeshBasicMaterial({ color: 0x35110a });
-    const bout = (y0: number, y1: number, m: THREE.Material): void => { const x = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, y1 - y0, 10), m); x.position.y = (y0 + y1) / 2; o.add(x); };
+    const bout = (y0: number, y1: number, m: THREE.Material): void => { const x = new THREE.Mesh(commune(`cigarette ${y0}`, () => new THREE.CylinderGeometry(0.0042, 0.0042, y1 - y0, 10)), m); x.position.y = (y0 + y1) / 2; o.add(x); };
     bout(0, 0.020, filtre); bout(0.020, 0.070, papier); bout(0.070, 0.075, cendre);
     const braise = this.creerHalo(0xff5a18, 0.02); braise.position.y = 0.075; o.add(braise); const ombre = this.creerOmbre(0.02, 0.02); this.scene.add(o, ombre); return { o, ombre, braise };
   }

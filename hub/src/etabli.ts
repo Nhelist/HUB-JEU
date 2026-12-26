@@ -11,6 +11,10 @@ export interface Morceau { o: THREE.Object3D; ombre: THREE.Mesh; /** Numéro du 
 export const HAUT = new THREE.Vector3(0, 1, 0);
 export const OMBRE = 0.75;
 
+/** Les formes simples servent à toutes les pièces de même taille : en créer une par pièce remplirait peu à peu la mémoire de la carte graphique. */
+const communes = new Map<string, THREE.BufferGeometry>();
+export function commune<T extends THREE.BufferGeometry>(cle: string, creer: () => T): T { let g = communes.get(cle); if (!g) communes.set(cle, g = creer()); return g as T; }
+
 /** Ce qui sert à toutes les tables : des pièces qui volent, leurs ombres, la fumée, le petit écran. */
 export class Etabli<Plan extends PlanTable> {
   readonly scene = new THREE.Scene();
@@ -47,7 +51,7 @@ export class Etabli<Plan extends PlanTable> {
   }
   /** Ombre floue posée sur le tapis, sous un objet qui bouge. */
   creerOmbre(l: number, p: number, z = 0, x = 0, y = 0): THREE.Mesh {
-    const o = new THREE.Mesh(new THREE.PlaneGeometry(l * 1.5, p * 1.5), new THREE.MeshBasicMaterial({ color: 0x000000, map: this.tacheOmbre, transparent: true, depthWrite: false, opacity: OMBRE }));
+    const o = new THREE.Mesh(commune(`ombre ${l} ${p}`, () => new THREE.PlaneGeometry(l * 1.5, p * 1.5)), new THREE.MeshBasicMaterial({ color: 0x000000, map: this.tacheOmbre, transparent: true, depthWrite: false, opacity: OMBRE }));
     o.rotation.x = -Math.PI / 2; o.position.copy(v(x, y, z + 0.0035)); o.renderOrder = 1; o.name = 'ombre';
     return o;
   }
