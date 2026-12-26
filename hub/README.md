@@ -31,6 +31,9 @@ Quand la page n'est pas servie par le serveur du jeu (aperçu), la room tourne d
 | `src/liaison.ts` | Relie la page au serveur, ou à la room d'exemple |
 | `src/ensemble/` | La table ronde : ce que l'on voit et où l'on clique |
 | `src/chevrotine/zones.ts` | Les zones à la craie de Chevrotine, dessinées selon le nombre de joueurs |
+| `src/allures.ts`, `scene/tetes.py`, `src/reflet.ts` | Se choisir une tête, un manteau et des mains, devant son reflet |
+| `src/ensemble/humeurs.ts` | Les réactions à table (poing, doigt, rire, oui, non) et ce qu'un éliminé peut faire (lampe, murmure) |
+| `src/souvenirs.ts` | Ce que la cave garde de la soirée : victoires à la craie, sang, restes des jeux |
 | `src/cri.ts`, `scene/cri.py` | Le sursaut quand on perd seul contre le croupier (réglage « Sursauts » pour le couper) |
 | `src/neon.ts` | Le néon de l'entrée : chaque lettre vacille à sa façon |
 | `src/clavier.ts` | Le bruit de machine à écrire quand on tape son nom, un code ou un message |
@@ -64,6 +67,8 @@ Le guide pas à pas est dans [MISE-EN-LIGNE.md](../MISE-EN-LIGNE.md). En bref : 
 | 4 | Le Menteur (Liar's Bar) : on pose des cartes cachées en jurant que ce sont les bonnes. Celui qui se fait prendre, ou qui accuse à tort, joue à la roulette russe | `menteur.html`, `src/menteur/`, `scene/menteur.py` |
 
 ### Conservés à part
+
+La « soirée complète » enchaîne les quatre jeux (ordre : `SOIREE` dans `src/multi/salon.ts`). À chaque jeu, on marque un point par joueur à qui l'on a survécu, et un de plus si l'on gagne.
 
 Le hub ne propose que des jeux à plusieurs. Les quatre premiers se jouent seul ; les deux derniers ont laissé leur porte aux Cafards et au Menteur. Leur code et leur page restent complets, mais aucun objet du menu n'y mène. Pour en remettre un, l'ajouter à `JEUX` (`src/main.ts`) et lui donner une porte dans `scene/lieu.py`.
 

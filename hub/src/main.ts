@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { v, type P3 } from './cuisson';
-import { $, Interface, type Objet } from './interface';
+import { $, Interface, type Choix, type Objet } from './interface';
 import { Lieu } from './lieu';
 import { Regie } from './regie';
-import { changer, COMMANDES, garderNom, nomGarde, valeur, type Cle } from './reglages';
+import { allureGardee, changer, COMMANDES, garderAllure, garderNom, nomGarde, valeur, type Cle } from './reglages';
 import { Chat } from './chat';
+import { crier, preparerCri } from './cri';
+import { choisirAllure, MainLevee } from './reflet';
 import { relier, retrouver, serveurPresent, type Liaison } from './liaison';
 import type { NomJeu } from './multi/jeu';
-import type { Assis, Nouvelle } from './multi/salon';
+import type { Allure, Assis, Nouvelle, Souvenirs } from './multi/salon';
 import { machineAEcrire } from './clavier';
 import { ambiance, pause, reveiller, son } from './son';
 
@@ -21,10 +23,13 @@ let chat: Chat;
 let room: Liaison | null = null;
 /** Ce que la room nous a dit en dernier : qui est là, et quelle chaise est la nôtre. */
 let presents: Assis[] = [], maPlace = 0;
+let souvenirs: Souvenirs = { morts: 0, parties: {} };
+/** Le classement d'une soirée qui vient de finir, à montrer de retour à table. */
+let finale: Extract<Nouvelle, { t: 'finale' }> | null = null;
 let moi = nomGarde();
 
 const dire = (texte: string, duree?: number) => ui.dire(texte, duree);
-const poserObjets = (liste: Objet[], quitter?: { texte: string; action: () => void }) => ui.poser(liste, quitter);
+const poserObjets = (liste: Objet[], quitter?: Choix, ...aussi: Choix[]) => ui.poser(liste, quitter, ...aussi);
 /** Joue une scène. Si la room a lancé un jeu pendant ce temps, on la suit dès que la scène est finie. */
 async function scene(f: () => Promise<void>): Promise<void> {
   await ui.scene(f);
@@ -75,6 +80,7 @@ async function frapper(code: string | null): Promise<void> {
       dire('« Attends. »', 0);
       try { room = await relier(nom, code, { nouvelle: entendre, lien: coupure }); }
       catch (err) { son.refus(); dire(`« ${(err as Error).message} »`); if (code) { await regie.attendre(1.6); await fermerJudas(); await reculer(); } return; }
+      const a = allureGardee(); if (a) room.envoyer({ t: 'allure', allure: a });
       dire(''); await descendre(code);
     });
   };
@@ -198,7 +204,8 @@ async function panne(q: 'rue' | 'escalier' | 'cave', pendant?: () => void): Prom
 }
 
 /** Les trois chaises d'en face, de gauche à droite, en tournant autour de la table depuis la nôtre. */
-const enFace = (): boolean[] => [1, 2, 3].map(k => presents.some(j => j.place === (maPlace + k) % 4));
+const enFace = (): (Allure | null)[] => [1, 2, 3].map(k => presents.find(j => j.place === (maPlace + k) % 4)?.allure ?? null);
+const memoire = (): void => lieu.traces.montrer(souvenirs, presents);
 const autres = (): Assis[] => presents.filter(j => j.place !== maPlace);
 let aTable = false;
 
@@ -207,7 +214,7 @@ async function arriver(): Promise<void> {
   if (!room) return;
   lieu.tele.room(room.code, presents, maPlace);
   await regie.animer(0.5, k => { lieu.teleAllumee = Math.random() * 0.4 + 0.6 * k; });
-  lieu.teleAllumee = 1; lieu.presents = enFace(); aTable = true;
+  lieu.teleAllumee = 1; lieu.presents = enFace(); memoire(); aTable = true;
   const l = autres(), { code } = room;
   chat.vider(); chat.montrer(true);
   chat.ajouter('', room.enLigne ? `Donne le code ${code} à tes amis, ou touche la télé pour copier le lien.` : 'Aperçu : les autres joueurs sont des exemples. Touche une chaise pour en faire venir un ou le renvoyer.');
@@ -222,23 +229,27 @@ function entendre(n: Nouvelle | { t: 'dehors' }): void {
     case 'dehors': void expulser(); return;
     case 'room': {
       const avant = presents;
-      presents = n.joueurs; maPlace = n.toi;
+      presents = n.joueurs; maPlace = n.toi; souvenirs = n.souvenirs;
       if (!aTable) return;
       const venu = n.joueurs.find(j => !avant.some(a => a.place === j.place && a.nom === j.nom)), parti = avant.find(a => !n.joueurs.some(j => j.place === a.place && j.nom === a.nom));
-      const montrer = (): void => { if (room) lieu.tele.room(room.code, presents, maPlace); lieu.presents = enFace(); };
+      const montrer = (): void => { if (!room || auMiroir) return; lieu.tele.room(room.code, presents, maPlace); lieu.presents = enFace(); memoire(); };
       if (venu) chat.ajouter('', `${venu.nom} s’assoit.`);
       if (parti) chat.ajouter('', `${parti.nom} est parti.`);
-      if (ouvert || !(venu || parti)) { montrer(); if (venu && ouvert) versJeu({ t: 'arrivee', nom: venu.nom }); return; }
+      if (ouvert || !(venu || parti)) { montrer(); if (venu && ouvert) versJeu({ t: 'arrivee', nom: venu.nom }); if (!ouvert && !ui.occupe && !auMiroir) objetsCave(); return; }
       void panne('cave', montrer);
       dire(venu ? `${venu.nom} est là. Une chaise de moins.` : `${parti!.nom} n’est plus là.`, 5000);
       if (!ui.occupe) objetsCave();
       return;
     }
+    case 'finale': finale = n; return;
     case 'chat': chat.ajouter(n.place === maPlace ? 'toi' : n.nom, n.texte, n.place === maPlace); return;
     case 'partie':
-      derniers = [n];
-      if (ouvert?.ensemble) { versJeu(n); return; }
-      invitation = n.jeu;
+      derniers = [n]; finale = null; lieu.sansTete.clear();
+      if (ouvert?.ensemble) {
+        if (ouvert.page.endsWith(`=${n.jeu}`)) versJeu(n); else changerDeJeu(n.jeu);
+        return;
+      }
+      invitation = n.jeu; document.querySelector<HTMLButtonElement>('#reflet p button')?.click();   // on ne fait pas attendre les autres devant le miroir
       if (aTable && !ouvert && !ui.occupe) void scene(rejoindre);
       return;
     case 'refus': if (ouvert?.ensemble) versJeu(n); else dire(n.texte); return;
@@ -259,6 +270,13 @@ addEventListener('message', e => {
   else if (d.t === 'sortir') void scene(quitterTable);
   else room?.envoyer(d as never);
 });
+
+/** La soirée continue : la page du jeu suivant remplace celle-ci, sans repasser par la cave. */
+function changerDeJeu(jeu: NomJeu): void {
+  const page = `ensemble.html?jeu=${jeu}`, titre = JEUX.find(j => j.page === `${jeu}.html`)?.titre ?? 'Jeu';
+  pret = false; ouvert = { page, titre, ensemble: true }; cadre.title = titre; cadre.src = page;
+  cadre.onload = () => cadre.focus();
+}
 
 /** Quelqu'un a choisi une porte : toute la room y va. */
 async function rejoindre(): Promise<void> {
@@ -281,7 +299,64 @@ function objetsCave(): void {
       return j && !j.exemple ? [] : [{ nom: j ? `Renvoyer ${j.nom}` : 'Faire venir un joueur d’exemple', centre: [x, y, zc + 0.92], taille: [0.42, 0.3, 0.72], style: 'muet', action: () => room?.exemple?.(j ? place : undefined) }];
     }) : []),
     { nom: 'Copier le code', centre: [t[0], t[1] - 0.18, t[2] + 0.17], taille: [0.42, 0.02, 0.34], style: 'muet', action: copier, survol: briller('tele') },
-  ], { texte: 'Remonter', action: () => void scene(remonter) });
+  ], { texte: 'Remonter', action: () => void scene(remonter) },
+  ...(autres().some(j => j.present && j.libre) ? [{ texte: 'Soirée complète', action: () => room?.envoyer({ t: 'soiree' }) }] : []),
+  { texte: 'Changer de tête', action: () => void scene(seRegarder) });
+}
+
+// ---------- le reflet : on se voit assis en face
+let auMiroir = false, levee: MainLevee | null = null;
+async function seRegarder(): Promise<void> {
+  const moiIci = presents.find(j => j.place === maPlace); if (!room || !moiIci) return;
+  const { table: [tx, ty], cave: { zc }, chaises, lampeCave } = lieu.plan, [cx, cy] = chaises[2], etroit = innerWidth < innerHeight;
+  auMiroir = true; dire(''); poserObjets([]); chat.montrer(false); regie.recule = false;
+  const voir = (a: Allure): void => { lieu.presents = [null, a, null]; if (levee) levee.soin = a.mains; };
+  // la lumière tombe ; quand elle revient, il n'y a plus que nous
+  son.gresiller(); lieu.courant.cave = 0; lieu.teleAllumee = 0;
+  const main = MainLevee.creer(v(...lampeCave)).catch(() => null);
+  regie.poser([tx, ty - 0.62, zc + 1.52], [cx, cy, zc + (etroit ? 1.10 : 1.12)]); regie.champ = etroit ? 58 : 50;
+  levee = await main; if (levee) lieu.scene.add(levee.groupe);
+  await lieu.habiller(1, moiIci.allure); voir(moiIci.allure); await regie.attendre(0.4);
+  for (const f of [0.5, 0.1, 0.7, 0.3, 1]) { lieu.courant.cave = f; await regie.attendre(0.08); }
+  const choix = await choisirAllure($('#jeu'), moiIci.allure, voir);
+  if (choix) { garderAllure(choix); room?.envoyer({ t: 'allure', allure: choix }); }
+  son.gresiller(); lieu.courant.cave = 0; levee?.jeter(); levee = null; await regie.attendre(0.3);
+  auMiroir = false; if (!room) { lieu.courant.cave = 1; return; }
+  const [p, c] = lieu.plan.vues['cave']; regie.poser(p, c); regie.champ = champTable(); asseoirJoueur();
+  lieu.tele.room(room.code, presents, maPlace); lieu.teleAllumee = 1; lieu.presents = enFace(); memoire(); chat.montrer(true);
+  for (const f of [0.6, 0.1, 0.8, 1]) { lieu.courant.cave = f; await regie.attendre(0.08); }
+  objetsCave();
+}
+
+// ---------- la fin d'une soirée : le classement, puis le dernier paie
+async function finirSoiree(f: Extract<Nouvelle, { t: 'finale' }>): Promise<void> {
+  const nom = (p: number): string => f.rangs.find(r => r.place === p)?.nom ?? 'Quelqu’un', premiers = f.rangs.filter(r => r.points === f.rangs[0].points), perdants = premiers.length === f.rangs.length ? [] : f.derniers;
+  poserObjets([]); chat.montrer(false); lieu.tele.rangs('LA SOIREE', f.rangs, maPlace); son.tele();
+  dire(!perdants.length ? 'Égalité parfaite. La maison n’aime pas ça.' : premiers.some(r => r.place === maPlace) ? 'La soirée est à toi.' : `La soirée est à ${premiers.map(r => r.nom).join(' et ')}.`, 0);
+  await regie.attendre(4.2);
+  if (perdants.length) {
+    const perdu = perdants.includes(maPlace), loin = perdants.filter(p => p !== maPlace);
+    dire(perdu ? 'Tu as fini dernier.' : `${loin.map(nom).join(' et ')} ${loin.length > 1 ? 'ont' : 'a'} fini dernier${loin.length > 1 ? 's' : ''}.`, 0); preparerCri();
+    await regie.attendre(2.4);
+    const { courant: c } = lieu, { cave: { zc }, chaises } = lieu.plan, { malaise } = regie; regie.malaise = 1;
+    for (const x of [0.6, 0.15, 0.5, 0]) { c.cave = x; await regie.attendre(0.1); }
+    lieu.devant = 1; dire(''); await regie.attendre(0.7);
+    if (loin.length) {
+      const l = loin.map(p => (p - maPlace + 3) % 4), k0 = l[0], [x, y] = chaises[k0 + 1];                          // de 0 à 2, comme les corps
+      lieu.invite.position.copy(v(x, y + 0.62, zc)); lieu.invite.rotation.y = 0; lieu.invite.visible = true;     // quelqu'un se tient derrière sa chaise
+      c.cave = 0.34; await regie.attendre(1.3); son.trainer();
+      const bases = l.map(i => lieu.corpsDe(i).position.clone());
+      await regie.animer(1.5, k => { const e = k * k; c.cave = 0.34 * (Math.random() < 0.12 ? 0.2 : 1) * (1 - k); l.forEach((i, j) => { lieu.corpsDe(i).position.copy(bases[j]).add(new THREE.Vector3(0.02 * Math.sin(k * 60), -0.55 * e, -0.85 * e)); }); lieu.invite.position.z = -(y + 0.62 + 0.5 * e); });
+      c.cave = 0; lieu.invite.visible = false; await regie.attendre(1.1); son.hacher(); regie.trembler(0.012);
+      l.forEach((i, j) => { lieu.corpsDe(i).position.copy(bases[j]); lieu.sansTete.add(i); });
+      await regie.attendre(0.9);
+    }
+    if (perdu) { c.cave = 0.3; await regie.attendre(1.4); c.cave = 0; await regie.fondu(1, 0.05); await crier(); void regie.fondu(0, 1); }
+    lieu.devant = 0; regie.malaise = malaise; memoire();
+    for (const x of [0.5, 0.1, 0.8, 1]) { c.cave = x; await regie.attendre(0.08); }
+    dire(perdu ? 'La maison te laisse repartir. Cette fois.' : 'La maison garde quelque chose des derniers.', 0); await regie.attendre(3.6);
+  }
+  dire(''); if (room) lieu.tele.room(room.code, presents, maPlace); chat.montrer(true); objetsCave();
 }
 
 function copier(): void {
@@ -377,9 +452,11 @@ async function quitterTable(): Promise<void> {
   const [p, c] = lieu.plan.vues['cave'];
   regie.poser(p, c); regie.champ = champTable(); asseoirJoueur();
   if (room) lieu.tele.room(room.code, presents, maPlace);
-  lieu.presents = enFace(); chat.montrer(true);
-  objetsCave();
+  lieu.presents = enFace(); memoire(); chat.montrer(true);
+  const f = finale; finale = null;
+  if (!f) objetsCave();
   await regie.fondu(0, 0.9);
+  if (f && room) await finirSoiree(f);
 }
 
 // ---------- la silhouette à la fenêtre s'en va dès qu'on la regarde
@@ -419,7 +496,7 @@ function avancer(dt: number): void {
   temps += dt;
   JUDAS.copy(v(lieu.plan.porte[0], 0, lieu.plan.porte[3])).project(regie.camera);
   lieu.regarder(regie.pointeur.x - JUDAS.x, regie.pointeur.y - JUDAS.y);
-  lieu.animer(temps, dt, -regie.position.z); roder(dt);
+  lieu.animer(temps, dt, -regie.position.z); roder(dt); levee?.animer(dt, regie.camera);
   COMMANDES.forEach(({ cle }, i) => { const p = lieu.leviers[i].position; p.y += (hauteurLevier(cle) - p.y) * (1 - Math.exp(-dt * 22)); });   // les leviers suivent les réglages, d'où qu'ils changent
   regie.image(lieu.scene, temps, dt);
   if (!ui.occupe) ui.placer();
@@ -479,7 +556,7 @@ async function demarrer(): Promise<void> {
       await regie.aller({ ...vue('rue'), duree: 4.2 }, 34); objetsRue();
     });
   };
-  if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { lieu, regie, avancer, arreter: () => { tourne = false; } } });
+  if (import.meta.env.MODE !== 'production') Object.assign(window, { essai: { lieu, regie, avancer, entendre, arreter: () => { tourne = false; } } });
 }
 
 void demarrer();

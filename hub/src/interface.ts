@@ -14,6 +14,9 @@ export interface Objet {
   glisse?: { part: number; valeur: () => number; changer: (x: number) => void; fini: () => void };
 }
 
+/** Un choix écrit dans un coin de l'écran. */
+export interface Choix { texte: string; action: () => void }
+
 export const $ = <T extends HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 
 export class Interface {
@@ -23,6 +26,7 @@ export class Interface {
   private readonly zone = $('#objets');
   private readonly replique = $('#replique');
   private readonly retour = $<HTMLButtonElement>('#retour');
+  private readonly aussi = document.createElement('div');
   private poses: { o: Objet; b: HTMLButtonElement; s: HTMLSpanElement; l: number }[] = [];
   private minuteur = 0;
   private readonly coin = new Vector3();
@@ -33,6 +37,7 @@ export class Interface {
   private souris: { x: number; y: number; jusqua: number } | null = null;
 
   constructor(private readonly regie: Regie) {
+    this.aussi.id = 'aussi'; this.jeu.append(this.aussi);
     this.bulle.id = 'bulle'; this.bulle.hidden = true; this.jeu.append(this.bulle);
     const suivre = (e: PointerEvent): void => {
       const c = e.target as HTMLElement, libre = c instanceof HTMLCanvasElement || this.zone.contains(c) || c === this.jeu;
@@ -68,7 +73,8 @@ export class Interface {
 
   /** Depuis quand on attend que le joueur se décide, en millisecondes ; 0 quand ce n'est pas à lui. */
   static attente = 0;
-  poser(liste: Objet[], quitter?: { texte: string; action: () => void }): void {
+  poser(liste: Objet[], quitter?: Choix, ...aussi: Choix[]): void {
+    this.aussi.replaceChildren(...aussi.map(({ texte, action }) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = texte; b.onclick = action; return b; }));
     for (const { o } of this.poses) o.survol?.(0);
     this.zone.replaceChildren(); Interface.attente = liste.length ? performance.now() : 0;
     this.poses = liste.map(o => {

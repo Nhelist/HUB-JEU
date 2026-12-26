@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JEUX, type NomJeu } from './jeu.ts';
-import { DELAIS, Salon, type Membre, type Nouvelle } from './salon.ts';
+import { DELAIS, Salon, SOIREE, type Membre, type Nouvelle } from './salon.ts';
 
-const VITE = { ...DELAIS, regles: 200, rejouer: 60, tour: 40, images: 50, retour: 60, robot: 0 };
+const VITE = { ...DELAIS, regles: 200, rejouer: 60, tour: 40, images: 50, retour: 60, robot: 0, entracte: 300 };
 const dort = (ms: number) => new Promise(ok => setTimeout(ok, ms));
 class Client {
   recu: Nouvelle[] = []; m!: Membre; muet = false;
@@ -79,4 +79,43 @@ test('le chat : nettoyé, limité, reçu par tous', () => {
   salon.recevoir(a.m, { t: 'chat', texte: '   ' }); for (let i = 0; i < 12; i++) salon.recevoir(a.m, { t: 'chat', texte: `${i}` });
   assert.equal(b.recu.filter(x => x.t === 'chat').length, 6); assert.ok(a.derniere('refus'));
   for (const c of [a, b]) salon.recevoir(c.m, { t: 'quitter' });
+});
+
+test('la soirée : les quatre jeux à la suite, un score commun, et un dernier', async () => {
+  const salon = new Salon('1', undefined, Math.random, VITE), l = ['A', 'B'].map(n => new Client(salon, n)); salon.exemple();
+  salon.recevoir(l[0].m, { t: 'soiree' });
+  for (const [i, jeu] of SOIREE.entries()) {
+    await jusqua(() => l.every(c => c.derniere('partie')?.jeu === jeu)); assert.deepEqual(l[0].derniere('partie')!.soiree, { i, total: 4 });
+    for (const c of l) salon.recevoir(c.m, { t: 'pret' });
+    await jusqua(() => l.every(c => c.derniere('points')?.i === i), 9000);
+    const p = l[0].derniere('points')!; assert.equal(p.suivant, SOIREE[i + 1] ?? null); assert.equal(Math.max(...p.rangs.map(r => r.gain)), 3); assert.ok(p.rangs.every((r, k) => !k || r.points <= p.rangs[k - 1].points));
+    if (i === 1) continue;                                                                    // un entracte où personne ne répond : on enchaîne quand même
+    for (const c of l) salon.recevoir(c.m, { t: 'pret' });
+  }
+  const f = l[1].derniere('finale')!; assert.equal(f.rangs.length, 3); assert.ok(f.derniers.every(x => x !== f.rangs[0].place));
+  const s = l[0].derniere('room')!; assert.equal(s.table, null); assert.equal(Object.values(s.souvenirs.parties).reduce((a, b) => a + b), 4); assert.ok(s.souvenirs.morts >= 4);
+  salon.recevoir(l[0].m, { t: 'cave' }); assert.deepEqual(l[0].derniere('room')!.joueurs.map(j => j.libre), [true, false, true]);
+  for (const c of l) salon.recevoir(c.m, { t: 'quitter' });
+});
+
+test('la soirée continue si quelqu’un part, et s’arrête s’il ne reste personne en face', async () => {
+  const salon = new Salon('1', undefined, Math.random, VITE), l = ['A', 'B', 'C'].map(n => new Client(salon, n));
+  salon.recevoir(l[0].m, { t: 'soiree' }); for (const c of l) salon.recevoir(c.m, { t: 'pret' });
+  await jusqua(() => l[0].derniere('points') !== undefined, 9000);
+  salon.recevoir(l[2].m, { t: 'cave' }); await jusqua(() => l[0].derniere('partie')!.jeu === SOIREE[1]); assert.equal(l[0].derniere('partie')!.joueurs.length, 2);
+  salon.recevoir(l[1].m, { t: 'quitter' }); assert.ok(l[0].derniere('fermee')); assert.equal(l[0].derniere('room')!.table, null);
+  salon.recevoir(l[0].m, { t: 'quitter' }); salon.recevoir(l[2].m, { t: 'quitter' });
+});
+
+test('les gestes, les fantômes et les allures : vérifiés, limités', async () => {
+  const salon = new Salon('1', undefined, Math.random, { ...VITE, tour: 5000, images: 5000 }), l = ['A', 'B', 'C'].map(n => new Client(salon, n, false)), nb = (c: Client, t: string): number => c.recu.filter(x => x.t === t).length;
+  assert.equal(new Set(l[0].derniere('room')!.joueurs.map(j => j.allure.tete)).size, 3);
+  salon.recevoir(l[0].m, { t: 'allure', allure: { tete: 1, tenue: 2, mains: 3 } }); assert.deepEqual(l[1].derniere('room')!.joueurs[0].allure, { tete: 1, tenue: 2, mains: 3 });
+  for (const a of [null, 4, {}, { tete: 99, tenue: 0, mains: 0 }, { tete: '1', tenue: 0, mains: 0 }]) salon.recevoir(l[0].m, { t: 'allure', allure: a } as never); assert.equal(l[1].derniere('room')!.joueurs[0].allure.tete, 1);
+  salon.recevoir(l[0].m, { t: 'geste', g: 'rire' }); assert.equal(nb(l[1], 'geste'), 0, 'pas de geste hors de la table');
+  salon.recevoir(l[0].m, { t: 'lancer', jeu: 'chevrotine' }); for (const c of l) salon.recevoir(c.m, { t: 'pret' });
+  for (const d of [{ g: 'doigt', sur: 0 }, { g: 'doigt', sur: 9 }, { g: 'doigt' }, { g: 'danse' }]) salon.recevoir(l[0].m, { t: 'geste', ...d } as never); assert.equal(nb(l[1], 'geste'), 0);
+  for (let i = 0; i < 9; i++) salon.recevoir(l[0].m, { t: 'geste', g: 'doigt', sur: 2 }); assert.equal(nb(l[1], 'geste'), 4); assert.deepEqual(l[1].derniere('geste'), { t: 'geste', de: 0, g: 'doigt', sur: 2 });
+  salon.recevoir(l[1].m, { t: 'hante', h: 'lampe' }); assert.equal(nb(l[0], 'hante'), 0, 'un vivant ne hante personne');
+  for (const c of l) salon.recevoir(c.m, { t: 'quitter' });
 });

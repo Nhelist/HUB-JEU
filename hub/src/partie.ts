@@ -36,7 +36,7 @@ export interface Seance<T> { regie: Regie; ui: Interface; table: T }
 export interface Recit<T> {
   table: (regie: Regie) => T; vue: string; champ: number;
   /** Quand tout est chargé, avant le premier clic. */
-  pret: (s: Seance<T>) => void;
+  pret: (s: Seance<T>) => void | Promise<void>;
   /** Quand le joueur s'assoit ; ne finit jamais. */
   jouer: () => Promise<void>;
   accueil: () => void; essai: () => object;
@@ -90,7 +90,7 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   const viser = (ev: PointerEvent) => regie.pointeur.set(ev.clientX / innerWidth * 2 - 1, 1 - ev.clientY / innerHeight * 2);
   addEventListener('pointermove', viser); addEventListener('pointerdown', viser);
   addEventListener('keydown', ev => { if (ev.key === 'Escape') ui.echap(); });
-  r.pret({ regie, ui, table });
+  await r.pret({ regie, ui, table });
   regie.image(table.scene, 0, 0);
   const commencer = async (): Promise<void> => {
     if (poste) poste.fermer(); else { $('#entree').classList.add('partie'); window.setTimeout(() => { $('#entree').hidden = true; }, 1300); }

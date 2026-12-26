@@ -136,10 +136,10 @@ async function charger(): Promise<void> {
 }
 void charger();
 /** Joue un bruit, jamais deux fois tout à fait pareil. */
-function tirer(nom: keyof typeof banque.sons, volume = 1, pan = 0): void {
+function tirer(nom: keyof typeof banque.sons, volume = 1, pan = 0, hauteur = 1): void {
   if (!ctx || ctx.state !== 'running' || !sons) return;
   const [ou, duree] = banque.sons[nom], s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
-  s.buffer = sons; s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = FORCE * volume; p.pan.value = pan;
+  s.buffer = sons; s.playbackRate.value = (0.96 + Math.random() * 0.08) * hauteur; g.gain.value = FORCE * volume; p.pan.value = pan;
   s.connect(g).connect(p).connect(sortie); s.start(0, ou + decalage, duree);
 }
 /** Prend au hasard une des variantes d'un bruit : pas0, pas1… */
@@ -159,6 +159,8 @@ export const son = {
   frappe: () => un('frappe', 5), espace: () => tirer('espace'), chariot: () => tirer('chariot'),
   barillet: () => tirer('barillet'), armer: () => tirer('armer'), grouiller: () => tirer('grouiller'),
   hacher: () => tirer('hacher'), metal: () => tirer('metal'), couler: () => tirer('couler'), tele: () => tirer('tele'), rire: () => tirer('rire'),
+  /** Autour de la table : `cote` dit d'où ça vient. */
+  poing: (cote_: number) => tirer('poing', 1, cote_), ricaner: (cote_: number, hauteur: number) => tirer('ricaner', 0.9, cote_, hauteur), souffler: (cote_: number, volume: number) => un('murmure', 2, 1.3 * volume, cote_), trainer: () => tirer('trainer'),
   acouphene: jouer(() => { note('sine', 3900, 3850, 3, enveloppe(0.05, 0.02, 3, 0)); }),
   /** Une voix dans le combiné : on entend le ton, jamais les mots. */
   voix: (hauteur: number, lettres: number) => jouer(() => {

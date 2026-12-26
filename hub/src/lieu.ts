@@ -3,10 +3,14 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chargerDecor, image, LUMIERE, parMatrice, tache, v, vaciller, verre, type P3 } from './cuisson';
+import { chaise, copier, separer, Tetes, varier } from './allures';
 import { Ecran } from './ecrans';
 import { Enseigne } from './enseignes';
 import { Neon } from './neon';
 import { seuil } from './seuil';
+import { Traces } from './souvenirs';
+import type { Allure } from './multi/salon';
+import type { NomJeu } from './multi/jeu';
 
 export interface Plan {
   porte: number[]; touches: [number, number][]; digicode: [number, number]; leviers: [number, number][]; armoire: [number, number];
@@ -25,6 +29,7 @@ const RUE = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'digicode', 'arm
 const PASSAGE = ['porte', 'volet', 'escG', 'escD', 'escalier'];
 const INVITES = ['invite0', 'invite1', 'invite2'];            // de gauche à droite
 const CAVE = ['caveE', 'caveF', 'caveG', 'caveD', 'caveS', 'caveP', 'cave', 'tele', 'chaise0', ...[0, 1, 2, 3].flatMap(i => [`porteJeu${i}`, `enseigne${i}`]), ...INVITES];
+const JEUX_PORTES: NomJeu[] = ['cafards', 'doigts', 'chevrotine', 'menteur'];
 const NEONS = ['rueG', 'rueD', 'rueF', 'rueS', 'rue', 'enseigne', 'porte', 'volet', 'digicode', 'armoire'];
 const CUITS = [...RUE, ...PASSAGE, ...CAVE];
 const lampeDe = (n: string): 'rue' | 'escalier' | 'cave' => (RUE.includes(n) || n === 'porte' || n === 'volet' ? 'rue' : PASSAGE.includes(n) ? 'escalier' : 'cave');
@@ -38,6 +43,12 @@ export class Lieu {
   readonly portesJeu = [new THREE.Group(), new THREE.Group(), new THREE.Group(), new THREE.Group()];
   /** Les autres joueurs, de gauche à droite. */
   private readonly corps = INVITES.map(() => new THREE.Group());
+  /** Les corps modelés, tête à part, et la place où chacun a été modelé. */
+  private modeles!: { corps: THREE.BufferGeometry; tete: THREE.BufferGeometry; siege: THREE.Matrix4 }[];
+  private readonly habits = ['', '', ''];
+  /** Les têtes éclairées en direct. */
+  private readonly speciales = new Set<THREE.ShaderMaterial>();
+  traces!: Traces;
   readonly leviers: THREE.Object3D[] = [];
   /** Intensité voulue des ampoules, avant vacillement. */
   readonly courant = { rue: 1, escalier: 1, cave: 1 };
@@ -91,10 +102,12 @@ export class Lieu {
 
     this.neon = new Neon(this.objets['neon'], this.plan.neon); this.zoneRue.add(this.neon.groupe);
     this.poserPortes();
-    INVITES.forEach((nom, i) => {
-      const [x, y] = this.plan.chaises[Number(nom.at(-1)) + 1], g = this.corps[i];
-      this.charniere(g, v(x, y, this.plan.cave.zc + 0.5), this.objets[nom]); g.visible = false; this.zoneCave.add(g);
+    this.modeles = INVITES.map((nom, i) => {
+      const [x, y] = this.plan.chaises[i + 1], g = this.corps[i], { geometry } = this.objets[nom], { corps, tete } = separer(geometry, this.plan.cave.zc);
+      g.position.copy(v(x, y, this.plan.cave.zc + 0.5)); g.visible = false; this.zoneCave.add(g);
+      return { corps: copier(geometry, corps), tete: copier(geometry, tete), siege: this.siegeDe(i) };
     });
+    this.traces = new Traces(this.plan.table, [2.86, this.plan.cave.yf - 0.03, this.plan.cave.zc + 1.86], this.portesJeu.map((g, i) => ({ g, x: this.plan.portes[i], y: this.plan.cave.yf - 0.052, z: this.plan.cave.zc + 1.22, jeu: JEUX_PORTES[i] }))); this.zoneCave.add(this.traces.groupe);
     this.poserSol(flaques);
     await this.poserOeil();
     this.poserEcrans();
@@ -265,7 +278,22 @@ export class Lieu {
   set guetteurVisible(oui: boolean) { this.guetteur.visible = oui; }
   get guetteurVisible(): boolean { return this.guetteur.visible; }
   /** Combien d'autres joueurs sont à table. */
-  set presents(l: readonly boolean[]) { this.corps.forEach((g, i) => { g.visible = l[i] ?? false; }); }
+  set presents(l: readonly (Allure | null)[]) { this.corps.forEach((g, i) => { const a = l[i] ?? null; g.visible = a !== null; if (a) void this.habiller(i, a); }); }
+  /** Les chaises, de 0 à 2, où il manque une tête. */
+  readonly sansTete = new Set<number>();
+  corpsDe(i: number): THREE.Group { return this.corps[i]; }
+  private siegeDe(i: number): THREE.Matrix4 { const [x, y, a] = this.plan.chaises[i + 1]; return chaise(x, y, this.plan.cave.zc, a - Math.PI); }
+  /** Assoit quelqu'un sur la chaise `i`, avec la tête et le manteau qu'il a choisis. */
+  async habiller(i: number, { tete, tenue }: Allure): Promise<void> {
+    const cle = `${tete},${tenue}`, g = this.corps[i], ici = this.siegeDe(i); if (this.habits[i] === cle) return; this.habits[i] = cle;
+    const vers = (m: THREE.Matrix4): THREE.Matrix4 => ici.clone().multiply(m.clone().invert()), corps = new THREE.Mesh(copier(this.modeles[tenue].corps, undefined, vers(this.modeles[tenue].siege)), varier(this.mats[INVITES[tenue]]));
+    const crane = tete < INVITES.length ? new THREE.Mesh(copier(this.modeles[tete].tete, undefined, vers(this.modeles[tete].siege)), varier(this.mats[INVITES[tete]])) : await Tetes.creer(tete, ici, v(...this.plan.lampeCave));
+    if (this.habits[i] !== cle) return;                      // on a changé d'avis pendant le chargement
+    for (const o of [...g.children] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) { this.speciales.delete(o.material); o.geometry.dispose(); o.material.dispose(); o.removeFromParent(); }
+    if (tete >= INVITES.length) { crane.material.uniforms['gain'].value = 1.35; this.speciales.add(crane.material); }
+    crane.name = 'crane'; const cou = Tetes.moignon(ici, v(...this.plan.lampeCave)); cou.name = 'cou'; cou.visible = false; this.speciales.add(cou.material);
+    for (const o of [corps, crane, cou]) { o.position.sub(g.position); g.add(o); }
+  }
   /** Une fois assis, on ne voit plus sa propre chaise. */
   set assis(oui: boolean) { this.objets['chaise0'].visible = !oui; }
 
@@ -281,6 +309,9 @@ export class Lieu {
       u['vive'].value = l[lampeDe(nom)] * s; u['fond'].value = s * (NEONS.includes(nom) ? this.nuit : 1);
       if (u['neon']) u['neon'].value = l.neon * s;
     }
+    this.corps.forEach((g, i) => { const c = g.getObjectByName('crane'), m = g.getObjectByName('cou'); if (c && m) { m.visible = this.sansTete.has(i); c.visible = !m.visible; } });
+    for (const { uniforms: u } of this.speciales) u['vive'].value = l.cave;
+    this.traces.animer(l.cave);
     this.enseignes.forEach(({ e, verre: { uniforms: u } }, i) => {
       if (this.zoneCave.visible) e.dessiner(t);
       const saute = Math.sin(t * 1.3 + i * 2.1) + Math.sin(t * 3.7 + i) > 1.93;      // de temps en temps, l'image se perd dans la neige

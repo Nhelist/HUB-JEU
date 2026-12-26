@@ -174,6 +174,20 @@ pattes = np.zeros(int(1.8 * F))
 for q in np.sort(rg.beta(1.5, 1.8, 420) * 1.7): l = rg.uniform(.002, .006); g = bande(bruit(l), rg.uniform(1500, 3000), rg.uniform(4500, 9000)) * np.hanning(int(l * F)); i = int(q * F); pattes[i:i + len(g)] += g * rg.uniform(.15, 1)
 garder('grouiller', mix((norme(pattes), 0, 1.), (norme(chair(1.4, 18, (700, 2600))), .15, .18)), .34, .18, PIECE)
 
+# ---------- à plusieurs : le poing sur la table, un ricanement, un souffle dans la nuque, et ce qu'on traîne à la fin
+garder('poing', mix((boum(63, .55, .10), 0, 1.3), (modes(.5, plaque(170, 10, .13), choc(.003, 1800)), .001, .7), (bas(bruit(.05), 900) * env(.05, .001, .012), 0, .6), *[(modes(.16, plaque(rg.uniform(1300, 2700), 5, .04), choc(.0006)), .05 + .035 * i + rg.uniform(0, .02), .16 * .8 ** i) for i in range(6)]), .72, .34)
+def glousse(f, d=.13): return norme(gorge(d, (f * 1.2, f * .85), ((560, 7), (1080, 9), (2500, 12)), .7)) * np.hanning(int(d * F)) ** .8
+garder('ricaner', mix(*[(glousse(118 - 5 * i + 6 * (i % 2)), .165 * i + .006 * i * i, (.7, 1, .9, .8, .6, .45, .3)[i]) for i in range(7)], (norme(gorge(.6, (70, 58), ((420, 7), (900, 9), (2100, 11)), 1.6)) * np.hanning(int(.6 * F)), 1.30, .35)), .46, .42)
+def chuchote(d, l):
+    x = np.zeros(int(d * F))                                 # du souffle qui prend la forme d'une bouche : on croit entendre un mot
+    for q, dur, (a, b, c), g in l:
+        n = bruit(dur); s = bande(n, a * .8, a * 1.25) + .8 * bande(n, b * .85, b * 1.18) + .5 * bande(n, c * .9, c * 1.12); i = int(q * F); s = norme(s) * np.hanning(len(s)) ** .7 * g; x[i:i + len(s)] += s[:len(x) - i]
+    return x
+O, I, E, S = (480, 900, 2500), (320, 2200, 3100), (560, 1800, 2600), (3800, 5600, 7800)
+garder('murmure0', mix((chuchote(1.9, [(.0, .22, S, .5), (.16, .30, I, .9), (.46, .12, (900, 2600, 5200), .5), (.56, .38, O, 1), (.98, .26, E, .8), (1.2, .5, O, .6)]), 0, 1.), (norme(bande(bruit(2.2), 220, 1400)) * np.hanning(int(2.2 * F)), 0, .35)), .52, .16, PIECE)
+garder('murmure1', mix((chuchote(1.9, [(.0, .34, E, .8), (.32, .20, S, .45), (.50, .24, I, 1), (.80, .16, S, .4), (.94, .50, O, .9), (1.42, .4, (420, 1100, 2300), .6)]), 0, 1.), (norme(gorge(1.6, (52, 44), ((300, 6), (760, 8), (1900, 10)), 1.8)) * np.hanning(int(1.6 * F)), .2, .30)), .52, .16, PIECE)
+garder('trainer', mix((norme(frotte(3.2, (30, 90, 40, 120, 60, 150, 20), [(148, 9, 1), (232, 12, .8), (410, 14, .5), (980, 18, .2)], .7)), 0, 1.), (norme(chair(3.2, 60, (140, 700))), 0, .4), *[(boum(58, .3, .06), q, .6) for q in (.35, 1.2, 2.05, 2.8)]), .66, .55)
+
 
 if __name__ == '__main__':
     TROU, piste, ou = int(.12 * F), [np.zeros((int(.5 * F), 2))], {}

@@ -7,21 +7,21 @@ import { Gestes, type Acteur, type Visage } from '../gestes';
 import { Mains } from '../mains';
 import { Nous } from '../nous';
 import type { Regie } from '../regie';
+import { copier, separer, siege, Tetes, varier } from '../allures';
+import type { Allure, Geste } from '../multi/salon';
 import { eclaircir, attacher, Membre, partsHaut, type Prise, type Squelette } from '../membres';
-import { fremir } from '../doigte';
+import { courber, fremir, POINTER } from '../doigte';
 import { son } from '../son';
 
 export interface PlanSalle extends PlanTable {
   rayon: number; sieges: number[][][]; coude: P3; gamelle: [number, number]; puits: number; treuil: P3; ardoise: number[][]; sonnette: [number, number];
   vues: Record<'jeu' | 'assis' | 'table' | 'fond', [P3, P3]>;
 }
-export interface Joueur { place: number; nom: string }
+export interface Joueur { place: number; nom: string; allure: Allure }
 /** Une ligne du petit écran. */
 export interface Ligne { reste?: number; max?: number; valeur?: string; note?: string; mort: boolean }
 
 const PERSOS = [0, 1, 2], COTES = ['D', 'G'] as const;
-/** Au-dessus de cette hauteur (repère de la chaise), un morceau appartient à la tête. */
-const EPAULES = 1.12;
 const FIXES = ['plateau', 'table', 'fondS', 'coteG', 'coteD', 'salle'];
 const PIECES = ['gamelle', 'margelle', 'treuil', 'ardoise', 'sonnette'];
 /** Angle de chaque siège autour de la table, depuis le fond, selon le nombre de joueurs. Le nôtre est à 180°. */
@@ -37,6 +37,10 @@ const squelette = (m: number[][], p: number, s: number): Squelette => {
 };
 
 class Invite implements Acteur {
+  /** Angle, autour de la table, auquel son corps a été modelé. */
+  origine = 0;
+  /** Toutes ses matières, pour qu'il soit éclairé avec le reste et s'éteigne quand il meurt. */
+  readonly mats: { m: THREE.ShaderMaterial; gain: number }[] = [];
   readonly tour = new THREE.Group();
   readonly corps = new THREE.Group();
   /** Sa main gauche, puis la droite, celle de la gâchette. */
@@ -63,13 +67,24 @@ class Invite implements Acteur {
   /** À quel point sa manche a quitté la table. */
   readonly manches: { value: number }[] = [];
   voulue = 0; bascule = 0; lacet = 0; lacetVoulu = 0;
+  /** Ce qu'il dit avec sa tête : quoi, et depuis combien de secondes. */
+  mime: { g: Geste; t: number } | null = null;
+  private hoche = 0; private nie = 0;
+  /** Il rit : ses épaules sautent. De 0 à 1. */
+  rire = 0;
   repos(b: Membre): THREE.Vector3 { return b.s.paume.clone().applyQuaternion(this.tour.quaternion); }
   renverser(k: number): void { this.voulue = k; }
   /** La tête est détachée du buste : on la tourne autour du cou. */
   fixer(crane: THREE.Mesh): void { this.crane = crane; this.pose.copy(crane.position).sub(this.cou); }
   tournerTete(dt: number): void {
     const s = 1 - Math.exp(-dt * 6), q = new THREE.Quaternion(); this.bascule += (this.voulue - this.bascule) * s; this.lacet += (this.lacetVoulu - this.lacet) * s * 0.6;
-    this.crane.quaternion.setFromAxisAngle(HAUT, this.lacet).multiply(q.setFromAxisAngle(this.avant.clone().cross(HAUT).normalize(), 0.34 * this.bascule));
+    let oui = 0, non = 0, rit = 0;
+    if (this.mime) {
+      const { g } = this.mime, x = (this.mime.t += dt) / (g === 'rire' ? 1.7 : 1.15), force = Math.sin(Math.PI * Math.min(1, x)) ** 0.6; if (x >= 1) this.mime = null;
+      if (g === 'oui') oui = -force * (0.5 - 0.5 * Math.cos(x * Math.PI * 6)); else if (g === 'non') non = force * Math.sin(x * Math.PI * 5); else if (g === 'rire') rit = force;
+    }
+    const vite = 1 - Math.exp(-dt * 18); this.hoche += (oui * 0.75 + rit * 0.55 - this.hoche) * vite; this.nie += (non - this.nie) * vite; this.rire += (rit - this.rire) * vite;
+    this.crane.quaternion.setFromAxisAngle(HAUT, this.lacet + 0.30 * this.nie).multiply(q.setFromAxisAngle(this.avant.clone().cross(HAUT).normalize(), 0.34 * (this.bascule + this.hoche)));
     this.crane.position.copy(this.pose).applyQuaternion(this.crane.quaternion).add(this.cou);
   }
   visage(): Visage {
@@ -86,7 +101,10 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
   ui!: Interface;
   n = 2; moi = 0; joueurs: Joueur[] = [];
   protected readonly invites = new Map<number, Invite>();
-  private readonly persos: Invite[] = [];
+  /** Les personnages déjà fabriqués, par place et par allure. */
+  private readonly persos = new Map<string, Invite>();
+  /** Les corps modelés, tête à part. */
+  private modeles!: { buste: THREE.BufferGeometry; crane: THREE.BufferGeometry; manches: THREE.BufferGeometry[]; siege: THREE.Matrix4 }[];
   private readonly cartons = new Map<number, THREE.Group>();
   protected readonly papier: THREE.MeshBasicMaterial[] = [];
   private mains!: Mains;
@@ -126,7 +144,7 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
     this.plan = d.plan; this.objets = { ...d.objets, ...Object.fromEntries(groupes.map(g => [g, autre.objets[g]])) }; this.mats = { ...d.mats, ...autre.mats };
     this.scene.background = new THREE.Color(0x010101);
     for (const g of [...FIXES, ...pieces]) this.scene.add(this.objets[g]);
-    this.mains = mains; for (const p of PERSOS) this.persos.push(this.asseoir(p));
+    this.mains = mains; this.modeles = PERSOS.map(p => this.preparer(p));
     this.nous = new Nous(mains, this.regie); this.scene.add(this.nous.corps); this.nous.nues.forEach(({ matieres }, i) => this.eclairerMain(`nous${i}`, matieres));
     this.poserCompteur();
     this.halo = this.creerHalo(0xffd08a, 0.9); this.halo.position.copy(v(...this.plan.lampe));
@@ -135,68 +153,68 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
   }
 
   // ---------- les personnages
-  private asseoir(p: number): Invite {
-    const i = new Invite(), m = this.plan.sieges[p], hanche = parMatrice(m, ...HANCHE);
-    i.corps.position.copy(hanche); i.tete.copy(parMatrice(m, ...TETE)).sub(hanche);
+  protected override eclairer(vive: number, fond: number): void { super.eclairer(vive, fond); for (const i of this.invites.values()) for (const { m: { uniforms: u } } of i.mats) if (u['peau'] || u['gras']) { u['vive'].value = vive; u['fond'].value = fond; } }
+  /** Coupe une fois pour toutes un corps modelé : la tête d'un côté, et des bras on ne garde que la manche. */
+  private preparer(p: number): Salle['modeles'][number] {
+    const m = this.plan.sieges[p], g = this.objets[`buste${p}`].geometry as THREE.BufferGeometry, { corps, tete } = separer(g, parMatrice(m, 0, 0, 0).y);
+    const manches = ([['D', 1], ['G', -1]] as const).map(([c, k]) => this.garderManche(this.objets[`bras${p}${c}`].geometry as THREE.BufferGeometry, squelette(m, p, k)));
+    return { buste: copier(g, corps), crane: copier(g, tete), manches, siege: siege(m) };
+  }
+  private async asseoir({ tenue: p, tete, mains }: Allure): Promise<Invite> {
+    const i = new Invite(), m = this.plan.sieges[p], hanche = parMatrice(m, ...HANCHE), modele = this.modeles[p], ajouter = (g: THREE.BufferGeometry, nom: string): THREE.Mesh => { const k = varier(this.mats[nom]); i.mats.push({ m: k, gain: k.uniforms['gain'].value }); return new THREE.Mesh(g, k); };
+    i.origine = ORIGINE[p]; i.corps.position.copy(hanche); i.tete.copy(parMatrice(m, ...TETE)).sub(hanche);
     i.axe = parMatrice(m, 1, 0, 0).sub(parMatrice(m, 0, 0, 0)).normalize();
-    const buste = this.objets[`buste${p}`], moignon = this.objets[`moignon${p}`], crane = this.separer(buste, m);
+    const buste = ajouter(copier(modele.buste), `buste${p}`), moignon = ajouter(this.objets[`moignon${p}`].geometry, `moignon${p}`); let crane: THREE.Mesh;
+    if (tete < PERSOS.length) crane = ajouter(copier(this.modeles[tete].crane, undefined, modele.siege.clone().multiply(this.modeles[tete].siege.clone().invert())), `buste${tete}`);
+    else { const c = await Tetes.creer(tete, modele.siege, v(...this.plan.lampe)); i.mats.push({ m: c.material, gain: 1 }); crane = c; }
     for (const o of [buste, crane, moignon]) { o.position.sub(hanche); i.corps.add(o); }
     i.cou.copy(parMatrice(m, ...COU)).sub(hanche); i.avant.copy(parMatrice(m, 0, -1, 0)).sub(parMatrice(m, 0, 0, 0)).normalize(); i.fixer(crane);
     i.moignon = moignon; moignon.visible = false;
     i.hanche.copy(hanche);
-    for (const [c, k] of [['D', 1], ['G', -1]] as const) {
-      const o = this.objets[`bras${p}${c}`], q = squelette(m, p, k), dehors = parMatrice(m, 0.75 * k, 0.05, -0.55).sub(parMatrice(m, 0, 0, 0)), { doigte, paume, poser } = this.mains.fabriquer(q, k < 0); q.paume = paume;
-      const b = new Membre(q, doigte, 1.12, dehors), nue = poser(b.os, q); this.eclairerMain(`main${p}${c}`, nue.matieres.slice(0, 1));
-      this.garderManche(o, q); attacher(o, b.os, () => [[0, 0, 0, 0], [1, 0, 0, 0]]); for (const x of [o, nue.peau]) { x.position.sub(hanche); i.corps.add(x); } i.bras.push(b); i.manches.push(eclaircir(o, v(...this.plan.lampe), true));
+    for (const [n, k] of [1, -1].entries()) {
+      const q = squelette(m, p, k), dehors = parMatrice(m, 0.75 * k, 0.05, -0.55).sub(parMatrice(m, 0, 0, 0)), { doigte, paume, poser } = this.mains.fabriquer(q, k < 0); q.paume = paume;
+      const b = new Membre(q, doigte, 1.12, dehors), nue = poser(b.os, q), [peau] = nue.matieres; peau.uniforms['soin'].value = mains; peau.uniforms['lampe'].value.copy(v(...this.plan.lampe)); i.mats.push({ m: peau, gain: 1 });
+      const o = ajouter(copier(modele.manches[n]), `bras${p}${COTES[n]}`);
+      attacher(o, b.os, () => [[0, 0, 0, 0], [1, 0, 0, 0]]); for (const x of [o, nue.peau]) { x.position.sub(hanche); i.corps.add(x); } i.bras.push(b); i.manches.push(eclaircir(o, v(...this.plan.lampe), true));
     }
     // les deux moitiés du buste : chaque épaule suit son bras
     const [g, d] = i.bras, [pg, pd] = i.bras.map(b => partsHaut(b.s, 0.078)), milieu = parMatrice(m, 0, 0, 0), cote = parMatrice(m, 1, 0, 0).sub(milieu);
     attacher(buste, [g.haut, g.os[0], d.haut, d.os[0]], x => [[0, 1, 2, 3], x.clone().sub(milieu).dot(cote) > 0 ? [pg(x)[0] + pg(x)[1], 0, 0, 0] : [0, 0, pd(x)[0] + pd(x)[1], 0]]);
-    i.crane.geometry.setAttribute('parts', new THREE.BufferAttribute(new Float32Array(i.crane.geometry.attributes.position.count * 4), 4));   // la tête ne suit aucun bras
     i.tour.add(i.corps); i.tour.visible = false; this.scene.add(i.tour);
     return i;
   }
 
   private eclairerMain(nom: string, matieres: THREE.ShaderMaterial[]): void { matieres.forEach((m, k) => { m.uniforms['lampe'].value.copy(v(...this.plan.lampe)); this.mats[`${nom}${k}`] = m; }); }
   /** Du bras modelé dans Blender, on ne garde que la manche : la main est une autre forme, dont chaque doigt bouge. */
-  private garderManche(o: THREE.Mesh, q: Squelette): void {
-    const g = o.geometry as THREE.BufferGeometry, pos = g.attributes.position, i = g.index!, axe = q.poignet.clone().sub(q.coude).normalize(), p = new THREE.Vector3(), garde: number[] = [], loin = (k: number): boolean => p.fromBufferAttribute(pos, k).sub(q.poignet).dot(axe) > -0.026;
+  private garderManche(g: THREE.BufferGeometry, q: Squelette): THREE.BufferGeometry {
+    const pos = g.attributes.position, i = g.index!, axe = q.poignet.clone().sub(q.coude).normalize(), p = new THREE.Vector3(), garde: number[] = [], loin = (k: number): boolean => p.fromBufferAttribute(pos, k).sub(q.poignet).dot(axe) > -0.026;
     for (let k = 0; k < i.count; k += 3) { const t = [i.getX(k), i.getX(k + 1), i.getX(k + 2)]; if (!t.some(loin)) garde.push(...t); }
-    g.setIndex(garde);
-  }
-
-  /** Détache la tête du buste : tous les morceaux d'un seul tenant qui se trouvent au-dessus des épaules. */
-  private separer(buste: THREE.Mesh, siege: number[][]): THREE.Mesh {
-    const g = buste.geometry as THREE.BufferGeometry, pos = g.attributes.position, index = g.index!, parent = new Uint32Array(pos.count).map((_, i) => i), vus = new Map<string, number>();
-    const racine = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
-    for (let i = 0; i < pos.count; i++) { const cle = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`, j = vus.get(cle); if (j === undefined) vus.set(cle, i); else parent[racine(i)] = racine(j); }
-    for (let i = 0; i < index.count; i += 3) { const a = racine(index.getX(i)); parent[racine(index.getX(i + 1))] = a; parent[racine(index.getX(i + 2))] = a; }
-    const somme = new Map<number, [number, number]>(), sol = parMatrice(siege, 0, 0, 0).y - buste.position.y;
-    for (let i = 0; i < pos.count; i++) { const r = racine(i), s = somme.get(r) ?? [0, 0]; s[0] += pos.getY(i) - sol; s[1]++; somme.set(r, s); }
-    const haut = (i: number): boolean => { const [h, n] = somme.get(racine(i))!; return h / n > EPAULES; }, corps: number[] = [], tete: number[] = [];
-    for (let i = 0; i < index.count; i += 3) (haut(index.getX(i)) ? tete : corps).push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
-    const crane = new THREE.Mesh(g.clone().setIndex(tete), buste.material); crane.position.copy(buste.position); g.setIndex(corps);
-    return crane;
+    return copier(g, garde);
   }
 
   /** Chacun à sa place, en tournant depuis la nôtre. Le personnage est celui qu'on voit dans la cave. */
-  installer(joueurs: Joueur[], moi: number): void {
+  async installer(joueurs: Joueur[], moi: number): Promise<void> {
+    const corps = await Promise.all(joueurs.map(async ({ place, allure: a }, s) => {
+      if (s === moi) return null;
+      const cle = `${place},${a.tete},${a.tenue},${a.mains}`; let i = this.persos.get(cle); if (!i) this.persos.set(cle, i = await this.asseoir(a)); return i;
+    }));
+    for (const { matieres: [peau] } of this.nous.nues) peau.uniforms['soin'].value = joueurs[moi].allure.mains;
     this.joueurs = joueurs; this.moi = moi; this.n = joueurs.length; this.invites.clear();
-    for (const p of this.persos) p.tour.visible = false;
+    for (const p of this.persos.values()) p.tour.visible = false;
     for (const c of this.cartons.values()) c.removeFromParent();
     this.cartons.clear();
     joueurs.forEach((j, s) => {
       if (s === moi) return;
-      const p = (j.place - joueurs[moi].place + 4) % 4 - 1, i = this.persos[p];
-      i.tour.visible = true; i.tour.rotation.y = -THREE.MathUtils.degToRad(this.angle(s) - ORIGINE[p]); i.tour.updateMatrixWorld(true);
-      i.mort = i.penche = i.choc = i.vire = 0; i.ampleur = 0.22; i.droit = false; i.regarde = null; i.saigne = 0; i.crane.visible = true; i.moignon.visible = false; i.voulue = i.lacetVoulu = i.peur = i.sursaut = 0; i.vise = false; for (const b of i.bras) b.ranger(i.repos(b), i.tour.quaternion);
+      const i = corps[s]!;
+      i.tour.visible = true; i.tour.rotation.y = -THREE.MathUtils.degToRad(this.angle(s) - i.origine); i.tour.updateMatrixWorld(true);
+      i.mort = i.penche = i.choc = i.vire = 0; i.ampleur = 0.22; i.droit = false; i.regarde = null; i.saigne = 0; i.crane.visible = true; i.moignon.visible = false; i.voulue = i.lacetVoulu = i.peur = i.sursaut = 0; i.mime = null; i.vise = false; for (const b of i.bras) b.ranger(i.repos(b), i.tour.quaternion);
       this.invites.set(s, i); this.vif(s, 1);
       const c = this.carton(j.nom); this.cartons.set(s, c); this.scene.add(c);
       const o = v(...this.pt(s, 0.34 * this.flanc(s), 0.81)), vers = v(0, 0, 0).sub(o).normalize().lerp(this.regie.position.clone().setY(0).sub(o).normalize(), 0.55);
       c.position.copy(o); c.rotation.y = Math.atan2(vers.x, vers.z);
     });
   }
-  private vif(s: number, k: number): void { const p = this.persos.indexOf(this.invites.get(s)!); for (const g of [`buste${p}`, `moignon${p}`, `bras${p}D`, `bras${p}G`]) this.mats[g].uniforms['gain'].value = 1.7 * k; for (const c of COTES) this.mats[`main${p}${c}0`].uniforms['gain'].value = k; }
+  private vif(s: number, k: number): void { for (const { m, gain } of this.invites.get(s)!.mats) m.uniforms['gain'].value = gain * k; }
 
   /** Un carton plié, le nom écrit à la main dessus. */
   private carton(nom: string): THREE.Group {
@@ -322,10 +340,58 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
   /** L'objet a servi : celui qui le tient le range. */
   protected ranger(m: Morceau, s: number): Promise<void> { return this.mettreDeCote(m, s === this.moi ? v(0.20, -1.45, 0.12) : v(...this.pt(s, 0.12, 1.02, 0.06))); }
 
+  // ---------- ce qu'on se dit sans parler
+  /** Un geste d'humeur. La main ne quitte jamais ce qu'elle est en train de faire. */
+  async gesticuler(s: number, g: Geste, sur?: number): Promise<void> {
+    const i = this.invites.get(s), moi = s === this.moi; if (!moi && (!i || i.mort || !i.tour.visible)) return;
+    if (g === 'rire') son.ricaner(this.cotePan(s), 0.86 + 0.14 * (s % 3));
+    if (g === 'oui' || g === 'non' || g === 'rire') { if (i) i.mime = { g, t: 0 }; else this.regie.hocher(g); return; }
+    const a = this.acteur(s), v0 = a.visage(), avant = v0.avant.clone().setY(0).normalize(), droite = v0.droite.clone().setY(0).normalize();
+    if (g === 'doigt') {
+      if (sur === undefined) return;
+      const vise = sur === this.moi ? this.regie.position.clone() : this.tete(sur), vers = vise.clone().sub(v0.cou).normalize(), b = a.bras.find(x => !x.occupee && (vers.dot(droite) >= 0) === (a.repos(x).sub(v0.cou).dot(droite) >= 0)) ?? a.bras.find(x => !x.occupee);
+      if (i) i.regarde = vise;
+      if (b) {
+        const cote = a.repos(b).sub(v0.cou).dot(droite) >= 0 ? 1 : -1, d = [...POINTER], but = (): Prise => {
+          const v_ = a.visage(), e = moi ? v_.oeil.clone().addScaledVector(v_.haut, -0.17).addScaledVector(v_.droite, 0.05 * cote).addScaledVector(v_.avant, 0.12) : v_.cou.clone().addScaledVector(HAUT, -0.17).addScaledVector(droite, 0.24 * cote), f = vise.clone().sub(e).normalize();
+          return { p: e.addScaledVector(f, moi ? 0.40 : 0.50 + 0.018 * Math.sin(this.temps.value * 21)), q: b.orienter(f, HAUT.clone().multiplyScalar(-1).addScaledVector(droite, -0.35 * cote)), plie: 0.6, d };
+        };
+        b.vers(but, 0.30, 0.10); await this.attendre(1.55); if (b.suit(but)) b.vers(null, 0.5, 0.03);
+      } else await this.attendre(1.2);
+      if (i && i.regarde === vise) i.regarde = null;
+      return;
+    }
+    // le poing : il monte, il tombe, et tout ce qui est sur la table saute
+    const b = a.bras.find(x => !x.occupee && a.repos(x).sub(v0.cou).dot(droite) >= 0) ?? a.bras.find(x => !x.occupee);
+    let haut = 0; const sol = b && a.repos(b).setY(0).addScaledVector(avant, moi ? 0.86 : 0.10).addScaledVector(droite, moi ? 0.10 : 0), d = courber(1.05);
+    if (b && sol) {
+      const q = b.orienter(avant.clone().setY(-0.10), new THREE.Vector3(0, -1, 0)), but = (): Prise => ({ p: sol.clone().addScaledVector(HAUT, 0.055 + (moi ? 0.27 : 0.33) * haut), q, plie: 1, d });
+      haut = 1; b.vers(but, 0.26, 0.05); await this.attendre(0.30);
+      await this.regie.animer(0.10, k => { haut = 1 - k * k; }); this.cogner(s); await this.regie.animer(0.13, k => { haut = 0.10 * Math.sin(Math.PI * k); });
+      await this.attendre(0.45); if (b.suit(but)) b.vers(null, 0.45, 0.03);
+    } else this.cogner(s);
+  }
+  private cogner(s: number): void { son.poing(this.cotePan(s)); this.regie.trembler(s === this.moi ? 0.014 : 0.009); for (const [x, i] of this.invites) if (x !== s && !i.mort) i.sursaut = Math.max(i.sursaut, 0.45); }
+  /** De quel côté on l'entend, de -1 à 1. */
+  cotePan(s: number): number { return s === this.moi ? 0 : Math.sin(THREE.MathUtils.degToRad(this.angle(s))) * 0.8; }
+
+  /** Ce qu'un mort laisse passer dans la lampe : 1, rien. */
+  private readonly hantise = { value: 1 };
+  private hante = 0;
+  async vacillerLampe(): Promise<void> {
+    const n = ++this.hante; son.gresiller();
+    for (const [f, d] of [[0.45, 0.07], [0.9, 0.05], [0.12, 0.10], [0.6, 0.06], [0.04, 0.42], [0.5, 0.05], [0.15, 0.08], [0.85, 0.06], [1, 0]]) { if (n !== this.hante) return; this.hantise.value = f; await this.attendre(d); }
+  }
+  /** Quelqu'un souffle dans une nuque. */
+  async souffler(s: number, demande: boolean): Promise<void> {
+    if (s !== this.moi) { const i = this.invites.get(s); if (demande && i) { son.souffler(this.cotePan(s), 0.35); await this.attendre(0.5); i.sursaut = 1; i.lacetVoulu = 0; i.mime = { g: 'non', t: 0 }; } return; }
+    const { malaise } = this.regie; this.regie.malaise = 1; son.souffler(Math.random() < 0.5 ? -0.95 : 0.95, 1); await this.attendre(0.9); this.regie.trembler(0.007); await this.attendre(1.4); this.regie.malaise = malaise;
+  }
+
   // ---------- à chaque image
   animer(t: number, dt: number): void {
     this.temps.value = t; this.eclat = Math.max(0, this.eclat - dt * 7);
-    const l = this.courant.value * vaciller(t, this.graine, 2.8), feu = this.eclat ** 2;
+    const l = this.courant.value * this.hantise.value * vaciller(t, this.graine, 2.8), feu = this.eclat ** 2;
     this.eclairer(l + feu * 5, 1 + feu * 3); this.halo.material.opacity = 0.65 * Math.max(0, l);
     for (const m of this.papier) m.color.setRGB(0.05 + 0.30 * l, 0.05 + 0.28 * l, 0.045 + 0.22 * l);
     this.animerPieces(dt); this.vivre(t, dt, l);
@@ -344,7 +410,7 @@ export abstract class Salle<E = unknown> extends Gestes<PlanSalle> {
         i.saigne -= dt; const bat = Math.max(0, Math.sin(t * 8.5)) * i.saigne / 5;
         if (Math.random() < bat * dt * 70) this.particule(i.corps.localToWorld(i.tete.clone().add(b.set(0, -0.15, 0))), new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.5 + 1.5 * bat, (Math.random() - 0.5) * 0.4), true);
       }
-      const souffle = 0.008 * Math.sin(t * 1.25 + s * 2) * (1 - i.mort);
+      const souffle = (0.008 * Math.sin(t * 1.25 + s * 2) - i.rire * (0.045 + 0.022 * Math.sin(t * 27))) * (1 - i.mort);
       // penché en avant pour atteindre, rejeté en arrière par un choc, affaissé quand c'est fini
       i.corps.quaternion.setFromAxisAngle(i.axe, this.sens(i) * (i.penche + souffle - 0.12 * i.peur - 0.10 * i.sursaut - 0.30 * i.choc * Math.cos(6 * (1 - i.choc)) + 0.42 * i.mort));
       i.corps.quaternion.premultiply(q.setFromAxisAngle(HAUT, i.vire)); i.corps.quaternion.multiply(q.setFromAxisAngle(b.copy(i.axe).cross(HAUT), 0.16 * i.mort));

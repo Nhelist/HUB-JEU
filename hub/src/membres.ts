@@ -44,6 +44,8 @@ export class Membre {
   /** Ce que le bras atteint sans forcer. */
   get portee(): number { return (this.l1 + this.l2) * 0.985; }
   get occupee(): boolean { return this.but !== null; }
+  /** Elle fait encore ce geste-là, et pas un autre venu entre-temps. */
+  suit(but: () => Prise): boolean { return this.but === but; }
   /** Elle n'est pas encore arrivée. */
   get bouge(): boolean { return this.k < 1; }
   /** Pose la main tout de suite, sans geste. */

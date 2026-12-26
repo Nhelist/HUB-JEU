@@ -114,11 +114,13 @@ main.occupe #chat { pointer-events: none; }
 #table { position: fixed; inset: 0; background: #030302; overflow: hidden; }
 #table iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 #table button { position: absolute; right: 18px; top: 14px; min-height: 44px; padding: 4px 12px 0; text-shadow: 0 0 5px #000, 0 0 12px #000; }
+@media (max-width: 720px) { #table button { top: 50px; right: 6px; font-size: 17px; } }
 #table button:hover { color: #fff3cf; }
 
 #cri { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20; background: #000; }
 #rouge { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(120, 8, 4, .25), rgba(90, 4, 2, .95)); opacity: 0; }
 #choix { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; background: rgba(3, 3, 2, .82); color: var(--fort); }
+#jeu:has(#choix:not([hidden])) .moniteur { display: none; }
 #choix p { margin: 0; font-size: clamp(24px, 4vw, 34px); max-width: 26ch; white-space: pre-line; }
 #choix div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 28px; }
 #choix button { min-height: 52px; padding: 6px 14px 0; font-size: 22px; color: var(--texte); }
@@ -130,3 +132,34 @@ main.occupe #chat { pointer-events: none; }
 @media (max-aspect-ratio: 3/4) {
   .moniteur { display: block; position: absolute; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); width: min(58vw, 34vh, 300px); height: auto; transform: translateX(-50%); border-radius: 9px; opacity: .88; box-shadow: 0 0 0 5px #0b0e09, 0 0 26px rgba(90, 160, 60, .16); pointer-events: none; }
 }
+
+/* à table, à plusieurs : les réactions, à droite */
+#humeurs { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+#humeurs button { min-width: 44px; height: 44px; display: grid; place-content: center; color: var(--texte); opacity: .62; transition: opacity .15s; text-shadow: 0 0 5px #000, 0 0 12px #000; }
+#humeurs svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 7px #000); }
+#humeurs button:hover, #humeurs button:focus-visible { opacity: 1; color: #fff3cf; }
+#humeurs button:disabled { opacity: .2; cursor: default; color: var(--texte); }
+#humeurs .nom { padding: 4px 10px 0; opacity: .95; background: rgba(5, 6, 4, .72); }
+#humeurs.mort button { color: var(--rouge); }
+
+/* entre deux jeux de la soirée */
+.rangs { border-collapse: collapse; font-size: clamp(19px, 3vw, 25px); color: var(--texte); }
+.rangs td { padding: 7px 14px 3px; border-bottom: 1px solid #2c2f20; text-align: left; white-space: nowrap; }
+.rangs td:nth-child(2) { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; }
+.rangs td:nth-child(n+3) { text-align: right; } .rangs td:nth-child(3) { color: #e2a53a; min-width: 3em; } .rangs td:last-child { color: #d6f0b4; }
+.rangs .moi { color: #fff3cf; } .rangs tr:last-child td:nth-child(2) { color: var(--rouge); }
+.rangs tr { animation: rang .5s both; } @keyframes rang { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .rangs tr { animation: none; } }
+
+/* à table : d'autres choix, au-dessus de « Remonter » */
+#aussi { position: absolute; left: 6px; bottom: 62px; display: grid; justify-items: start; text-shadow: 0 0 5px #000, 0 0 12px #000; }
+#aussi button { min-height: 44px; padding: 0 18px; white-space: nowrap; } #aussi button:hover { color: #fff3cf; }
+main.occupe #aussi { visibility: hidden; }
+
+/* se choisir une allure */
+#reflet { position: absolute; left: 50%; bottom: max(12px, 2vh); transform: translateX(-50%); width: min(430px, calc(100vw - 20px)); padding: 10px 18px 8px; background: rgba(5, 9, 4, .90); border: 1px solid #2c3a20; color: #a9d68a; font-size: 19px; text-shadow: 0 0 7px rgba(110, 190, 80, .4); }
+#reflet div { display: grid; grid-template-columns: 5.2em 44px 1fr 44px; align-items: center; min-height: 46px; border-bottom: 1px solid #202a18; }
+#reflet output { text-align: center; color: #d6f0b4; } #reflet button { min-height: 44px; color: inherit; } #reflet button:hover { color: #fff3cf; }
+#reflet p { display: flex; justify-content: space-between; margin: 4px 0 0; } #reflet p button:last-child { color: #d6f0b4; font-size: 21px; }
+@media (min-aspect-ratio: 1/1) { #reflet { left: 4vw; transform: none; bottom: 8vh; width: min(360px, 40vw); font-size: 18px; } }
+@media (min-aspect-ratio: 1/1) and (max-width: 800px) { #reflet { left: 8px; font-size: 16px; padding-inline: 10px; } #reflet div { grid-template-columns: 4.4em 36px 1fr 36px; min-height: 42px; } #reflet p button:last-child { font-size: 18px; } }

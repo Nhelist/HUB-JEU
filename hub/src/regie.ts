@@ -102,6 +102,12 @@ export class Regie {
     });
   }
 
+  /** Notre propre tête : elle dit oui, non, ou rit. */
+  hocher(g: 'oui' | 'non' | 'rire'): void {
+    if (!reglages.secousses) return;
+    void this.animer(g === 'rire' ? 1.5 : 1, k => { const f = Math.sin(Math.PI * k); this.tangue.set(g === 'non' ? 0.055 * f * Math.sin(k * Math.PI * 5) : 0, g === 'oui' ? -0.022 * f * (1 - Math.cos(k * Math.PI * 6)) : g === 'rire' ? 0.007 * f * Math.sin(k * 60) : 0); });
+  }
+  private readonly tangue = new THREE.Vector2();
   trembler(force: number): void { if (reglages.secousses) this.secousse = force; }
 
   image(scene: THREE.Scene, t: number, dt: number): void {
@@ -122,7 +128,7 @@ export class Regie {
     c.position.copy(this.tete).addScaledVector(this.recul.subVectors(this.cible, this.position), this.retrait);
     c.position.y += bouge * ((0.5 - 0.5 * Math.cos(this.balancement * 2)) * 0.034 * this.elan + Math.sin(t * 1.1) * 0.006);
     c.quaternion.copy(this.regard);
-    c.rotateY(-this.suivi.x * this.ampleur.x); c.rotateX(this.suivi.y * this.ampleur.y);
+    c.rotateY(-this.suivi.x * this.ampleur.x + this.tangue.x); c.rotateX(this.suivi.y * this.ampleur.y + this.tangue.y);
     c.rotateZ(bouge * (Math.sin(this.balancement) * 0.006 * this.elan + Math.sin(t * 0.7) * 0.002));
     if (this.secousse > 0.001) { c.rotateX(Math.sin(t * 71) * this.secousse); c.rotateY(Math.sin(t * 57) * this.secousse); }
     c.updateMatrixWorld();

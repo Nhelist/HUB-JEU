@@ -1,4 +1,5 @@
 // Les réglages du joueur, gardés dans son navigateur. Une seule liste : le petit menu et la boîte à leviers de la rue la lisent tous les deux.
+import type { Allure } from './multi/salon';
 export type Bascule = 'filtre' | 'secousses' | 'sursauts';
 export type Glissiere = 'volume' | 'musique';
 export type Cle = Glissiere | Bascule;
@@ -61,5 +62,8 @@ addEventListener('message', e => {
 });
 if (parent !== window) (parent as Window).postMessage({ reglages: 'demande' }, '*');
 
+/** L'allure choisie, en trois numéros. Le serveur vérifie. */
+export const allureGardee = (): Allure | null => { const l = lire('allure')?.split(',').map(Number); return l?.length === 3 && l.every(Number.isInteger) ? { tete: l[0], tenue: l[1], mains: l[2] } : null; };
+export const garderAllure = (a: Allure): void => ecrire('allure', [a.tete, a.tenue, a.mains].join());
 export const nomGarde = (): string => lire('nom') ?? '';
 export const garderNom = (nom: string): void => ecrire('nom', nom);

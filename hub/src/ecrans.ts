@@ -61,6 +61,16 @@ export class Ecran {
     this.texture.needsUpdate = true;
   }
 
+  /** Le classement de la soirée. */
+  rangs(titre: string, rangs: readonly { place: number; nom: string; points: number }[], moi: number): void {
+    this.effacer();
+    const { l, h } = this, m = l * 0.09;
+    this.ligne(titre, l / 2, h * 0.15, h * 0.115, '#a9d68a', 'center', l - 2 * m);
+    this.c.fillStyle = '#4c6e3a'; this.c.fillRect(m, h * 0.25, l - 2 * m, 3);
+    rangs.forEach(({ place, nom, points }, i) => { const y = h * (0.37 + 0.165 * i), c = i ? '#a9d68a' : '#e6f8cc'; this.ligne(place === moi ? 'Toi' : nom, m, y, h * 0.13, c, 'left', l * 0.62); this.ligne(String(points), l - m, y, h * 0.13, c, 'right'); });
+    this.texture.needsUpdate = true;
+  }
+
   chiffres(code: string, couleur = '#e2573a'): void {
     this.effacer();
     const c = this.c;
