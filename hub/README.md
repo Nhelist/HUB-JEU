@@ -34,6 +34,8 @@ Quand la page n'est pas servie par le serveur du jeu (aperçu), la room tourne d
 | `src/allures.ts`, `scene/tetes.py`, `src/reflet.ts` | Se choisir une tête, un manteau et des mains, devant son reflet |
 | `src/ensemble/humeurs.ts` | Les réactions à table (poing, doigt, rire, oui, non) et ce qu'un éliminé peut faire (lampe, murmure) |
 | `src/souvenirs.ts` | Ce que la cave garde de la soirée : victoires à la craie, sang, restes des jeux |
+| `src/avance.ts` | Charge les décors des jeux d'avance, pendant qu'on attend dans la cave (sur le vrai site seulement) |
+| `src/derriere.ts` | Quand on réfléchit, tous regardent parfois derrière nous |
 | `src/cri.ts`, `scene/cri.py` | Le sursaut quand on perd seul contre le croupier (réglage « Sursauts » pour le couper) |
 | `src/neon.ts` | Le néon de l'entrée : chaque lettre vacille à sa façon |
 | `src/clavier.ts` | Le bruit de machine à écrire quand on tape son nom, un code ou un message |

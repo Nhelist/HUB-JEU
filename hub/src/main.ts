@@ -1,3 +1,4 @@
+import { cesserLAvance, prendreDAvance } from './avance';
 import * as THREE from 'three';
 import { v, type P3 } from './cuisson';
 import { $, Interface, type Choix, type Objet } from './interface';
@@ -208,13 +209,15 @@ const enFace = (): (Allure | null)[] => [1, 2, 3].map(k => presents.find(j => j.
 const memoire = (): void => lieu.traces.montrer(souvenirs, presents);
 const autres = (): Assis[] => presents.filter(j => j.place !== maPlace);
 let aTable = false;
+/** Le lien d'aperçu n'est pas le vrai site : on n'y charge rien d'avance. */
+const preparer = (): void => { if (room?.enLigne && !ouvert) void prendreDAvance(presents.length); };
 
 async function arriver(): Promise<void> {
   son.tele();
   if (!room) return;
   lieu.tele.room(room.code, presents, maPlace);
   await regie.animer(0.5, k => { lieu.teleAllumee = Math.random() * 0.4 + 0.6 * k; });
-  lieu.teleAllumee = 1; lieu.presents = enFace(); memoire(); aTable = true;
+  lieu.teleAllumee = 1; lieu.presents = enFace(); memoire(); aTable = true; preparer();
   const l = autres(), { code } = room;
   chat.vider(); chat.montrer(true);
   chat.ajouter('', room.enLigne ? `Donne le code ${code} à tes amis, ou touche la télé pour copier le lien.` : 'Aperçu : les autres joueurs sont des exemples. Touche une chaise pour en faire venir un ou le renvoyer.');
@@ -239,6 +242,7 @@ function entendre(n: Nouvelle | { t: 'dehors' }): void {
       void panne('cave', montrer);
       dire(venu ? `${venu.nom} est là. Une chaise de moins.` : `${parti!.nom} n’est plus là.`, 5000);
       if (!ui.occupe) objetsCave();
+      if (venu) { cesserLAvance(); preparer(); }
       return;
     }
     case 'finale': finale = n; return;
@@ -431,7 +435,7 @@ async function jouer(i: number): Promise<void> {
 }
 
 async function asseoir(jeu: Jeu): Promise<void> {
-  ouvert = jeu; cadre.title = jeu.titre;
+  cesserLAvance(); ouvert = jeu; cadre.title = jeu.titre;
   table.hidden = false;
   await new Promise<void>(ok => { cadre.onload = () => ok(); cadre.src = jeu.page; });
   tourne = false; pause(true); cadre.focus();
@@ -455,7 +459,7 @@ async function approcher(i: number): Promise<void> {
 async function quitterTable(): Promise<void> {
   room?.envoyer(ouvert?.ensemble ? { t: 'cave' } : { t: 'occupe', oui: false });
   aMoi = false; appeler();
-  cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null; pret = false; derniers = [];
+  cadre.onload = null; cadre.src = 'about:blank'; table.hidden = true; ouvert = null; pret = false; derniers = []; preparer();
   pause(false); relancer();
   for (const p of lieu.portesJeu) p.rotation.y = 0;
   son.claquer();
