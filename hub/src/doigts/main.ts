@@ -99,7 +99,7 @@ function monTour(): Promise<Choix> {
         ...(base ? [{ nom: e.annonce ? 'Monter' : 'Annoncer', centre: c, taille: [0.42, 0.27, 0.08] as [number, number, number], style: 'dedans' as const, action: () => void ui.scene(async () => { ui.poser([]); dire(''); await cadrer('ardoise'); composer(); }) }] : []),
         ...(e.annonce ? [
           { nom: 'Menteur', centre: [gx, gy, hg / 2] as [number, number, number], taille: [rg * 2.4, rg * 2, hg] as [number, number, number], style: 'dessus' as const, action: () => finir({ faire: 'contester', exact: false }) },
-          { nom: 'Exact', centre: [sx, sy, 0.025] as [number, number, number], taille: [0.12, 0.12, 0.07] as [number, number, number], action: () => finir({ faire: 'contester', exact: true }), survol: (k: number) => { if (k) dire('Exact : si le compte tombe juste, tu regagnes un doigt.', 0); else dire(''); } },
+          { nom: 'Exact', centre: [sx, sy, 0.025] as [number, number, number], taille: [0.12, 0.12, 0.07] as [number, number, number], action: () => finir({ faire: 'contester', exact: true }), survol: (k: number) => { if (k) dire('Exact : si le compte tombe juste, tu regagnes un doigt. Sinon, tu en perds un.', 0); else dire(''); } },
         ] : []),
       ]);
     };

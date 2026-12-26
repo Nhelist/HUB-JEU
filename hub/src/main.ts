@@ -365,9 +365,7 @@ async function approcher(i: number): Promise<void> {
     vers: [[x + cote * 0.6, yf, z - 0.3], [x, yf, z - 0.1], [x, yf, z], [x, yf + 1, z - 0.25]], duree: 5.6,
   }, 44, k => { if (k > 0.8 && !ouverture) ouvrir(); });     // la porte s'ouvre pendant qu'on arrive
   await ouverture;
-  void regie.aller({ par: [[x, yf + 0.5, z]], vers: [[x + 0.05, yf + 2, z - 0.1]], duree: 2.2 }, 44);
-  await regie.attendre(1);
-  await regie.fondu(1, 1);
+  await Promise.all([regie.aller({ par: [[x, yf + 0.5, z]], vers: [[x + 0.05, yf + 2, z - 0.1]], duree: 2.1 }, 44), regie.attendre(1).then(() => regie.fondu(1, 1))]);
 }
 
 async function quitterTable(): Promise<void> {

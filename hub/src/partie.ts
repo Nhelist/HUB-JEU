@@ -31,7 +31,7 @@ export function record(cle: string, valeur: number): boolean {
   } catch { return false; }
 }
 
-interface Jouable { readonly scene: THREE.Scene; /** Force de la lampe, si elle peut faiblir. */ readonly courant?: { value: number } | number; plan: { vues: Record<string, [P3, P3]> }; charger(reduit: boolean, avance: (k: number) => void): Promise<void>; animer(t: number, dt: number): void }
+interface Jouable { readonly scene: THREE.Scene; readonly consultables?: { p: THREE.Vector3; note: string }[]; /** Force de la lampe, si elle peut faiblir. */ readonly courant?: { value: number } | number; plan: { vues: Record<string, [P3, P3]> }; charger(reduit: boolean, avance: (k: number) => void): Promise<void>; animer(t: number, dt: number): void }
 export interface Seance<T> { regie: Regie; ui: Interface; table: T }
 export interface Recit<T> {
   table: (regie: Regie) => T; vue: string; champ: number;
@@ -54,6 +54,7 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
   catch { erreur('Ton navigateur n’arrive pas à afficher la 3D. Essaie avec Chrome, Firefox ou Safari à jour.'); return; }
   regie.recule = true;
   const ui = new Interface(regie), table = r.table(regie);
+  ui.consulter = () => table.consultables ?? [];
   try {
     await Promise.all([table.charger(Math.min(screen.width, screen.height) < 600, k => { if (poste) poste.charger(k); else charge.lastElementChild!.textContent = `${Math.round(k * 100)} %`; }), document.fonts.load('40px "Special Elite"').catch(() => [])]);
   } catch (err) { console.error(err); erreur('La table n’a pas pu se charger. Vérifie ta connexion et recharge la page.'); return; }
@@ -64,6 +65,7 @@ export async function demarrer<T extends Jouable>(r: Recit<T>): Promise<void> {
     table.animer(temps, dt);
     regie.image(table.scene, temps, dt);
     if (!ui.occupe) ui.placer();
+    ui.expliquer();
   };
   // de temps en temps la lampe faiblit, et quelqu'un parle tout bas
   let malaise = 30 + Math.random() * 30;

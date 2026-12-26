@@ -7,15 +7,10 @@ import type { Morceau } from '../plateau';
 import { Bocal, EP, fabriquerCarte, HC, LC } from '../saignee/pieces';
 import { INSTRUMENTS, total, type Instrument } from '../saignee/regles';
 import type { PlanSaignee } from '../saignee/table';
+import { MOTS_INSTRUMENTS, phrase } from '../noms';
 import { son } from '../son';
 import { Salle, type Ligne } from './salle';
 
-const NOMS: Record<Instrument, [string, string]> = {
-  pince: ['Pince', 'ta dernière carte retourne dans le paquet.'], crochet: ['Crochet', 'la dernière carte de quelqu’un retourne dans le paquet.'],
-  garrot: ['Garrot', 'si tu perds, tu verses un verre de moins.'], entaille: ['Scalpel', 'quelqu’un verse un verre de plus s’il perd.'],
-  miroir: ['Miroir', 'montre la carte cachée de quelqu’un.'], aiguille: ['Seringue', 'tire pour toi la meilleure carte du paquet.'],
-  petitPoids: ['Poids de 17', 'la cible devient 17.'], grosPoids: ['Poids de 24', 'la cible devient 24.'],
-};
 const verres = (n: number) => `${n} verre${n > 1 ? 's' : ''}`, tactile = matchMedia('(pointer: coarse)').matches;
 const PAQUET: P3 = [0, 0.02, 0.02], BALANCE: P3 = [-0.52, -0.16, 0.10], CACHE = 0x100;
 interface Carte extends Morceau { valeur: number; dos: boolean }
@@ -64,7 +59,7 @@ export class TableSaignee extends Salle<Etat> {
   }
   private placeBocal(s: number): [number, number] { const [x, y] = s === this.moi ? [-0.44, -0.47] : this.pt(s, 0.25 * this.flanc(s), 0.50); return [x, y]; }
   private placeInstrument(s: number, i: number): THREE.Vector3 { return v(...(s === this.moi ? [[0.44, -0.30, 0.002], [0.62, -0.32, 0.002], [0.52, -0.50, 0.002]][i] as P3 : this.pt(s, (i - 1) * 0.13, 0.575, 0.002))); }
-  private instrument(s: number, x: Instrument): Morceau { const m = this.morceau(x, this.infirmerie.objets[x], 0.12); m.o.rotation.y = this.face(s); if (s !== this.moi) m.o.scale.setScalar(0.85); return m; }
+  private instrument(s: number, x: Instrument): Morceau { const m = this.noter(this.morceau(x, this.infirmerie.objets[x], 0.12), phrase(MOTS_INSTRUMENTS[x])); m.o.rotation.y = this.face(s); if (s !== this.moi) m.o.scale.setScalar(0.85); return m; }
 
   // ---------- cartes
   private carte(n: number): Carte { const o = this.creer(n === CACHE ? 0 : n), ombre = this.creerOmbre(LC * 1.1, HC * 1.1); this.scene.add(o, ombre); return { o, ombre, valeur: n, dos: true }; }
@@ -121,7 +116,7 @@ export class TableSaignee extends Salle<Etat> {
         if (ev.a === moi && !ev.cachee && total(this.vues[moi]) > e.cible && !this.decouvert) this.dire('C’est trop. Les autres ne le savent peut-être pas.', 3000);
         return;
       }
-      case 'trouve': await this.donner(ev.a, ev.instrument); son.metal(); this.dire(ev.a === moi ? `Sous la carte : ${NOMS[ev.instrument][0].toLowerCase()}.` : `${this.nom(ev.a)} trouve quelque chose sous la carte.`, 2400); await this.attendre(0.5); return;
+      case 'trouve': await this.donner(ev.a, ev.instrument); son.metal(); this.dire(ev.a === moi ? `Sous la carte : ${MOTS_INSTRUMENTS[ev.instrument].nom.toLowerCase()}.` : `${this.nom(ev.a)} trouve quelque chose sous la carte.`, 2400); await this.attendre(0.5); return;
       case 'reste': if (ev.de !== moi) { const p = this.pt(ev.de, 0, 0.56, 0.02); this.tendre(ev.de, p); await this.attendre(0.3); son.poser(); this.tendre(ev.de, null); this.dire(`${this.nom(ev.de)} reste.`, 1800); await this.attendre(0.7); } return;
       case 'tour': this.attention(ev.a); return;
       case 'instrument': return this.employer(ev, e);
@@ -135,12 +130,14 @@ export class TableSaignee extends Salle<Etat> {
     son.couler(); await this.regie.animer(1.3, k => b.niveler(de + (niveau - de) * k * k * (3 - 2 * k)));
   }
   private async employer(ev: Extract<Evenement, { quoi: 'instrument' }>, e: Etat): Promise<void> {
-    const { de } = ev, moi = de === this.moi, [m] = this.poses[de].splice(ev.rang, 1), [nom] = NOMS[ev.instrument], c = ev.cible ?? de, qui = c === this.moi ? 'toi' : this.nom(c);
+    const { de } = ev, moi = de === this.moi, [m] = this.poses[de].splice(ev.rang, 1), { nom } = MOTS_INSTRUMENTS[ev.instrument], c = ev.cible ?? de, qui = c === this.moi ? 'toi' : this.nom(c);
     if (!m) return;
-    if (!moi) { this.attention(de); this.dire(ev.cible === undefined ? `${this.nom(de)} prend : ${nom.toLowerCase()}.` : `${this.nom(de)} prend : ${nom.toLowerCase()}, contre ${qui}.`, 2600); this.tendre(de, [m.o.position.x, -m.o.position.z, 0.03]); await this.attendre(0.45); this.tendre(de, null); } else this.dire('');
+    if (!moi) { this.attention(de); this.dire(ev.cible === undefined ? `${this.nom(de)} prend : ${nom.toLowerCase()}.` : `${this.nom(de)} prend : ${nom.toLowerCase()}, contre ${qui}.`, 2600); } else this.dire('');
+    const bras = moi ? null : await this.saisir(de, m);
     const main = this.place(c, 1, 2), cartes: P3 = [main.x, -main.z, 0.09], corps: P3 = c === this.moi ? [0.05, -0.72, 0.18] : this.pt(c, 0.1, 0.72, 0.12);
     const vers = { pince: cartes, crochet: cartes, garrot: corps, entaille: corps, miroir: cartes, aiguille: [PAQUET[0], PAQUET[1], 0.07] as P3, petitPoids: BALANCE, grosPoids: BALANCE }[ev.instrument];
-    son.metal(); await this.voler(m, v(...vers), 0.5, 0.10);
+    son.metal(); const tenu = bras && this.atteint(de, vers) ? bras : null;
+    if (tenu) await this.mener(de, tenu, vers, 0.5); else { if (bras) { await this.mener(de, bras, this.pt(de, 0, 0.60, 0.16), 0.3); this.tendre(de, null); } await this.voler(m, v(...vers), 0.45, 0.10); }
     switch (ev.instrument) {
       case 'pince': case 'crochet': {
         const x = this.cartes[c].pop(); this.vues[c].pop();
@@ -155,7 +152,8 @@ export class TableSaignee extends Salle<Etat> {
       case 'aiguille': son.piqure(); this.dire(moi ? 'L’aiguille trouve ce qu’il te faut.' : `${this.nom(de)} pique dans le paquet.`, 2400); await this.attendre(0.6); break;
       case 'petitPoids': case 'grosPoids': son.levier(); this.regie.trembler(0.006); this.dire(`La balance bouge. Il faut viser ${e.cible}.`, 3000); await this.attendre(0.9); break;
     }
-    await this.ranger(m, de); await Promise.all(this.poses[de].map((x, i) => this.voler(x, this.placeInstrument(de, i), 0.2, 0)));
+    if (tenu) { await this.mener(de, tenu, this.pt(de, 0.12, 0.98, 0.05), 0.4); this.retirer(m); this.tendre(de, null); } else await this.ranger(m, de);
+    await Promise.all(this.poses[de].map((x, i) => this.voler(x, this.placeInstrument(de, i), 0.2, 0)));
   }
   private async juger(ev: Extract<Evenement, { quoi: 'verdict' }>, e: Etat): Promise<void> {
     const moi = this.moi, rouge = document.querySelector<HTMLElement>('#rouge')!, noms = (l: number[]) => l.map(s => (s === moi ? 'toi' : this.nom(s))).join(' et ');
@@ -180,15 +178,15 @@ export class TableSaignee extends Salle<Etat> {
     const { ui, moi } = this, finir = (a: unknown): void => { ui.poser([]); this.dire(''); this.touche = -1; envoyer(a); }, non = refusTirer(e), autres = e.sang.flatMap((x, s) => (x && s !== moi ? [s] : []));
     const principal = (): void => ui.poser([
       ...e.instruments[moi].map((x, i): Zone => {
-        const [nom, effet] = NOMS[x], p = this.placeInstrument(moi, i), texte = `${nom} : ${effet}`;
-        return { nom: texte, centre: [p.x, -p.z, 0.03], taille: [0.17, 0.17, 0.06], style: 'muet', survol: k => { const m = this.poses[moi][i]; if (m) this.lever(m, k > 0); if (!tactile) this.dire(k ? texte : '', 0); },
+        const texte = phrase(MOTS_INSTRUMENTS[x]), p = this.placeInstrument(moi, i);
+        return { nom: texte, centre: [p.x, -p.z, 0.03], taille: [0.17, 0.17, 0.06], style: 'muet', survol: k => { const m = this.poses[moi][i]; if (m) this.lever(m, k > 0); },
           action: () => {
             if (tactile && this.touche !== i) { this.touche = i; this.dire(`${texte} Touche encore pour t’en servir.`, 5000); return; }
             const refus = refusInstrument(e, x); if (refus) { son.refus(); this.dire(refus); return; }
             if (!VISE.includes(x)) { finir({ faire: 'employer', rang: i }); return; }
             const l = autres.filter(s => refusInstrument(e, x, s) === null);
             if (l.length === 1) { finir({ faire: 'employer', rang: i, cible: l[0] }); return; }
-            this.dire(`${nom} : contre qui ?`, 0); ui.poser(l.map(s => ({ nom: this.nom(s), ...this.zone(s), style: 'dedans', action: () => finir({ faire: 'employer', rang: i, cible: s }) })), { texte: 'Annuler', action: () => { this.dire(''); principal(); } });
+            this.dire(`${MOTS_INSTRUMENTS[x].nom} : contre qui ?`, 0); ui.poser(l.map(s => ({ nom: this.nom(s), ...this.zone(s), style: 'dedans', action: () => finir({ faire: 'employer', rang: i, cible: s }) })), { texte: 'Annuler', action: () => { this.dire(''); principal(); } });
           } };
       }),
       { nom: verres(e.sang[moi]), centre: [...this.placeBocal(moi), 0.1], taille: [0.13, 0.13, 0.2], style: 'dedans', action: () => this.dire('Ton sang. Quand le bocal est vide, c’est fini.', 3200) },

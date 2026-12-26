@@ -4,6 +4,7 @@ import { chargerDecor, parMatrice, v, vaciller, type P3 } from '../cuisson';
 import type { Interface } from '../interface';
 import { Etabli, HAUT, type Morceau, type PlanTable } from '../plateau';
 import type { Regie } from '../regie';
+import { attacher, Membre, partsBras, partsHaut, type Prise, type Squelette } from '../membres';
 import { son } from '../son';
 
 export interface PlanSalle extends PlanTable {
@@ -25,18 +26,29 @@ const ORIGINE = [-55, 0, 55];
 /** Position de la tête par rapport à la hanche, dans le repère de la chaise. */
 const HANCHE: P3 = [0, 0.05, 0.45], TETE: P3 = [0, -0.06, 1.34];
 
-interface Bras { g: THREE.Group; coude: THREE.Vector3; main: THREE.Vector3; repos: THREE.Vector3; but: THREE.Vector3 | null; q: THREE.Quaternion; allonge: number }
+/** Le bras d'un personnage dans le repère de sa chaise, d'après scene/attables.py : celui qu'il a à sa gauche (1) ou à sa droite (-1). */
+const squelette = (m: number[][], p: number, s: number): Squelette => {
+  const x = (p === 1 ? 0.05 : 0.13) * s, y = -0.46 + (p === 0 && s > 0 ? 0.07 : 0) + (p === 2 && s < 0 ? 0.10 : 0), o = parMatrice(m, 0, 0, 0), t = (a: number, b: number, c: number): THREE.Vector3 => parMatrice(m, a, b, c);
+  return { epaule: t(0.225 * s, 0.04, 1.05), coude: t(0.285 * s, -0.13, 0.87), poignet: t(x * 1.05, y + 0.03, 0.832), paume: t(x * 0.96, y - 0.085, 0.795), jointures: t(x * 0.97, y - 0.095, 0.815), doigts: t(0, -1, 0).sub(o), dedans: t(0, 0, -1).sub(o) };
+};
+
 class Invite {
   readonly tour = new THREE.Group();
   readonly corps = new THREE.Group();
-  readonly bras: Bras[] = [];
+  /** Sa main gauche, puis la droite, celle de la gâchette. */
+  readonly bras: Membre[] = [];
+  readonly hanche = new THREE.Vector3();
   readonly tete = new THREE.Vector3();
   /** Sa tête, et ce qui apparaît quand il n'en a plus. */
   crane!: THREE.Mesh; moignon!: THREE.Mesh;
   /** Secondes pendant lesquelles le cou saigne encore. */
   saigne = 0;
   axe = new THREE.Vector3(1, 0, 0);
-  penche = 0; choc = 0; mort = 0; vitesse = 9; but = false;
+  penche = 0; choc = 0; mort = 0;
+  /** De combien il peut tourner les épaules : plus quand il met en joue. */
+  ampleur = 0.22;
+  /** Il se tient droit, même si ses mains sont loin. */
+  droit = false;
   /** Vers qui le corps se tourne, un peu. */
   regarde: THREE.Vector3 | null = null;
   vire = 0;
@@ -90,22 +102,21 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
 
   // ---------- les personnages
   private asseoir(p: number): Invite {
-    const i = new Invite(), m = this.plan.sieges[p], hanche = parMatrice(m, ...HANCHE), [cx, cy, cz] = this.plan.coude;
+    const i = new Invite(), m = this.plan.sieges[p], hanche = parMatrice(m, ...HANCHE);
     i.corps.position.copy(hanche); i.tete.copy(parMatrice(m, ...TETE)).sub(hanche);
     i.axe = parMatrice(m, 1, 0, 0).sub(parMatrice(m, 0, 0, 0)).normalize();
     const buste = this.objets[`buste${p}`], moignon = this.objets[`moignon${p}`]; i.crane = this.separer(buste, m);
     for (const o of [buste, i.crane, moignon]) { o.position.sub(hanche); i.corps.add(o); }
     i.moignon = moignon; moignon.visible = false;
-    for (const c of COTES) {
-      const o = this.objets[`bras${p}${c}`], centre = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
-      const coude = [-1, 1].map(s => parMatrice(m, s * cx, cy, cz)).sort((a, b) => a.distanceTo(centre) - b.distanceTo(centre))[0];
-      // le bout de la main : le point le plus loin du coude
-      const pos = (o.geometry as THREE.BufferGeometry).attributes.position, x = new THREE.Vector3(), main = new THREE.Vector3(); let loin = 0;
-      for (let k = 0; k < pos.count; k++) { x.fromBufferAttribute(pos, k).add(o.position); const l = x.distanceToSquared(coude); if (l > loin) { loin = l; main.copy(x); } }
-      main.sub(coude).multiplyScalar(0.9);
-      const g = new THREE.Group(); g.position.copy(coude).sub(hanche); o.position.sub(coude); g.add(o); i.corps.add(g);
-      i.bras.push({ g, coude: g.position.clone(), main, repos: main.clone().add(coude), but: null, q: new THREE.Quaternion(), allonge: 0 });
+    i.hanche.copy(hanche);
+    for (const [c, k] of [['D', 1], ['G', -1]] as const) {
+      const o = this.objets[`bras${p}${c}`], q = squelette(m, p, k), dehors = parMatrice(m, 0.75 * k, 0.05, -0.55).sub(parMatrice(m, 0, 0, 0)), b = new Membre(q, 1.12, dehors);
+      attacher(o, b.os, partsBras(q, 0.03)); o.position.sub(hanche); i.corps.add(o); i.bras.push(b);
     }
+    // les deux moitiés du buste : chaque épaule suit son bras
+    const [g, d] = i.bras, [pg, pd] = i.bras.map(b => partsHaut(b.s, 0.078)), milieu = parMatrice(m, 0, 0, 0), cote = parMatrice(m, 1, 0, 0).sub(milieu);
+    attacher(buste, [g.haut, g.os[0], d.haut, d.os[0]], x => (x.clone().sub(milieu).dot(cote) > 0 ? [pg(x)[0] + pg(x)[1], 0, 0, 0] : [0, 0, pd(x)[0] + pd(x)[1], 0]));
+    i.crane.geometry.setAttribute('parts', new THREE.BufferAttribute(new Float32Array(i.crane.geometry.attributes.position.count * 4), 4));   // la tête ne suit aucun bras
     i.tour.add(i.corps); i.tour.visible = false; this.scene.add(i.tour);
     return i;
   }
@@ -134,7 +145,7 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
       if (s === moi) return;
       const p = (j.place - joueurs[moi].place + 4) % 4 - 1, i = this.persos[p];
       i.tour.visible = true; i.tour.rotation.y = -THREE.MathUtils.degToRad(this.angle(s) - ORIGINE[p]); i.tour.updateMatrixWorld(true);
-      i.mort = i.penche = i.choc = i.vire = 0; i.but = false; i.regarde = null; i.saigne = 0; i.crane.visible = true; i.moignon.visible = false; for (const b of i.bras) b.but = null;
+      i.mort = i.penche = i.choc = i.vire = 0; i.ampleur = 0.22; i.droit = false; i.regarde = null; i.saigne = 0; i.crane.visible = true; i.moignon.visible = false; for (const b of i.bras) { b.oublier(); b.ici.p.copy(b.s.paume).applyAxisAngle(HAUT, i.tour.rotation.y); b.ici.q.copy(i.tour.quaternion); b.ici.plie = 0; }
       this.invites.set(s, i); this.vif(s, 1);
       const c = this.carton(j.nom); this.cartons.set(s, c); this.scene.add(c);
       const o = v(...this.pt(s, 0.34 * this.flanc(s), 0.81)), vers = v(0, 0, 0).sub(o).normalize().lerp(this.regie.position.clone().setY(0).sub(o).normalize(), 0.55);
@@ -187,30 +198,43 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
   }
 
   // ---------- leurs gestes
+  /** Une main au-dessus d'un point, paume vers la table. */
+  private dessus(i: Invite, b: Membre, p: THREE.Vector3, plie = 0.35): Prise {
+    const e = b.s.epaule.clone().applyAxisAngle(HAUT, i.tour.rotation.y), f = p.clone().sub(e).setY(0).normalize(); f.y = -0.12;
+    return { p: p.clone(), q: b.orienter(f, new THREE.Vector3(0, -1, 0)), plie };
+  }
+  private proche(i: Invite, p: THREE.Vector3): Membre { const e = (b: Membre): number => b.s.paume.clone().applyAxisAngle(HAUT, i.tour.rotation.y).distanceTo(p); return e(i.bras[0]) < e(i.bras[1]) ? i.bras[0] : i.bras[1]; }
   /** Une main se tend vers un point, l'autre reste sur la table. */
-  tendre(s: number, p: P3 | null): void {
+  tendre(s: number, p: P3 | null, duree = 0.4): void {
     const i = this.invites.get(s);
     if (!i || i.mort) return;
-    i.vitesse = 9; for (const b of i.bras) b.but = null;
-    if (!p) return;
-    const but = v(...p); i.bras.reduce((a, b) => (this.monde(i, a).distanceTo(but) < this.monde(i, b).distanceTo(but) ? a : b)).but = but;
+    const but = p && v(...p), b = but && this.proche(i, but);
+    for (const x of i.bras) if (x !== b && x.occupee) x.vers(null, 0.45);
+    if (but && b) { const prise = this.dessus(i, b, but); b.vers(() => prise, duree, 0.06); }
   }
-  /** Deux mains à la fois : elles suivent ce qu'elles portent. */
-  tenir(s: number, points: [THREE.Vector3, THREE.Vector3] | null, vitesse = 26): void {
+  /** Il prend une pièce : elle reste dans sa main jusqu'à ce qu'on la lâche. */
+  protected async saisir(s: number, m: Morceau, duree = 0.42): Promise<Membre | null> {
     const i = this.invites.get(s);
-    if (!i || i.mort) return;
-    i.vitesse = points ? vitesse : 9;
-    if (!points) { for (const b of i.bras) b.but = null; return; }
-    const [a, b] = i.bras, direct = this.monde(i, a).distanceTo(points[0]) + this.monde(i, b).distanceTo(points[1]) < this.monde(i, a).distanceTo(points[1]) + this.monde(i, b).distanceTo(points[0]);
-    if (i.but) { a.but = points[this.ordre]; b.but = points[1 - this.ordre]; } else { this.ordre = direct ? 0 : 1; a.but = points[this.ordre]; b.but = points[1 - this.ordre]; }
-    i.but = true;
+    if (!i || i.mort) return null;
+    const p = m.o.position.clone().add(new THREE.Vector3(0, 0.045, 0)), b = this.proche(i, p), e = b.s.epaule.clone().applyAxisAngle(HAUT, i.tour.rotation.y).setY(0), loin = e.distanceTo(p.clone().setY(0)) > 0.90;
+    // trop loin pour lui : la main s'ouvre, et la chose glisse jusqu'à elle
+    if (loin) p.copy(v(...this.pt(s, 0, 0.60, 0.05)));
+    const prise = this.dessus(i, b, p); b.vers(() => prise, duree, 0.06); await Promise.all([this.attendre(duree + 0.05), loin ? this.voler(m, p.clone().setY(0.01), duree, 0) : null]);
+    this.suivre(m, b.ici); return b;
   }
-  private ordre: 0 | 1 = 0;
-  lacherPrise(s: number): void { const i = this.invites.get(s); if (i) { i.but = false; i.vitesse = 9; for (const b of i.bras) b.but = null; } }
+  protected async mener(s: number, b: Membre, p: P3, duree = 0.5): Promise<void> { const i = this.invites.get(s)!, prise = this.dessus(i, b, v(...p)); b.vers(() => prise, duree, 0.04); await this.attendre(duree); }
+  /** Deux mains qui suivent ce qu'elles portent : la gauche soutient, la droite tient la poignée. */
+  tenir(s: number, prises: [(b: Membre) => Prise, (b: Membre) => Prise], duree = 0.42): void {
+    const i = this.invites.get(s);
+    if (i && !i.mort) i.bras.forEach((b, k) => { b.vers(() => prises[k](b), duree + 0.05 * k, 0.05); });
+  }
+  /** Ce point est-il à portée de main de `s` ? */
+  protected atteint(s: number, p: P3): boolean { const [x, y] = this.pt(s, 0, 1.24); return Math.hypot(p[0] - x, p[1] - y) < 0.98; }
+  tourner(s: number, ampleur = 0.22, droit = false): void { const i = this.invites.get(s); if (i) { i.ampleur = ampleur; i.droit = droit; } }
+  lacherPrise(s: number): void { const i = this.invites.get(s); if (i) { i.ampleur = 0.22; i.droit = false; for (const b of i.bras) if (b.occupee) b.vers(null, 0.45, 0.04); } }
   regarder(s: number, vers: THREE.Vector3 | null): void { const i = this.invites.get(s); if (i) i.regarde = vers; }
   /** Tout le monde se tourne vers quelqu'un, ou vers le milieu. */
   attention(s: number | null): void { for (const [x, i] of this.invites) i.regarde = s === null || x === s ? null : this.tete(s).clone(); }
-  private monde(i: Invite, b: Bras): THREE.Vector3 { return b.repos.clone().applyAxisAngle(HAUT, i.tour.rotation.y); }
 
   /** Il prend un coup : du sang, et le corps part en arrière. */
   secouer(s: number, sang = 22): void {
@@ -259,10 +283,13 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
     this.animerPieces(dt); this.vivre(t, dt, l);
     const q = new THREE.Quaternion(), a = new THREE.Vector3(), b = new THREE.Vector3();
     for (const [s, i] of this.invites) {
-      const vite = 1 - Math.exp(-dt * i.vitesse), lent = 1 - Math.exp(-dt * 4); let besoin = 0;
-      for (const x of i.bras) if (x.but) { a.copy(x.but).sub(x.repos.clone().sub(x.main).applyAxisAngle(HAUT, i.tour.rotation.y)); besoin = Math.max(besoin, Math.min(0.30, (a.length() - x.main.length()) / 0.5)); }
-      i.penche += (Math.max(0, besoin) - i.penche) * (1 - Math.exp(-dt * 7)); i.choc *= Math.exp(-dt * 3.4);
-      const vire = i.regarde ? THREE.MathUtils.clamp(this.ecart(s, i.regarde) * 0.45, -0.22, 0.22) : 0; i.vire += (vire * (1 - i.mort) - i.vire) * lent;
+      const lent = 1 - Math.exp(-dt * 4), tour = i.tour.quaternion; let besoin = 0;
+      for (const b_ of i.bras) {
+        b_.avancer(dt, { p: b_.s.paume.clone().applyQuaternion(tour), q: tour, plie: 0 });
+        a.copy(b_.poignetDe(b_.ici)).sub(b.copy(b_.s.epaule).applyQuaternion(tour)); besoin = Math.max(besoin, Math.min(0.52, (a.length() - b_.portee) / 0.55));
+      }
+      i.penche += ((i.droit ? 0 : Math.max(0, besoin)) - i.penche) * (1 - Math.exp(-dt * 9)); i.choc *= Math.exp(-dt * 3.4);
+      const vire = i.regarde ? THREE.MathUtils.clamp(this.ecart(s, i.regarde) * (i.ampleur > 0.3 ? 0.8 : 0.45), -i.ampleur, i.ampleur) : 0; i.vire += (vire * (1 - i.mort) - i.vire) * lent;
       if (i.saigne > 0) {                                    // par à-coups, de moins en moins fort
         i.saigne -= dt; const bat = Math.max(0, Math.sin(t * 8.5)) * i.saigne / 5;
         if (Math.random() < bat * dt * 70) this.particule(i.corps.localToWorld(i.tete.clone().add(b.set(0, -0.15, 0))), new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.5 + 1.5 * bat, (Math.random() - 0.5) * 0.4), true);
@@ -272,13 +299,11 @@ export abstract class Salle<E = unknown> extends Etabli<PlanSalle> {
       i.corps.quaternion.setFromAxisAngle(i.axe, this.sens(i) * (i.penche + souffle - 0.30 * i.choc * Math.cos(6 * (1 - i.choc)) + 0.42 * i.mort));
       i.corps.quaternion.premultiply(q.setFromAxisAngle(HAUT, i.vire)); i.corps.quaternion.multiply(q.setFromAxisAngle(b.copy(i.axe).cross(HAUT), 0.16 * i.mort));
       i.corps.updateWorldMatrix(true, false);
-      for (const x of i.bras) {
-        a.copy(x.but ?? this.monde(i, x)); i.corps.worldToLocal(a).sub(x.coude);
-        const l0 = x.main.length(), l1 = a.length(); q.setFromUnitVectors(b.copy(x.main).normalize(), a.normalize());
-        x.q.slerp(q, x.but || i.mort ? vite : Math.min(1, vite * 1.2)); x.allonge += (THREE.MathUtils.clamp(l1 - l0, -0.14, 0.13) - x.allonge) * vite;
-        x.g.quaternion.copy(x.q); x.g.position.copy(x.coude).add(b.applyQuaternion(x.q).multiplyScalar(x.allonge));
-      }
+      // du monde vers le repère du corps, où les bras ont été modelés
+      i.corps.getWorldQuaternion(q).invert();
+      for (const x of i.bras) x.plier({ p: i.corps.worldToLocal(a.copy(x.ici.p)).add(i.hanche).clone(), q: q.clone().multiply(x.ici.q), plie: x.ici.plie });
     }
+    this.porterPieces();
   }
   /** Sens de rotation qui penche vers la table. */
   private sens(i: Invite): number { return new THREE.Vector3(0, 1, 0).applyAxisAngle(i.axe, 0.1).dot(new THREE.Vector3(-i.corps.position.x, 0, -i.corps.position.z)) > 0 ? 1 : -1; }

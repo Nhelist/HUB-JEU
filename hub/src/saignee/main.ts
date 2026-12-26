@@ -4,20 +4,11 @@ import { crier, preparerCri } from '../cri';
 import { demander, demarrer, record } from '../partie';
 import type { Regie } from '../regie';
 import { nomGarde } from '../reglages';
+import { MOTS_INSTRUMENTS, phrase } from '../noms';
 import { son } from '../son';
-import { autre, choisir, donner, employer, nouvellePartie, refusInstrument, refusTirer, rester, tirerCarte, total, type Camp, type Choix, type Etat, type Evenement, type Instrument } from './regles';
+import { autre, choisir, donner, employer, nouvellePartie, refusInstrument, refusTirer, rester, tirerCarte, total, type Camp, type Choix, type Etat, type Evenement } from './regles';
 import { Table } from './table';
 
-const NOMS: Record<Instrument, [string, string]> = {
-  pince: ['Pince', 'ta dernière carte retourne dans le paquet.'],
-  crochet: ['Crochet', 'sa dernière carte retourne dans le paquet.'],
-  garrot: ['Garrot', 'si tu perds, tu verses un verre de moins.'],
-  entaille: ['Scalpel', 's’il perd, il verse un verre de plus.'],
-  miroir: ['Miroir', 'montre sa carte cachée.'],
-  aiguille: ['Seringue', 'tire pour toi la meilleure carte du paquet.'],
-  petitPoids: ['Poids de 17', 'la cible devient 17.'],
-  grosPoids: ['Poids de 24', 'la cible devient 24.'],
-};
 const alea = Math.random;
 const rouge = $('#rouge');
 const moi = nomGarde();
@@ -56,7 +47,7 @@ async function jouerDonne(ev: Extract<Evenement, { quoi: 'donne' }>): Promise<vo
 }
 
 async function jouerInstrument(ev: Extract<Evenement, { quoi: 'instrument' }>): Promise<void> {
-  const lui = ev.de === 'croupier', [nom] = NOMS[ev.instrument], signe = lui ? 1 : -1;
+  const lui = ev.de === 'croupier', { nom } = MOTS_INSTRUMENTS[ev.instrument], signe = lui ? 1 : -1;
   if (lui) { dire(`Il prend : ${nom.toLowerCase()}.`, 2400); table.tendre([-0.40, 0.18, 0.10]); await attendre(0.5); table.tendre(null); } else dire('');
   const adverse: P3 = [0, lui ? -0.40 : 0.17, 0.09], sien: P3 = [0, lui ? 0.17 : -0.40, 0.09], bras: P3 = [0.05, signe * 0.55, 0.22], balance: P3 = [-0.62, -0.02, 0.10];
   const vers = { pince: sien, crochet: adverse, garrot: bras, entaille: adverse, miroir: adverse, aiguille: PAQUET, petitPoids: balance, grosPoids: balance }[ev.instrument];
@@ -103,7 +94,7 @@ async function derouler(evs: Evenement[]): Promise<Camp | null> {
       await poserCarte(ev.a, ev.carte);
       if (ev.a === 'joueur' && total(vues.joueur) > e.cible) dire('C’est trop. Lui ne le sait peut-être pas.', 3000);
       break;
-    case 'trouve': await table.donner(ev.a, ev.instrument); dire(ev.a === 'joueur' ? `Sous la carte : ${NOMS[ev.instrument][0].toLowerCase()}.` : 'Il trouve quelque chose sous la carte.', 2400); await attendre(0.5); break;
+    case 'trouve': await table.donner(ev.a, ev.instrument); dire(ev.a === 'joueur' ? `Sous la carte : ${MOTS_INSTRUMENTS[ev.instrument].nom.toLowerCase()}.` : 'Il trouve quelque chose sous la carte.', 2400); await attendre(0.5); break;
     case 'reste': if (ev.de === 'croupier') { son.poser(); dire('Il reste.', 1800); await attendre(0.8); } break;
     case 'instrument': await jouerInstrument(ev); break;
     case 'verdict': await jouerVerdict(ev, evs.some(x => x.quoi === 'fin')); break;
@@ -119,7 +110,7 @@ function monTour(): Promise<Choix> {
   return new Promise(ok => {
     const finir = (c: Choix) => { dernierTouche = ''; ui.poser([]); ok(c); };
     const instruments = e.instruments.joueur.map((x, i): Zone => {
-      const [nom, effet] = NOMS[x], [a, b] = table.plan.slots.joueur[i], texte = `${nom} : ${effet}`, non = refusInstrument(e, x);
+      const texte = phrase(MOTS_INSTRUMENTS[x]), [a, b] = table.plan.slots.joueur[i], non = refusInstrument(e, x);
       return {
         nom: texte, centre: [a, b, 0.03], taille: [0.17, 0.17, 0.06], style: 'muet',
         survol: k => { table.soulever(i, k); if (!tactile) dire(k ? texte : '', 0); },

@@ -96,7 +96,9 @@ export class Regie {
     this.camera.aspect = l / h;
   }
 
-  poser(p: P3, c: P3): void { this.position.copy(v(...p)); this.cible.copy(v(...c)); this.coupe = true; }
+  /** Numéro du trajet en cours : poser la caméra ailleurs l'annule. */
+  private trajet = 0;
+  poser(p: P3, c: P3): void { this.trajet++; this.pas = 0; this.position.copy(v(...p)); this.cible.copy(v(...c)); this.coupe = true; }
 
   /** Lance une animation : f reçoit l'avancement de 0 à 1. */
   animer(duree: number, f: (k: number) => void): Promise<void> {
@@ -110,9 +112,9 @@ export class Regie {
 
   /** Marche le long d'une courbe. Sans secousses, on coupe au noir et on arrive directement. */
   async aller({ par, vers, duree, marche = true }: Trajet, champ = 40, surTrajet?: (k: number) => void): Promise<void> {
-    const champ0 = this.champ;
+    const champ0 = this.champ, n = ++this.trajet;
     if (!reglages.secousses) {
-      await this.fondu(1, 0.3);
+      await this.fondu(1, 0.3); if (n !== this.trajet) return;
       this.position.copy(v(...par.at(-1)!)); this.cible.copy(v(...vers.at(-1)!)); this.champ = champ; this.coupe = true; surTrajet?.(1);
       await this.fondu(0, 0.4);
       return;
@@ -122,6 +124,7 @@ export class Regie {
     const longueur = a.getLength(), nbPas = Math.max(1, Math.round(longueur / 0.62));
     let dernier = 0;
     await this.animer(duree, k => {
+      if (n !== this.trajet) return;                        // on a été posé ailleurs entre-temps
       const s = marche ? allure(k) : doux(k);
       a.getPointAt(s, this.position); b.getPoint(s, this.cible); this.champ = champ0 + (champ - champ0) * s;
       if (marche) {

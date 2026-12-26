@@ -33,6 +33,7 @@ Quand la page n'est pas servie par le serveur du jeu (aperçu), la room tourne d
 | `src/chevrotine/zones.ts` | Les zones à la craie de Chevrotine, dessinées selon le nombre de joueurs |
 | `src/cri.ts`, `scene/cri.py` | Le sursaut quand on perd seul contre le croupier (réglage « Sursauts » pour le couper) |
 | `src/neon.ts` | Le néon de l'entrée : chaque lettre vacille à sa façon |
+| `src/noms.ts` | Le nom et l'effet de chaque objet : une seule liste pour les règles, les bulles et les boutons |
 | `src/poste.ts` | Les règles expliquées sur la vieille télé, avant chaque jeu |
 | `scene/tablee.py`, `scene/attables.py`, `scene/poste.py` | Les décors correspondants |
 
@@ -72,7 +73,7 @@ Le hub ne propose que des jeux à plusieurs. Ceux-ci se jouent seul : leur code 
 | Téléphone au mur | Le Standard : on branche les appels, sauf ceux que la feuille interdit | `standard.html`, `src/standard/`, `scene/standard.py` |
 | Fenêtre de la ruelle | Ne bouge plus : on avance vers la porte quand le judas est fermé, on se fige quand il s'ouvre | `ruelle.html`, `src/ruelle/` (décor du menu) |
 
-Pour chaque jeu, `regles.ts` contient les règles seules (testées par `npm test`), `table.ts` ce qui bouge, `main.ts` le déroulé. Ce qui est commun aux tables est dans `src/plateau.ts` et `src/partie.ts`.
+Pour chaque jeu, `regles.ts` contient les règles seules (testées par `npm test`), `table.ts` ce qui bouge, `main.ts` le déroulé. Ce qui est commun aux tables est dans `src/plateau.ts` et `src/partie.ts`. `src/membres.ts` plie les bras de tous les personnages (épaule, coude, poignet, doigts) : on dit où va la main, le reste suit. `src/interface.ts` affiche les boutons, et la bulle qui explique un objet quand on passe dessus, même hors de son tour.
 
 ## Lancer
 

@@ -20,7 +20,6 @@ const COTE: Record<Camp, [number, number]> = { joueur: [-0.34, -0.16], croupier:
 interface Os extends Morceau { valeur: number }
 
 export class Table extends Plateau<PlanDoigts> {
-  protected override manche = 0x33200f;
   ardoise!: Ardoise;
   private readonly gobelets = {} as Record<Camp, Morceau>;
   private readonly des: Record<Camp, Os[]> = { joueur: [], croupier: [] };

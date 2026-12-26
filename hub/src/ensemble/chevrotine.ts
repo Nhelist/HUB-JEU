@@ -4,7 +4,9 @@ import { v, type P3 } from '../cuisson';
 import type { Objet as Zone } from '../interface';
 import { CASES, peutVoler, refus, type Etat, type Evenement } from '../multi/chevrotine';
 import { HAUT, type Morceau } from '../plateau';
+import type { Membre, Prise } from '../membres';
 import { doux } from '../regie';
+import { MOTS_OBJETS, phrase } from '../noms';
 import { son } from '../son';
 import type { Cartouche, Objet } from '../chevrotine/regles';
 import type { PlanDuel } from '../chevrotine/table';
@@ -12,18 +14,15 @@ import { Zones } from '../chevrotine/zones';
 import { Salle, type Ligne } from './salle';
 
 const OBJETS: Objet[] = ['loupe', 'cigarettes', 'biere', 'scie', 'menottes', 'telephone', 'inverseur', 'adrenaline', 'pilules'];
-const NOMS: Record<Objet, [string, string]> = {
-  loupe: ['Loupe', 'montre la cartouche engagée.'], cigarettes: ['Cigarettes', 'te rendent une dent.'], biere: ['Bière', 'éjecte la cartouche engagée.'],
-  scie: ['Scie', 'le prochain tir arrache deux dents.'], menottes: ['Menottes', 'quelqu’un passe son prochain tour.'], telephone: ['Téléphone', 'une voix te dit une cartouche à venir.'],
-  inverseur: ['Inverseur', 'la cartouche engagée change de type.'], adrenaline: ['Adrénaline', 'vole un objet et sers-t’en aussitôt.'], pilules: ['Pilules périmées', 'deux dents gagnées, ou une perdue.'],
-};
 const accord = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`, type_ = (c?: Cartouche) => (c === 'vive' ? 'vive' : 'blanche');
 const tactile = matchMedia('(pointer: coarse)').matches;
 /** Rayon et pas des dents, rayon et pas des objets, hauteur d'une case : devant nous, puis devant les autres. */
 const MOI = { dents: [0.360, 0.09], objets: [0.505, 0.200], cote: 0.17 }, EUX = { dents: [0.405, 0.062], objets: [0.523, 0.122], cote: 0.125 };
 const REPOS: P3 = [0.03, -0.05, 0.03];
-/** Où les deux mains tiennent le fusil, dans son repère. */
-const PRISES: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(-0.20, -0.05, 0.02), new THREE.Vector3(0.10, -0.05, -0.02)];
+/** Où les mains tiennent le fusil, le long du canon : la gauche soutient, la droite serre la poignée. */
+const PORTE: [number, number] = [0.10, -0.17], RETOURNE: [number, number] = [0.22, -0.02];
+/** Le fusil glisse jusqu'à cette distance du milieu pour qu'on puisse le prendre. */
+const PORTEE = 0.40;
 
 export class TableChevrotine extends Salle<Etat> {
   protected readonly source = { nom: 'duel', groupes: ['fusil', 'canon', 'cartVive', 'cartBlanche', 'dent', ...OBJETS], gains: { dent: 2 }, pieces: [] };
@@ -72,7 +71,7 @@ export class TableChevrotine extends Salle<Etat> {
   }
   private max = 4;
   private dent(s: number, i: number): Morceau { const m = this.morceau('dent', [this.duel.dent[0], this.duel.dent[1]], 0.06); m.o.rotation.y = i * 1.9 + s; return m; }
-  private objet(s: number, o: Objet): Morceau { const m = this.morceau(o, this.duel.objets[o], 0.12); m.o.rotation.y = this.face(s); return m; }
+  private objet(s: number, o: Objet): Morceau { const m = this.noter(this.morceau(o, this.duel.objets[o], 0.12), phrase(MOTS_OBJETS[o])); m.o.rotation.y = this.face(s); return m; }
   private placeDent(s: number, i: number, max: number): THREE.Vector3 { const k = i - (max - 1) / 2; return v(...(s === this.moi ? [k * MOI.dents[1], -MOI.dents[0], 0] as P3 : this.pt(s, k * EUX.dents[1], EUX.dents[0]))); }
   private placeObjet(s: number, i: number): THREE.Vector3 { const k = i - (CASES - 1) / 2; return v(...(s === this.moi ? [k * MOI.objets[1], -MOI.objets[0], 0] as P3 : this.pt(s, k * EUX.objets[1], EUX.objets[0]))); }
   private placeMenottes(s: number): THREE.Vector3 { return v(...(s === this.moi ? [0, -0.70, 0.02] as P3 : this.pt(s, 0, 0.68, 0.05))); }
@@ -89,34 +88,62 @@ export class TableChevrotine extends Salle<Etat> {
   private pose(de: number | null, sur?: number): { p: THREE.Vector3; q: THREE.Quaternion } {
     if (de === null) return { p: v(...REPOS), q: new THREE.Quaternion() };
     const moi = de === this.moi;
-    if (sur === undefined) return moi ? this.viser(v(0.10, -0.86, 0.40), v(-0.5, 0.6, 0.62)) : this.viser(v(...this.pt(de, 0.02, 0.70, 0.30)), v(...this.pt(de, 0.8, 0.5, 0.66)));
+    if (sur === undefined) return moi ? this.viser(v(0.10, -0.86, 0.40), v(-0.5, 0.6, 0.62)) : this.viser(v(...this.pt(de, 0.02, 0.86, 0.22)), v(...this.pt(de, -0.8, 0.62, 0.52)));
     if (sur === de) return moi ? this.viser(v(0.04, -0.50, 0.50), this.regie.position.clone().add(new THREE.Vector3(0, -0.05, 0))) : this.contre(de);
-    const but = sur === this.moi ? this.regie.position.clone().add(new THREE.Vector3(0.10, -0.12, 0)) : this.tete(sur);
-    return moi ? this.viser(v(0.09, -0.98, 0.64), but) : this.viser(v(...this.pt(de, 0.02, 0.66, 0.42)), but);
+    const but = sur === this.moi ? this.regie.position.clone().add(new THREE.Vector3(0.06, -0.30, 0)) : this.tete(sur);
+    if (moi) return this.viser(v(0.09, -0.98, 0.64), but);
+    const pivot = v(...this.pt(de, 0.08, 1.06, 0.24)), vers = but.clone().sub(pivot).normalize();       // la crosse contre lui, le canon devant
+    return this.viser(pivot.addScaledVector(vers, 0.24), but);
   }
-  /** Le canon sous son propre menton, la crosse vers la table. */
+  /** Le canon devant son propre visage, la crosse au-dessus du tapis. */
   private contre(s: number): { p: THREE.Vector3; q: THREE.Quaternion } {
-    const t = this.tete(s), recul = v(...this.pt(s, 0.06, 0.55, 0)).setY(0).sub(t.clone().setY(0)).normalize().multiplyScalar(0.80).add(new THREE.Vector3(0, -0.58, 0));
-    return this.viser(t.clone().addScaledVector(recul.normalize(), 0.60), t);
+    const t = v(...this.pt(s, 0, 1.24, 0.52)), vers = t.clone().sub(v(...this.pt(s, 0.10, 0.4, 0)).setY(t.y)).normalize().multiplyScalar(0.93).add(new THREE.Vector3(0, 0.36, 0)).normalize();
+    return this.viser(t.clone().addScaledVector(vers, -(this.duel.canon[0] + 0.15)), t);
   }
-  private prises(): [THREE.Vector3, THREE.Vector3] { return PRISES.map(x => x.clone().applyQuaternion(this.arme.quaternion).add(this.arme.position)) as [THREE.Vector3, THREE.Vector3]; }
+  /** Le fusil posé à portée de main de `s`. */
+  private devant(s: number): { p: THREE.Vector3; q: THREE.Quaternion } { return { p: v(...this.pt(s, 0.02, PORTEE, REPOS[2])), q: new THREE.Quaternion().setFromAxisAngle(HAUT, -THREE.MathUtils.degToRad(this.angle(s))) }; }
+  private readonly prises: [number, number] = [...PORTE];
+  private saisie(k: 0 | 1): (b: Membre) => Prise {
+    return b => {
+      const a = this.arme, dir = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyQuaternion(a.quaternion), s = this.tireur ?? 0, leve = Math.min(1, this.leve * 1.4);
+      const devant = v(...this.pt(s, 0, 0, 0)).sub(v(...this.pt(s, 0, 1, 0))), axe = dir(1, 0, 0), vers = devant.addScaledVector(axe, -0.7 * devant.dot(axe));
+      // posé, il l'attrape par-dessus ; levé, la gauche passe dessous et la droite serre par le côté
+      const bas = b.orienter(vers, dir(0, -1, 0)), haut = k ? b.orienter(axe.clone().add(new THREE.Vector3(0, -0.35, 0)), dir(0, 0, -1)) : b.orienter(axe.clone().multiplyScalar(0.55).add(dir(0, 0, 0.8)), dir(0, 1, 0));
+      const p = new THREE.Vector3(this.prises[k], 0.035, 0).lerp(k ? new THREE.Vector3(this.prises[k], -0.02, 0.030) : new THREE.Vector3(this.prises[k], -0.040, 0), leve);
+      return { p: a.position.clone().add(p.applyQuaternion(a.quaternion)), q: bas.slerp(haut, leve), plie: 0.9 };
+    };
+  }
   async bouger(de: number | null, sur?: number, duree = 0.6): Promise<void> {
     const n = ++this.geste, ombre = this.arme.getObjectByName('ombre')!, avant = this.tireur;
+    if (de !== null && avant !== null && avant !== de) this.lacherPrise(avant);
     if (de !== null && de !== this.moi && avant !== de) {            // il pose d'abord les mains dessus, puis il le lève
-      this.tenir(de, this.prises(), 9); await this.attendre(0.42);
+      const { p, q } = this.appui, dp = p.clone(), dq = q.clone(), b = this.devant(de); this.tireur = de; this.prises.splice(0, 2, ...PORTE);
+      this.arme.getObjectByName('ombre')!.visible = true; this.tenir(de, [this.saisie(0), this.saisie(1)], 0.55);
+      await this.regie.animer(0.6, k => { if (n === this.geste) { p.lerpVectors(dp, b.p, doux(k)); q.slerpQuaternions(dq, b.q, doux(k)); } });
       if (n !== this.geste) return;
-      this.tireur = de;
     } else if (de === this.moi) this.tireur = de;
+    const autre = de !== null && de !== this.moi, pr = [...this.prises], pv = sur === de ? RETOURNE : PORTE;
+    if (autre) { this.tourner(de, sur !== undefined && sur !== de ? 0.6 : 0.22, sur === de); this.regarder(de, sur === undefined || sur === de ? null : this.tete(sur).clone()); }
+    if (de === null && avant !== null && avant !== this.moi && this.invites.has(avant)) {   // il le repose devant lui, puis le pousse vers le milieu
+      await this.amener(n, this.devant(avant), 0.5, 0); if (n !== this.geste) return;
+      son.poser(); this.lacherPrise(avant); this.tireur = null;
+      await this.amener(n, this.pose(null), 0.45, 0); return;
+    }
     const { p, q } = this.appui, dp = p.clone(), dq = q.clone(), b = this.pose(de, sur), leve = this.leve, bosse = Math.min(0.06, dp.distanceTo(b.p) * 0.12);
     let pose = false;
     await this.regie.animer(duree, k => {
       if (n !== this.geste) return;
       const s = doux(k);
       p.lerpVectors(dp, b.p, s); p.y += Math.sin(Math.PI * s) * bosse; q.slerpQuaternions(dq, b.q, s);
+      if (autre) this.prises.forEach((_, i) => { this.prises[i] = pr[i] + (pv[i] - pr[i]) * s; });
       this.leve = leve + ((de === null ? 0 : 1) - leve) * s; ombre.visible = de === null && s > 0.9;
       if (de === null && !pose && s > 0.97) { pose = true; son.poser(); }
     });
     if (n === this.geste && de === null) { if (avant !== null) this.lacherPrise(avant); this.tireur = null; }
+  }
+  private async amener(n: number, b: { p: THREE.Vector3; q: THREE.Quaternion }, duree: number, haut: number): Promise<void> {
+    const { p, q } = this.appui, dp = p.clone(), dq = q.clone(), leve = this.leve, ombre = this.arme.getObjectByName('ombre')!;
+    await this.regie.animer(duree, k => { if (n !== this.geste) return; const s = doux(k); p.lerpVectors(dp, b.p, s); q.slerpQuaternions(dq, b.q, s); this.leve = leve + (haut - leve) * s; ombre.visible = this.leve < 0.1; });
   }
   private feu(): void {
     son.tir(); this.eclat = 1; this.recul = 1;
@@ -128,7 +155,6 @@ export class TableChevrotine extends Salle<Etat> {
     const { p, q } = this.appui, a = this.arme, s = this.leve;
     this.recul *= Math.exp(-dt * 8); a.quaternion.copy(q); a.position.set(-0.13 * this.recul, 0, 0).applyQuaternion(q).add(p);
     a.position.y += Math.sin(t * 1.4) * 0.004 * s; a.rotateZ(0.20 * this.recul + Math.sin(t * 1.1) * 0.006 * s); a.rotateY(Math.sin(t * 0.8) * 0.006 * s);
-    if (this.tireur !== null && this.tireur !== this.moi) this.tenir(this.tireur, this.prises());
     this.flamme.visible = this.eclat > 0.05; this.flamme.scale.setScalar(0.35 + 1.3 * this.eclat); this.flamme.material.opacity = this.eclat;
   }
 
@@ -199,19 +225,22 @@ export class TableChevrotine extends Salle<Etat> {
     await this.bouger(null, undefined, 0.55); await this.ejecter(ev.type); this.objets['canon'].visible = true;
   }
   private async employer(ev: Extract<Evenement, { quoi: 'objet' }>): Promise<void> {
-    const moi = ev.de === this.moi, m = this.poses[ev.a][ev.place], [nom] = NOMS[ev.objet], { de } = ev; this.poses[ev.a][ev.place] = null;
+    const moi = ev.de === this.moi, m = this.poses[ev.a][ev.place], { nom } = MOTS_OBJETS[ev.objet], { de } = ev; this.poses[ev.a][ev.place] = null;
     if (!m) return;
     if (!moi) {
       this.attention(de); this.dire(ev.a === de ? `${this.nom(de)} prend : ${nom.toLowerCase()}.` : `${this.nom(de)} vole : ${nom.toLowerCase()}, à ${ev.a === this.moi ? 'toi' : this.nom(ev.a)}.`, 2400);
-      const p = m.o.position; this.tendre(de, [p.x, -p.z, 0.03]); await this.attendre(0.45);
     } else this.dire('');
+    const main = moi ? null : await this.saisir(de, m);
     if (ev.objet === 'menottes') {
-      const c = ev.cible!; this.tendre(de, null); await this.voler(m, this.placeMenottes(c), 0.55, 0.25, 3); son.verrou(); this.liberer(c); this.menottes.set(c, m);
+      const c = ev.cible!; if (main) await this.mener(de, main, this.pt(de, 0, 0.62, 0.20), 0.35);
+      this.tendre(de, null); await this.voler(m, this.placeMenottes(c), 0.5, 0.2, 3); son.verrou(); this.liberer(c); this.menottes.set(c, m);
       this.dire(c === this.moi ? 'Clac. Tu passeras ton prochain tour.' : `Clac. ${this.nom(c)} passera son prochain tour.`, 2400); await this.attendre(0.8); return;
     }
-    const outil = ev.objet === 'scie' || ev.objet === 'inverseur';
-    if (!outil) this.tendre(de, null);
-    await this.voler(m, outil ? this.arme.position.clone().add(new THREE.Vector3(0.30, 0.05, 0)) : moi ? v(0.12, -0.80, 0.42) : v(...this.pt(de, 0.05, 0.80, 0.34)), 0.45, 0.08);
+    const outil = ev.objet === 'scie' || ev.objet === 'inverseur', { geste } = this, etabli = (): THREE.Vector3 => new THREE.Vector3(0.30, 0.05, 0).applyQuaternion(this.arme.quaternion).add(this.arme.position);
+    if (main) {
+      if (outil) { await this.amener(geste, this.devant(de), 0.4, 0); const p = etabli(); await this.mener(de, main, [p.x, -p.z, p.y + 0.05], 0.4); }
+      else await this.mener(de, main, this.pt(de, 0.06, 0.92, ev.objet === 'loupe' ? 0.30 : 0.36), 0.5);
+    } else await this.voler(m, outil ? etabli() : v(0.12, -0.80, 0.42), 0.45, 0.08);
     const voix = moi ? '' : this.nom(de);
     switch (ev.objet) {
       case 'loupe':
@@ -220,8 +249,10 @@ export class TableChevrotine extends Salle<Etat> {
         break;
       case 'biere': son.boire(); await this.attendre(0.9); await this.ejecter(ev.vu!); this.dire(`Une ${type_(ev.vu)} roule sur le tapis.`, 2200); await this.attendre(0.6); break;
       case 'scie': {
-        const base = m.o.position.z; son.scier(); await this.regie.animer(1, k => { m.o.position.z = base + Math.sin(k * 40) * 0.05 * Math.sin(Math.PI * k); });
-        const bout = this.objets['canon'].clone(); bout.position.add(this.arme.position); this.scene.add(bout); this.objets['canon'].visible = false; const { x, y } = bout.position; son.poser();
+        const travers = new THREE.Vector3(0, 0, 1).applyQuaternion(this.arme.quaternion), base = main ? main.ici.p.clone() : m.o.position.clone(), prise = main && { ...main.ici, p: base.clone(), q: main.ici.q.clone() };
+        if (main && prise) main.vers(() => prise, 0.05, 0);
+        son.scier(); await this.regie.animer(1, k => { (prise ? prise.p : m.o.position).copy(base).addScaledVector(travers, Math.sin(k * 40) * 0.05 * Math.sin(Math.PI * k)); });
+        const bout = this.objets['canon'].clone(); bout.position.applyQuaternion(this.arme.quaternion).add(this.arme.position); bout.quaternion.copy(this.arme.quaternion); this.scene.add(bout); this.objets['canon'].visible = false; const { x, y } = bout.position; son.poser();
         await this.regie.animer(0.35, k => { bout.position.y = y - 0.02 * k * k; bout.position.x = x + 0.08 * k; }); void this.attendre(1.2).then(() => bout.removeFromParent());
         this.dire('Le prochain coup arrache deux dents.', 2200); break;
       }
@@ -238,7 +269,8 @@ export class TableChevrotine extends Salle<Etat> {
         else this.dire(!ev.soin ? 'Rien ne se passe.' : moi ? 'Ça repousse. Ça démange.' : `Les dents de ${voix} repoussent.`, 2400);
         await this.changerDents(de, ev.vies!); await this.attendre(0.4); if (!ev.vies && !moi) await this.affaisser(de); break;
     }
-    this.tendre(de, null); await this.ranger(m, de);
+    if (main) { await this.mener(de, main, this.pt(de, 0.12, 0.98, 0.05), 0.4); this.retirer(m); this.tendre(de, null); } else await this.ranger(m, de);
+    if (outil && !moi && geste === this.geste) await this.amener(geste, this.pose(null), 0.4, 0);
   }
 
   // ---------- à nous
@@ -248,8 +280,8 @@ export class TableChevrotine extends Salle<Etat> {
     const vises = e.vies.flatMap((x, s) => (x && s !== moi ? [s] : [])), annuler = { texte: 'Annuler', action: (): void => { this.dire(''); principal(); } };
     const objets = (s: number, ok: (i: number) => boolean, f: (i: number) => void): Zone[] => e.objets[s].flatMap((o, i): Zone[] => {
       if (!o || !ok(i)) return [];
-      const [nom, effet] = NOMS[o], p = this.placeObjet(s, i), non = s === moi ? refus(e, o) : null, texte = `${nom} : ${effet}`;
-      return [{ nom: texte, centre: [p.x, -p.z, 0.03], taille: s === moi ? [0.19, 0.18, 0.06] : [0.115, 0.125, 0.06], style: 'muet', survol: k => { const m = this.poses[s][i]; if (m) this.lever(m, k > 0); if (!tactile) this.dire(k ? texte : '', 0); },
+      const texte = phrase(MOTS_OBJETS[o]), p = this.placeObjet(s, i), non = s === moi ? refus(e, o) : null;
+      return [{ nom: texte, centre: [p.x, -p.z, 0.03], taille: s === moi ? [0.19, 0.18, 0.06] : [0.115, 0.125, 0.06], style: 'muet', survol: k => { const m = this.poses[s][i]; if (m) this.lever(m, k > 0); },
         action: () => {
           if (tactile && this.touche !== `${s}${i}`) { this.touche = `${s}${i}`; this.dire(`${texte} Touche encore pour ${s === moi ? 't’en servir' : 'le voler'}.`, 5000); return; }
           this.touche = ''; if (non) { son.refus(); this.dire(non); } else f(i);

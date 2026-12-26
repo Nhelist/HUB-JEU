@@ -138,7 +138,7 @@ export class TableDoigts extends Salle<Etat> {
       if (base) l.push({ nom: a ? 'Monter' : 'Annoncer', centre: c, taille: [0.42, 0.27, 0.08], style: 'dedans', action: () => void ui.scene(async () => { ui.poser([]); this.dire(''); await cadrer(true); composer(); }) });
       if (a) l.push(
         { nom: 'Menteur', ...this.zone(a.de), style: 'dedans', action: () => finir({ faire: 'contester', exact: false }), survol: k => this.dire(k ? `Menteur : tu crois qu’il y a moins de ${a.nombre} dé${a.nombre > 1 ? 's' : ''} de ${a.face}.` : '', 0) },
-        { nom: 'Exact', centre: [sx, sy, 0.025], taille: [0.12, 0.12, 0.07], action: () => finir({ faire: 'contester', exact: true }), survol: k => this.dire(k ? 'Exact : si le compte tombe juste, tu regagnes un doigt.' : '', 0) });
+        { nom: 'Exact', centre: [sx, sy, 0.025], taille: [0.12, 0.12, 0.07], action: () => finir({ faire: 'contester', exact: true }), survol: k => this.dire(k ? 'Exact : si le compte tombe juste, tu regagnes un doigt. Sinon, tu en perds un.' : '', 0) });
       ui.poser(l);
     };
     const composer = (): void => {

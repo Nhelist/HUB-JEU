@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { image, v, vaciller, type P3 } from '../cuisson';
 import { MOBILES, Plateau, type Morceau, type PlanCommun } from '../plateau';
+import { MOTS_INSTRUMENTS, phrase } from '../noms';
 import { son } from '../son';
 import { Bocal, EP, fabriquerCarte, HC, LC } from './pieces';
 import { INSTRUMENTS, type Camp, type Instrument } from './regles';
@@ -20,7 +21,6 @@ const RANGEE: Record<Camp, number> = { joueur: -0.40, croupier: 0.17 };
 interface Carte extends Morceau { retournee: boolean }
 
 export class Table extends Plateau<PlanSaignee> {
-  protected override manche = 0x5a5844;
   private planche!: THREE.Texture;
   private readonly cartes: Record<Camp, Carte[]> = { joueur: [], croupier: [] };
   private readonly poses: Record<Camp, Morceau[]> = { joueur: [], croupier: [] };
@@ -108,23 +108,21 @@ export class Table extends Plateau<PlanSaignee> {
   // ---------- instruments
   private placeInstrument(c: Camp, i: number): THREE.Vector3 { return v(...this.plan.slots[c][i], 0.002); }
   async donner(c: Camp, x: Instrument): Promise<void> {
-    const m = this.morceau(x, this.plan.objets[x], 0.12), l = this.poses[c];
+    const m = this.noter(this.morceau(x, this.plan.objets[x], 0.12), phrase(MOTS_INSTRUMENTS[x])), l = this.poses[c];
     m.o.rotation.y = c === 'joueur' ? 0 : Math.PI; m.o.position.copy(v(0, 0.45, 0.45)); l.push(m);
     await this.voler(m, this.placeInstrument(c, l.length - 1), 0.36, 0.12); son.metal();
   }
   soulever(i: number, k: number): void { const m = this.poses.joueur[i]; if (m) this.lever(m, k > 0); }
   async employer(de: Camp, rang: number, vers: P3, pendant: () => Promise<void>): Promise<void> {
-    const [m] = this.poses[de].splice(rang, 1);
+    const [m] = this.poses[de].splice(rang, 1), lui = de === 'croupier';
     son.metal();
-    await this.voler(m, v(...vers), 0.5, 0.10);
-    await pendant();
-    await this.empocher(m, de === 'croupier');
+    if (lui) {                                               // il l'a en main du début à la fin
+      const i = await this.saisir(m, 0.35), s = i ? -1 : 1; await this.mener(i, v(...vers), 0.45); await pendant();
+      await this.mener(i, v(0.30 * s, 0.80, 0.04), 0.4); this.retirer(m); this.tendre(null);
+    } else { await this.voler(m, v(...vers), 0.5, 0.10); await pendant(); await this.empocher(m, false); }
     await Promise.all(this.poses[de].map((x, i) => this.voler(x, this.placeInstrument(de, i), 0.2, 0)));
   }
   vider(): void { for (const c of CAMPS) { this.poses[c].splice(0).forEach(m => this.retirer(m)); this.cartes[c].splice(0).forEach(m => this.retirerCarte(m)); } this.refaire(); }
-
-  /** Le croupier tend la main vers un point de la table, ou la ramène. */
-  tendre(vers: P3 | null): void { this.mains[0].but = vers && v(...vers); }
 
   // ---------- à chaque image
   animer(t: number, dt: number): void {

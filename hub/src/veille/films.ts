@@ -81,9 +81,9 @@ export class Films {
       'cave.noir': o => { courant.cave = o ? 0 : 1; }, 'cave.porte': o => { lieu.portesJeu[1].rotation.y = o ? 1.45 : 0; }, 'cave.trappe': o => { lieu.portesJeu[2].rotation.y = o ? 1.45 : 0; },
       'duel.fusil': voir(duel.arme), 'duel.tete': decapiter(duel), 'duel.fusilTourne': tourner(duel.arme, o => { o.rotation.y = 1.25; o.position.x += 0.25; }),
       'duel.homme': this.homme(duel.scene, [-1.25, 0.75, -0.8], 0.6, duel.plan.lampe), 'duel.noir': noir(duel, 'duel'), 'duel.oeil': eveiller(duel, 'duel'),
-      'bloc.tete': decapiter(bloc), 'bloc.mains': voir(...bloc.mains.map(m => m.g)), 'bloc.tetePosee': tourner(bloc.tete, o => { o.position.set(-0.46, 0.05, 0.10); }),
+      'bloc.tete': decapiter(bloc), 'bloc.mains': voir(bloc.objets['mainD'], bloc.objets['mainG']), 'bloc.tetePosee': tourner(bloc.tete, o => { o.position.set(-0.46, 0.05, 0.10); }),
       'bloc.homme': this.homme(bloc.scene, [0.42, -0.98, -0.8], 2.6, bloc.plan.lampe), 'bloc.noir': noir(bloc, 'bloc'), 'bloc.oeil': eveiller(bloc, 'bloc'),
-      'four.mains': voir(...four.mains.map(m => m.g)), 'four.tetePosee': tourner(four.tete, o => { o.position.set(0.30, 0.06, 0.06); o.rotation.y = -0.3; }),
+      'four.mains': voir(four.objets['mainD'], four.objets['mainG']), 'four.tetePosee': tourner(four.tete, o => { o.position.set(0.30, 0.06, 0.06); o.rotation.y = -0.3; }),
       'four.homme': this.homme(four.scene, [-0.98, 1.0, -0.8], 0.6, four.plan.lampe), 'four.noir': noir(four, 'four'), 'four.tete': decapiter(four), 'four.oeil': eveiller(four, 'four'),
     };
   }

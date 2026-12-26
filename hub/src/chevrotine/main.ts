@@ -4,21 +4,11 @@ import { crier, preparerCri } from '../cri';
 import { demander, demarrer, record } from '../partie';
 import type { Regie } from '../regie';
 import { nomGarde, reglages } from '../reglages';
+import { MOTS_OBJETS, phrase } from '../noms';
 import { son } from '../son';
-import { autre, choisir, nouvelleManche, peutVoler, recharger, refus, tirer, utiliser, type Camp, type Cartouche, type Choix, type Etat, type Evenement, type Objet } from './regles';
+import { autre, choisir, nouvelleManche, peutVoler, recharger, refus, tirer, utiliser, type Camp, type Cartouche, type Choix, type Etat, type Evenement } from './regles';
 import { Table } from './table';
 
-const NOMS: Record<Objet, [string, string]> = {
-  loupe: ['Loupe', 'montre la cartouche engagée.'],
-  cigarettes: ['Cigarettes', 'te rendent une dent.'],
-  biere: ['Bière', 'éjecte la cartouche engagée.'],
-  scie: ['Scie', 'le prochain tir arrache deux dents.'],
-  menottes: ['Menottes', 'il passe son prochain tour.'],
-  telephone: ['Téléphone', 'une voix te dit une cartouche à venir.'],
-  inverseur: ['Inverseur', 'la cartouche engagée change de type.'],
-  adrenaline: ['Adrénaline', 'vole-lui un objet et sers-t’en aussitôt.'],
-  pilules: ['Pilules périmées', 'deux dents gagnées, ou une perdue.'],
-};
 const GAIN = 100;
 const alea = Math.random;
 const rouge = $('#rouge');
@@ -92,7 +82,7 @@ async function jouerTir(ev: Extract<Evenement, { quoi: 'tir' }>, suite: Evenemen
 }
 
 async function jouerObjet(ev: Extract<Evenement, { quoi: 'objet' }>): Promise<void> {
-  const lui = ev.de === 'croupier', proprietaire = ev.vole ? autre(ev.de) : ev.de, [nom] = NOMS[ev.objet], type = (c?: Cartouche) => (c === 'vive' ? 'vive' : 'blanche');
+  const lui = ev.de === 'croupier', proprietaire = ev.vole ? autre(ev.de) : ev.de, { nom } = MOTS_OBJETS[ev.objet], type = (c?: Cartouche) => (c === 'vive' ? 'vive' : 'blanche');
   if (lui) { table.cible = table.positionArme; dire(ev.vole ? `Il te prend : ${nom.toLowerCase()}.` : `Il prend : ${nom.toLowerCase()}.`, 2400); }
   else dire('');
   await table.utiliser(proprietaire, ev.de, ev.objet, ev.place, async () => {
@@ -147,8 +137,8 @@ function monTour(): Promise<Choix> {
     };
     const zonesObjets = (c: Camp, utilisable: (i: number) => boolean, f: (i: number) => void): Zone[] => e.objets[c].flatMap((o, i): Zone[] => {
       if (!o || (c === 'croupier' && !utilisable(i))) return [];
-      const [nom, effet] = NOMS[o], [x, y] = table.plan.slots[c][i], non = c === 'joueur' ? refus(e, o) : null, texte = `${nom} : ${effet}`;
-      return [{ nom: texte, centre: [x, y, 0.03], taille: CASE, style: 'muet', survol: k => { table.souleverObjet(c, i, k); if (k && !tactile) dire(texte, 0); else if (!tactile) dire(''); },
+      const texte = phrase(MOTS_OBJETS[o]), [x, y] = table.plan.slots[c][i], non = c === 'joueur' ? refus(e, o) : null;
+      return [{ nom: texte, centre: [x, y, 0.03], taille: CASE, style: 'muet', survol: k => { table.souleverObjet(c, i, k); },
         action: non ? () => { son.refus(); dire(non); } : confirmer(`${c}${i}`, texte, () => f(i)) }];
     });
     const principal = (): void => {

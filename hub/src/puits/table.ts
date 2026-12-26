@@ -18,7 +18,6 @@ const GROUPES = [...FIXES, ...MOBILES, 'manivelle', 'dent', 'crochet', ...HORREU
 const TAS: Record<Camp, [number, number]> = { joueur: [-0.27, -0.44], croupier: [-0.10, 0.44] };
 
 export class Table extends Plateau<PlanPuits> {
-  protected override manche = 0x1c2a27;
   private readonly manivelle = new THREE.Group();
   private chaine!: Chaine;
   private readonly tas: Record<Camp, Morceau[]> = { joueur: [], croupier: [] };

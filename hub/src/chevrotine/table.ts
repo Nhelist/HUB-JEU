@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { v, vaciller, type P3 } from '../cuisson';
 import { HAUT, MOBILES, Plateau, type Morceau, type PlanCommun } from '../plateau';
+import type { Prise } from '../membres';
 import { doux } from '../regie';
+import { MOTS_OBJETS, phrase } from '../noms';
 import { son } from '../son';
 import { PLACES, type Camp, type Cartouche, type Objet } from './regles';
 import { Zones } from './zones';
@@ -18,10 +20,8 @@ const GROUPES = [...FIXES, 'pales', ...MOBILES, 'fusil', 'canon', 'cartVive', 'c
 
 export type Pose = 'repos' | 'viseLui' | 'viseMoi' | 'luiVersMoi' | 'luiVersLui' | 'tenu' | 'tenuLui';
 
-/** Où ses deux mains (la droite, puis la gauche) tiennent le fusil, dans le repère du fusil. */
-const PRISES: Partial<Record<Pose, [P3, P3]>> = {
-  tenuLui: [[0.22, -0.06, 0.03], [-0.17, -0.06, 0.03]], luiVersMoi: [[-0.16, -0.12, 0.05], [-0.34, -0.12, -0.05]], luiVersLui: [[-0.12, -0.06, 0.05], [0.16, -0.06, -0.05]],
-};
+/** Où ses mains tiennent le fusil, le long du canon : celle qui le soutient, puis celle de la gâchette. */
+const PRISES: Partial<Record<Pose, [number, number]>> = { tenuLui: [0.14, -0.17], luiVersMoi: [-0.10, -0.32], luiVersLui: [0.20, -0.08] };
 
 export class Table extends Plateau<PlanDuel> {
   readonly arme = new THREE.Group();
@@ -116,30 +116,35 @@ export class Table extends Plateau<PlanDuel> {
   // ---------- objets
   private placeObjet(c: Camp, i: number): THREE.Vector3 { const [x, y] = this.plan.slots[c][i]; return v(x, y, 0); }
   async donner(c: Camp, objet: Objet, i: number): Promise<void> {
-    const m = this.morceau(objet, this.plan.objets[objet], 0.12), fin = this.placeObjet(c, i);
+    const m = this.noter(this.morceau(objet, this.plan.objets[objet], 0.12), phrase(MOTS_OBJETS[objet])), fin = this.placeObjet(c, i);
     m.o.rotation.y = c === 'joueur' ? 0 : Math.PI; m.o.position.copy(v(0, 0.45, 0.45)); this.poses[c][i] = m;
     await this.voler(m, fin, 0.34, 0.12); son.poser();
   }
   souleverObjet(c: Camp, i: number, k: number): void { const m = this.poses[c][i]; if (m) this.lever(m, k > 0); }
   /** L'objet quitte sa case et va vers celui qui s'en sert, puis `pendant` joue son effet. */
   async utiliser(proprietaire: Camp, de: Camp, objet: Objet, i: number, pendant: () => Promise<void>): Promise<void> {
-    const m = this.poses[proprietaire][i];
+    const m = this.poses[proprietaire][i], lui = de === 'croupier', sec = objet === 'scie', outil = sec || objet === 'inverseur';
     this.poses[proprietaire][i] = null;
     if (!m) { await pendant(); return; }
+    const main = lui ? await this.saisir(m) : 0, s = main ? -1 : 1;
     if (objet === 'menottes') {
-      const cible: Camp = de === 'joueur' ? 'croupier' : 'joueur';
-      await this.voler(m, cible === 'croupier' ? v(0.40, 0.40, 0.07) : v(0.0, -0.72, 0.03), 0.5, 0.25, 3); son.verrou();
+      const cible: Camp = lui ? 'joueur' : 'croupier';
+      if (lui) { await this.mener(main, v(0.16 * s, 0.05, 0.26), 0.45); this.tendre(null); }
+      await this.voler(m, lui ? v(0.0, -0.72, 0.03) : v(0.40, 0.40, 0.07), 0.45, 0.2, 3); son.verrou();
       this.liberer(cible); this.menottes[cible] = m; await pendant();
       return;
     }
-    const main = de === 'joueur' ? v(0.12, -0.80, 0.42) : v(0.10, 0.50, 0.42);
-    m.o.rotation.x = 0;
-    await this.voler(m, objet === 'scie' || objet === 'inverseur' ? this.arme.position.clone().add(new THREE.Vector3(0.30, 0.05, 0)) : main, 0.45, 0.08);
+    const etabli = this.arme.position.clone().add(new THREE.Vector3(0.30, 0.05, 0));
+    if (lui) await this.mener(main, outil ? etabli.clone().add(new THREE.Vector3(0, 0.06, 0)) : v(0.20 * s, 0.62, objet === 'loupe' ? 0.40 : 0.34), 0.5);
+    else await this.voler(m, outil ? etabli : v(0.12, -0.80, 0.42), 0.45, 0.08);
     let actif = true;
-    const base = m.o.position.clone();
-    if (objet === 'scie') void this.regie.animer(1.0, k => { if (actif) m.o.position.z = base.z + Math.sin(k * 40) * 0.05 * Math.sin(Math.PI * k); });
+    if (sec) {
+      const base = etabli.z, va = (k: number): number => Math.sin(k * 40) * 0.05 * Math.sin(Math.PI * k), { bras } = this.mains[main], ici = bras.ici.p.clone();
+      if (lui) { let k = 0; const prise = this.dessus(main, ici); bras.vers(() => ({ ...prise, p: ici.clone().add(new THREE.Vector3(0, 0, va(k))) }), 0.05, 0); void this.regie.animer(1, x => { k = x; }); }
+      else void this.regie.animer(1, k => { if (actif) m.o.position.z = base + va(k); });
+    }
     await pendant(); actif = false;
-    await this.empocher(m, de === 'croupier');
+    if (lui) { await this.mener(main, v(0.30 * s, 0.80, 0.04), 0.4); this.retirer(m); this.tendre(null); } else await this.empocher(m, false);
   }
   liberer(c: Camp): void { const m = this.menottes[c]; if (m) { delete this.menottes[c]; void this.regie.animer(0.2, k => { m.o.scale.setScalar(1 - k); }).then(() => this.retirer(m)); } }
   vider(): void {
@@ -167,12 +172,24 @@ export class Table extends Plateau<PlanDuel> {
       case 'tenu': return this.viser(v(0.10, -0.86, 0.40), v(-0.5, 0.6, 0.62));
       case 'viseLui': return this.viser(v(0.09, -0.98, 0.64), oeil);
       case 'viseMoi': return this.viser(v(0.04, -0.50, 0.50), moi.clone().add(new THREE.Vector3(0, -0.05, 0)));
-      case 'tenuLui': return this.viser(v(-0.05, 0.42, 0.34), v(0.8, 0.1, 0.7));
-      case 'luiVersMoi': return this.viser(v(-0.06, -0.06, 0.56), moi.clone().add(new THREE.Vector3(0.10, -0.10, 0)));
-      case 'luiVersLui': return this.viser(v(0.05, 0.28, 0.16), oeil);
+      case 'tenuLui': return this.viser(v(-0.02, 0.44, 0.34), v(0.8, 0.10, 0.62));
+      case 'luiVersMoi': return this.viser(v(-0.14, 0.11, 0.40), moi.clone().add(new THREE.Vector3(0.12, -0.34, 0)));
+      case 'luiVersLui': {                                // la bouche du canon s'arrête juste devant l'écran, la crosse au-dessus du tapis
+        const vers = v(-0.10, 1, 0.36).normalize(); return this.viser(oeil.clone().addScaledVector(vers, -(this.plan.canon[0] + 0.17)), oeil);
+      }
     }
   }
-  private readonly prises = PRISES['tenuLui']!.map(x => new THREE.Vector3(...x));
+  private readonly prises: [number, number] = [...PRISES['tenuLui']!];
+  /** La main `i` sur le fusil, qui suit le fusil où qu'il aille. */
+  private surArme(i: number): Prise {
+    const a = this.arme, dir = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyQuaternion(a.quaternion), s = i ? -1 : 1;
+    const axe = dir(1, 0, 0), vers = new THREE.Vector3(-0.55 * s, -0.12, 0.83); vers.addScaledVector(axe, -0.65 * vers.dot(axe));     // les doigts passent en travers du canon
+    // pour viser, il recule les mains et les met en travers : on voit le canon dépasser
+    const bras = this.mains[i].bras, bas = dir(0, -1, 0).lerp(new THREE.Vector3(0, -1, 0), 0.5), travers = new THREE.Vector3(-s, -0.10, 0.25);
+    return { p: a.position.clone().add(dir(this.prises[i], -0.005, 0)), q: bras.orienter(vers, bas).slerp(bras.orienter(travers, bas), this.epaule), plie: 0.45 };
+  }
+  /** 1 quand il met en joue. */
+  private epaule = 0;
   private tient = false;
   private geste = 0;
   private readonly appui = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
@@ -182,23 +199,26 @@ export class Table extends Plateau<PlanDuel> {
   async bouger(pose: Pose, duree = 0.6): Promise<void> {
     const n = ++this.geste, lui = pose.startsWith('lui') || pose === 'tenuLui', repos = pose === 'repos', ombre = this.arme.getObjectByName('ombre')!;
     if (lui && !this.tient) {                                // il pose d'abord les mains sur le fusil, puis le lève
-      this.mains.forEach((m, i) => { m.but = this.prises[i].clone().applyQuaternion(this.appui.q).add(this.appui.p); });
-      await this.regie.attendre(0.38); this.tient = true;
+      this.tient = true; this.prises.splice(0, 2, ...PRISES['tenuLui']!);
+      this.mains.forEach(({ bras }, i) => { bras.vers(() => this.surArme(i), 0.45 + 0.07 * i, 0.07); });
+      await this.regie.attendre(0.55);
       if (n !== this.geste) return;
     }
     const { p, q } = this.appui, de = p.clone(), dq = q.clone(), b = this.poseArme(pose), leve = this.leve, bosse = Math.min(0.05, de.distanceTo(b.p) * 0.12);
-    const prises = PRISES[pose], avant = this.prises.map(x => x.clone());
+    const prises = PRISES[pose], avant = [...this.prises], ep = this.epaule, vise = pose === 'luiVersMoi' ? 1 : 0;
     let pose_ = false;
     await this.regie.animer(duree, k => {
       if (n !== this.geste) return;
       const s = doux(k);
       p.lerpVectors(de, b.p, s); p.y += Math.sin(Math.PI * s) * bosse; q.slerpQuaternions(dq, b.q, s);
       this.leve = leve + ((repos ? 0 : 1) - leve) * s; ombre.visible = repos && s > 0.9;
-      if (prises) this.prises.forEach((x, i) => x.lerpVectors(avant[i], new THREE.Vector3(...prises[i]), s));
+      this.epaule = ep + (vise - ep) * s;
+      if (prises) this.prises.forEach((_, i) => { this.prises[i] = avant[i] + (prises[i] - avant[i]) * s; });
       if (repos && !pose_ && s > 0.97) { pose_ = true; son.poser(); }
     });
-    if (n === this.geste && !lui && this.tient) { this.tient = false; for (const m of this.mains) m.but = null; }
+    if (n === this.geste && !lui && this.tient) { this.lacherArme(); }
   }
+  private lacherArme(): void { this.tient = false; for (const { bras } of this.mains) bras.vers(null, 0.5, 0.05); }
   /** Le fusil respire avec celui qui le tient, et saute au coup de feu. */
   private porter(t: number, dt: number): void {
     const { p, q } = this.appui, a = this.arme, s = this.leve;
@@ -207,8 +227,6 @@ export class Table extends Plateau<PlanDuel> {
     a.position.set(-0.13 * this.recul, 0, 0).applyQuaternion(q).add(p);
     a.position.y += Math.sin(t * 1.4) * 0.004 * s; a.position.x += Math.sin(t * 0.9 + 1) * 0.003 * s;
     a.rotateZ(0.20 * this.recul + Math.sin(t * 1.1) * 0.006 * s); a.rotateY(Math.sin(t * 0.8) * 0.006 * s);
-    this.prise = this.tient ? 26 : 8;
-    if (this.tient) this.mains.forEach((m, i) => { m.but = this.prises[i].clone().applyQuaternion(a.quaternion).add(a.position); });
   }
   private bouche(): THREE.Vector3 {
     const [l, court, z] = this.plan.canon;

@@ -25,7 +25,37 @@ export class Interface {
   private minuteur = 0;
   private readonly coin = new Vector3();
 
-  constructor(private readonly regie: Regie) {}
+  /** Ce que l'on peut consulter en passant dessus, même quand ce n'est pas à nous de jouer. */
+  consulter: () => { p: Vector3; note: string }[] = () => [];
+  private readonly bulle = document.createElement('p');
+  private souris: { x: number; y: number; jusqua: number } | null = null;
+
+  constructor(private readonly regie: Regie) {
+    this.bulle.id = 'bulle'; this.bulle.hidden = true; this.jeu.append(this.bulle);
+    const suivre = (e: PointerEvent): void => {
+      const c = e.target as HTMLElement, libre = c instanceof HTMLCanvasElement || this.zone.contains(c) || c === this.jeu;
+      this.souris = libre ? { x: e.clientX, y: e.clientY, jusqua: e.pointerType === 'mouse' ? Infinity : performance.now() + 4000 } : null;
+    };
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse') suivre(e); }); addEventListener('pointerdown', suivre);
+    document.documentElement.addEventListener('pointerleave', () => { if (this.souris?.jusqua === Infinity) this.souris = null; });
+  }
+
+  /** Montre à quoi sert l'objet sous la souris, ou sous le doigt. */
+  expliquer(): void {
+    const s = this.souris, c = this.coin; let mieux = '', loin = Infinity, bx = 0, by = 0;
+    if (s && performance.now() < s.jusqua && this.regie.noir < 0.5 && !this.menu.ouvert) for (const { p, note } of this.consulter()) {
+      c.copy(p).setY(p.y + 0.02).project(this.regie.camera); if (c.z > 1) continue;
+      const x = (c.x + 1) / 2 * innerWidth, y = (1 - c.y) / 2 * innerHeight, d = Math.hypot(x - s.x, y - s.y);
+      // la portée suit la taille de l'objet à l'écran
+      const r = Math.max(16, 0.075 * innerHeight / (2 * Math.tan(this.regie.camera.fov * Math.PI / 360) * p.distanceTo(this.regie.camera.position)));
+      if (d < r && d < loin) { loin = d; mieux = note; bx = x; by = y - r; }
+    }
+    this.bulle.hidden = !mieux;
+    if (!mieux) return;
+    if (this.bulle.textContent !== mieux) this.bulle.textContent = mieux;
+    const l = this.bulle.offsetWidth / 2 + 8, h = this.bulle.offsetHeight;
+    this.bulle.style.transform = `translate(${Math.min(Math.max(bx, l), innerWidth - l).toFixed(0)}px,${Math.max(by - h - 4, 6).toFixed(0)}px) translateX(-50%)`;
+  }
 
   dire(texte: string, duree = 4200): void {
     clearTimeout(this.minuteur);

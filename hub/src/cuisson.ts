@@ -13,7 +13,20 @@ export function parMatrice(m: number[][], x: number, y: number, z: number): THRE
 
 export const SOMMETS = /* glsl */ `
 varying vec2 vUv; varying vec3 vPos;
-void main() { vUv = uv; vec4 p = modelMatrix * vec4(position, 1.0); vPos = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`;
+#ifdef OS
+attribute vec4 parts; uniform mat4 os[4];
+#ifdef PEAU
+varying float vDoigt;
+#endif
+#endif
+void main() { vUv = uv; vec4 l = vec4(position, 1.0);
+#ifdef OS
+  l.xyz += parts.x * ((os[0] * l).xyz - l.xyz) + parts.y * ((os[1] * l).xyz - l.xyz) + parts.z * ((os[2] * l).xyz - l.xyz) + parts.w * ((os[3] * l).xyz - l.xyz);
+#ifdef PEAU
+  vDoigt = parts.y + parts.z;
+#endif
+#endif
+  vec4 p = modelMatrix * l; vPos = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`;
 // « carte » : lumière totale (codée pour garder le détail des noirs). « part » : ce qui vient des ampoules, donc ce qui vacille.
 export const LUMIERE = /* glsl */ `
 uniform sampler2D carte, part; uniform float vive, fond, gain;
@@ -65,7 +78,15 @@ export async function chargerDecor<Plan>(nom: string, groupes: string[], o: Opti
         defines: neon ? { NEON: '' } : {},
         uniforms: { ...(neon ? { rouge: { value: rouge }, neon: { value: 1 } } : {}), carte: { value: carte }, part: { value: part }, vive: { value: 1 }, fond: { value: 1 }, gain: { value: o.gain(g) } },
         vertexShader: SOMMETS,
-        fragmentShader: `varying vec2 vUv; varying vec3 vPos; ${LUMIERE} void main() { gl_FragColor = vec4(lumiere(vUv), 1.0); }`,
+        fragmentShader: `varying vec2 vUv; varying vec3 vPos; ${LUMIERE}
+#ifdef PEAU
+varying float vDoigt; uniform vec3 peau; uniform float leve;
+#endif
+void main() { vec3 c = lumiere(vUv);
+#ifdef PEAU
+  c = max(c, peau * leve * smoothstep(0.5, 1.0, vDoigt));
+#endif
+  gl_FragColor = vec4(c, 1.0); }`,
       });
     }),
   ]);

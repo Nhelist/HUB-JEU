@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { chargerDecor, image, parMatrice, tache, v, verre, type P3 } from './cuisson';
 import { Ecran } from './ecrans';
+import { attacher, eclaircir, Membre, partsBras, partsHaut, type Prise, type Squelette } from './membres';
 import { doux, type Regie } from './regie';
 import { son } from './son';
 
 export interface PlanTable { lampe: P3; compteur: number[][]; vues: Record<string, [P3, P3]> }
 export interface PlanCommun extends PlanTable { oeil: [number, number, number, number]; ecran: number[][] }
 /** Un objet qui se déplace, avec son ombre posée sur la table. */
-export interface Morceau { o: THREE.Object3D; ombre: THREE.Mesh; /** Numéro du dernier déplacement : un nouveau remplace celui en cours. */ vol?: number }
+export interface Morceau { o: THREE.Object3D; ombre: THREE.Mesh; /** Numéro du dernier déplacement : un nouveau remplace celui en cours. */ vol?: number; /** À quoi il sert, quand on passe dessus. */ note?: string }
 
 export const HAUT = new THREE.Vector3(0, 1, 0);
 /** Les morceaux du croupier qui bougent. */
@@ -64,12 +65,16 @@ export class Etabli<Plan extends PlanTable> {
     const ombre = this.creerOmbre(l, p); this.scene.add(o, ombre);
     return { o, ombre };
   }
+  /** Les objets que l'on peut consulter à tout moment, à qui qu'ils soient. */
+  private readonly notes = new Set<Morceau>();
+  protected noter(m: Morceau, texte: string): Morceau { m.note = texte; this.notes.add(m); return m; }
+  get consultables(): { p: THREE.Vector3; note: string }[] { return [...this.notes].filter(m => m.o.visible).map(m => ({ p: m.o.position, note: m.note! })); }
   protected placer(m: Morceau, p: THREE.Vector3): void { m.o.position.copy(p); m.ombre.position.set(p.x, 0.0035, p.z); }
-  protected retirer(m: Morceau): void { this.leves.delete(m); m.o.removeFromParent(); m.ombre.removeFromParent(); }
+  protected retirer(m: Morceau): void { this.leves.delete(m); this.notes.delete(m); this.lacher(m); m.o.removeFromParent(); m.ombre.removeFromParent(); }
   /** Déplace une pièce. Lancée vers la table, elle retombe avec son poids ; sinon, une main la porte. */
   protected async voler(m: Morceau, vers: THREE.Vector3, duree: number, bosse = 0.12, tourne = 0, lancee = true): Promise<void> {
     const de = m.o.position.clone(), r = m.o.rotation.y, n = m.vol = (m.vol ?? 0) + 1, pose = lancee && vers.y < 0.06, chute = pose && !bosse && de.y - vers.y > 0.1;
-    this.leves.delete(m);
+    this.leves.delete(m); this.lacher(m);
     await this.regie.animer(duree, k => {
       if (m.vol !== n) return;
       const s = chute ? k * k : pose && bosse ? 1 - (1 - k) ** 1.35 : doux(k), t = pose ? 4 * k * (1 - k) : Math.sin(Math.PI * s);
@@ -96,6 +101,15 @@ export class Etabli<Plan extends PlanTable> {
     this.retirer(m);
   }
 
+  /** Ce que les mains tiennent : la pièce garde sa place dans la paume. */
+  private readonly tenues = new Map<Morceau, { main: { p: THREE.Vector3; q: THREE.Quaternion }; ecart: THREE.Vector3; tour: THREE.Quaternion }>();
+  protected suivre(m: Morceau, main: { p: THREE.Vector3; q: THREE.Quaternion }): void {
+    const inverse = main.q.clone().invert(); m.vol = (m.vol ?? 0) + 1; this.leves.delete(m);
+    this.tenues.set(m, { main, ecart: m.o.position.clone().sub(main.p).applyQuaternion(inverse), tour: inverse.multiply(m.o.quaternion) });
+  }
+  protected lacher(m: Morceau): void { this.tenues.delete(m); }
+  protected porterPieces(): void { for (const [m, { main, ecart, tour }] of this.tenues) { m.o.position.copy(ecart).applyQuaternion(main.q).add(main.p); m.o.quaternion.copy(main.q).multiply(tour); this.ombrer(m); } }
+
   protected particule(p: THREE.Vector3, vit: THREE.Vector3, sang: boolean): void {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tachePart, color: sang ? 0x4a0502 : 0x4a4436, transparent: true, depthWrite: false, opacity: sang ? 1 : 0.35 }));
     s.position.copy(p); s.scale.setScalar(sang ? 0.05 + Math.random() * 0.09 : 0.14); this.scene.add(s); this.fumees.push({ s, vie: 1, vit, sang });
@@ -117,34 +131,23 @@ export class Etabli<Plan extends PlanTable> {
   }
 }
 
+/** Les bras du croupier, d'après scene/croupier.py et la sculpture. `s` : 1 à droite de l'écran, -1 à gauche. */
+const squelette = (s: number): Squelette => {
+  const p = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x * s, y, z);
+  return { epaule: p(0.40, 0.215, -1.045), coude: p(0.76, 0.17, -0.96), poignet: p(0.65, 0.058, -0.74), paume: p(0.45, 0.035, -0.53), jointures: p(0.49, 0.083, -0.566), doigts: p(-0.7, 0, 0.7), dedans: p(0, -1, 0) };
+};
+
 export class Plateau<Plan extends PlanCommun> extends Etabli<Plan> {
   /** Où regarde le croupier : un point de la scène, ou null pour suivre le pointeur. */
   cible: THREE.Vector3 | null = null;
   paupiereFermee = 0;
-  /** Inclinaison de ses mains quand il les lève. */
-  protected pente = -0.22;
-  /** Couleur de ses manches quand il tend le bras. */
-  protected manche = 0x20221c;
-  /** Un tissu usé, plus sombre d'un côté, pour que la manche ne soit pas un tube uni. */
-  private etoffe(): THREE.CanvasTexture {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
-    const x = c.getContext('2d')!, k = new THREE.Color(this.manche);
-    for (let i = 0; i < 128; i++) for (let j = 0; j < 64; j += 2) {
-      const l = (0.45 + 0.55 * Math.abs(Math.sin((i / 128) * Math.PI * 2 + 0.6))) * (0.75 + Math.random() * 0.35) * (0.85 + 0.15 * Math.sin(j * 0.55 + Math.sin(i * 0.2)));
-      x.fillStyle = `#${k.clone().multiplyScalar(l * 1.3).getHexString()}`; x.fillRect(i, j, 1, 2);
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  }
-
   readonly tete = new THREE.Group();
-  readonly mains: { g: THREE.Group; base: THREE.Vector3; bras: THREE.Mesh; coude: THREE.Vector3; prise: THREE.Vector3; but: THREE.Vector3 | null }[] = [];
+  /** Sa main à droite de l'écran, puis l'autre (celle de la gâchette). */
+  readonly mains: { bras: Membre; ombre: THREE.Mesh; leve: { value: number } }[] = [];
   protected oeil!: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private vitre!: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private clin = 2;
   private readonly regard = new THREE.Vector3();
-  /** Vitesse à laquelle ses mains suivent : vives quand elles portent quelque chose. */
-  protected prise = 7;
-
   /** Charge le décor `nom`, pose ce qui ne bouge pas et assemble le croupier. */
   protected async preparer(nom: string, groupes: string[], fixes: string[], reduit: boolean, avance: (k: number) => void): Promise<void> {
     const [d, iris] = await Promise.all([chargerDecor<Plan>(nom, groupes, { reduit, avance, gain: g => (SOMBRES[g] ?? 1.45) }), image(`${nom}/oeil.webp`, true)]);
@@ -173,13 +176,14 @@ export class Plateau<Plan extends PlanCommun> extends Etabli<Plan> {
     this.grouper(this.tete, v(0, 1.0, 0.36), this.objets['tete'], this.objets['paupiere'], this.oeil, this.vitre);
     this.scene.add(this.tete);
 
-    for (const [nom, s] of [['mainD', 1], ['mainG', -1]] as const) {
-      const m = new THREE.Group(); this.grouper(m, v(0.60 * s, 0.70, 0.05), this.objets[nom]);
-      m.add(this.creerOmbre(0.5, 0.34, -0.05, -0.14 * s, 0.10));
-      const bras = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.076, 1, 14, 1, true), new THREE.MeshBasicMaterial({ map: this.etoffe() }));
-      bras.visible = false; this.scene.add(m, bras);
-      this.mains.push({ g: m, base: m.position.clone(), bras, coude: v(0.70 * s, 0.90, 0.16), prise: v(-0.23 * s, -0.31, 0.015), but: null });
+    // un manteau d'un seul morceau : ses manches suivent les bras
+    const [d_, g_] = [1, -1].map(s => new Membre(squelette(s), 1.5, new THREE.Vector3(0.75 * s, 0.45, 0.1)));
+    for (const [nom, bras, s] of [['mainD', d_, 1], ['mainG', g_, -1]] as const) {
+      const ombre = this.creerOmbre(0.5, 0.34, 0, 0.46 * s, 0.60); attacher(this.objets[nom], bras.os, partsBras(bras.s, 0.05));
+      this.scene.add(this.objets[nom], ombre); this.mains.push({ bras, ombre, leve: eclaircir(this.objets[nom]) });
     }
+    const [hd, hg] = [partsHaut(d_.s, 0.13), partsHaut(g_.s, 0.13)], os = [d_.haut, d_.os[0], g_.haut, g_.os[0]];
+    attacher(this.objets['corps'], os, p => (p.x > 0 ? [...hd(p), 0, 0] : [0, 0, ...hg(p)]));
 
     this.poserCompteur();
     this.halo = this.creerHalo(0xffd08a, 0.9); this.halo.position.copy(v(...this.plan.lampe));
@@ -205,6 +209,27 @@ export class Plateau<Plan extends PlanCommun> extends Etabli<Plan> {
     this.vitre.visible = false; this.vitre.material.uniforms['neige'].value = 1;
   }
 
+  // ---------- ses gestes
+  /** Une main au-dessus d'un point, paume vers la table. */
+  protected dessus(i: number, p: THREE.Vector3, plie = 0.35): Prise {
+    const b = this.mains[i].bras, f = p.clone().sub(b.s.epaule).setY(0).normalize(); f.x -= (i ? -1 : 1) * 0.35; f.y = -0.10;
+    return { p: p.clone(), q: b.orienter(f, new THREE.Vector3(0, -1, 0)), plie };
+  }
+  protected plusProche(p: THREE.Vector3): number { return p.x >= 0 ? 0 : 1; }
+  /** Il tend une main vers un point de la table, ou ramène les deux. */
+  tendre(vers: P3 | null, duree = 0.45): void {
+    if (!vers) { for (const m of this.mains) if (m.bras.occupee) m.bras.vers(null, duree); return; }
+    const p = v(...vers), i = this.plusProche(p), prise = this.dessus(i, p); this.mains[i].bras.vers(() => prise, duree, 0.06);
+  }
+  /** Il prend une pièce : la main descend dessus, puis la pièce reste dans la main. Rend la main qui la tient. */
+  protected async saisir(m: Morceau, duree = 0.42): Promise<number> {
+    const p = m.o.position.clone().add(new THREE.Vector3(0, 0.06, 0)), i = this.plusProche(p), prise = this.dessus(i, p);
+    this.mains[i].bras.vers(() => prise, duree, 0.08); await this.regie.attendre(duree + 0.05);
+    this.suivre(m, this.mains[i].bras.ici); return i;
+  }
+  /** La main `i` va quelque part, avec ce qu'elle tient. */
+  protected async mener(i: number, p: THREE.Vector3, duree = 0.5): Promise<void> { const prise = this.dessus(i, p); this.mains[i].bras.vers(() => prise, duree, 0.05); await this.regie.attendre(duree); }
+
   oeilMonde(): THREE.Vector3 { return this.oeil.getWorldPosition(new THREE.Vector3()); }
 
   // ---------- à chaque image
@@ -214,21 +239,13 @@ export class Plateau<Plan extends PlanCommun> extends Etabli<Plan> {
     this.halo.material.opacity = 0.65 * Math.max(0, lampe);
     this.animerPieces(dt);
 
-    // mains : elles suivent le fusil quand il le tient, au bout de bras trop longs
-    for (const [i, m] of this.mains.entries()) {
-      // main levée : les doigts se tendent vers l'avant et le poignet retombe dans la manche
-      const suivi = 1 - Math.exp(-dt * (m.but ? this.prise : 7));
-      m.g.rotation.x += ((m.but ? this.pente : 0) - m.g.rotation.x) * suivi;
-      const but = m.but ? m.but.clone().sub(m.prise.clone().applyEuler(m.g.rotation)) : m.base;
-      m.g.position.lerp(but, suivi);
-      const loin = m.g.position.distanceTo(m.base) > 0.02;
-      m.g.position.y += m.but ? 0 : Math.max(0, Math.sin(t * 0.9 + i * 2)) * 0.0006;
-      m.g.getObjectByName('ombre')!.visible = !loin; m.bras.visible = loin;
-      if (loin) {
-        const poignet = v(0.04 * (i ? -1 : 1), 0.06, 0.05).applyEuler(m.g.rotation).add(m.g.position), d = m.coude.clone().sub(poignet), n = d.length();
-        m.bras.position.copy(poignet).addScaledVector(d, 0.5); m.bras.scale.set(1, n + 0.15, 1); m.bras.quaternion.setFromUnitVectors(HAUT, d.normalize().negate());
-      }
+    for (const [i, { bras, ombre, leve }] of this.mains.entries()) {
+      bras.repos.p.y = bras.s.paume.y + Math.max(0, Math.sin(t * 0.9 + i * 2)) * 0.0006;
+      bras.avancer(dt); bras.plier(bras.ici);
+      const { p } = bras.ici, haut = p.y - bras.s.paume.y; leve.value = THREE.MathUtils.smoothstep(haut, 0.01, 0.12); ombre.position.x = p.x; ombre.position.z = p.z;
+      (ombre.material as THREE.MeshBasicMaterial).opacity = OMBRE * Math.max(0, 1 - haut * 4) * (p.z > -0.70 ? 1 : 0);
     }
+    this.porterPieces();
 
     // regard et clignements
     const but = this.cible ?? new THREE.Vector3(this.regie.pointeur.x * 0.9, 0.55 + this.regie.pointeur.y * 0.8, 1.0);
